@@ -63,6 +63,10 @@ pub const SERVER_PUSHES: &[&str] = &[
     // duty and each owner phone where the helper is.
     crate::wake_helper::DUTY,
     crate::wake_helper::INFO,
+    // The Bluetooth fallback: where to dial this computer, and the ask for a
+    // transfer link.
+    pocketdesk_core::protocol::bluetooth::PACKET,
+    pocketdesk_core::protocol::bluetooth::LINK_PACKET,
     // N1: the computer rings a phone with the packet a phone rings it with.
     crate::ring_phone::FIND,
 ];
