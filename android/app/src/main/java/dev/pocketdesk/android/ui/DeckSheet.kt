@@ -71,9 +71,10 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
     // The page shown; null for all the buttons.
     var page by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
-    // What a press said, shown on its button for a moment, by index.
-    val said = remember { mutableStateMapOf<Int, String>() }
-    val busy = remember { mutableStateMapOf<Int, Boolean>() }
+    // What a press said, shown on its button for a moment. By the button,
+    // not its index, which another one may have by the time it is answered.
+    val said = remember { mutableStateMapOf<Deck.Button, String>() }
+    val busy = remember { mutableStateMapOf<Deck.Button, Boolean>() }
 
     Prefs.observedVersion()
     val follow = Prefs.deckFollows(context)
@@ -84,9 +85,10 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
             while (isActive) {
                 withContext(Dispatchers.IO) { RustCore.listDeck(address, controlPort) }
                     .mapCatching { it to Deck.listing(it) }
-                    .onSuccess { (json, now) ->
+                    .onSuccess { (json, answer) ->
+                        val now = Deck.heard(listing, answer)
                         // G3: the home screen's deck shows what the sheet heard.
-                        if (now.buttons != listing?.buttons) DeckWidget.keep(context, address, json)
+                        DeckWidget.keep(context, address, json)
                         page = Deck.turn(page, listing?.front, now, follow)
                         listing = now
                         failure = null
@@ -154,12 +156,12 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                     Deck.rows(shown, columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { button ->
-                                val note = said[button.index]
+                                val note = said[button]
                                 FilledTonalButton(
                                     onClick = {
-                                        if (busy[button.index] == true) return@FilledTonalButton
+                                        if (busy[button] == true) return@FilledTonalButton
                                         haptics.tap()
-                                        busy[button.index] = true
+                                        busy[button] = true
                                         scope.launch {
                                             val answer = withContext(Dispatchers.IO) {
                                                 RustCore.pressDeck(address, controlPort, button.index, button.label)
@@ -178,11 +180,11 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                                                 },
                                                 onFailure = { context.plainErrorText(it.message) },
                                             )
-                                            said[button.index] = text
-                                            busy[button.index] = false
+                                            said[button] = text
+                                            busy[button] = false
                                             // A refusal stays long enough to read.
                                             delay(if (ok) 1_500 else 4_000)
-                                            if (said[button.index] == text) said.remove(button.index)
+                                            if (said[button] == text) said.remove(button)
                                         }
                                     },
                                     modifier = Modifier

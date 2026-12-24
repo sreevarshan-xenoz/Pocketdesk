@@ -151,7 +151,7 @@ class DeckWidget : AppWidgetProvider() {
 
             private fun store(ctx: Context, computer: String, json: String) = prefs(ctx).edit {
                 putString(KEY_FOR, computer)
-                putString(KEY_JSON, json)
+                putString(KEY_JSON, Deck.toKeep(json))
                 putBoolean(KEY_FAILED, false)
                 remove(KEY_LINE)
             }
@@ -231,11 +231,18 @@ class DeckWidget : AppWidgetProvider() {
             R.id.widget_deck_b3_label, R.id.widget_deck_b4_label, R.id.widget_deck_b5_label,
         )
 
-        /** The deck sheet's list (F1), kept for the widget too. */
+        /**
+         * The deck sheet's list (F1), kept for the widget too. An open deck
+         * with pages hears it every 2 s (BF5): one the widget already shows
+         * changes nothing.
+         */
         fun keep(context: Context, computer: String, json: String) {
             val app = context.applicationContext
             val host = HostStore.lastHost(app)?.takeIf { it.address == computer } ?: return
             synchronized(generation) {
+                val kept = Kept.read(app, keyOf(app, host))
+                val shown = asking == null && !kept.failed && kept.line == null
+                if (shown && kept.json == Deck.toKeep(json)) return
                 generation.incrementAndGet()
                 // An ask it overtakes would leave "Loading" over it (AZ2 review).
                 asking = null

@@ -14,9 +14,15 @@ object Deck {
 
     /**
      * The computer's answer: its buttons, its [pages] by name (BF5), and the
-     * page of the program in [front] there, if one is tied to it.
+     * page of the program in [front] there, if one is tied to it;
+     * [frontKnown] is false when the computer could not tell this time.
      */
-    data class Listing(val buttons: List<Button>, val pages: List<String>, val front: String?)
+    data class Listing(
+        val buttons: List<Button>,
+        val pages: List<String>,
+        val front: String?,
+        val frontKnown: Boolean = true,
+    )
 
     /**
      * How a press went: [ok], or the computer's [reason]; [waiting] when it
@@ -72,8 +78,25 @@ object Deck {
         val body = JSONObject(json)
         val names = body.optJSONArray("pages")
         val pages = (0 until (names?.length() ?: 0)).mapNotNull { names?.optString(it)?.ifBlank { null } }
-        return Listing(parse(json), pages, body.optString("front").takeIf { it in pages })
+        return Listing(
+            parse(json),
+            pages,
+            body.optString("front").takeIf { it in pages },
+            body.optBoolean("front_known", true),
+        )
     }
+
+    /** [now], with the front page last heard while the computer cannot tell: not a change of program. */
+    fun heard(before: Listing?, now: Listing): Listing =
+        if (now.frontKnown) now else now.copy(front = before?.front)
+
+    /** The answer as the widget keeps it: without what was in front just then. */
+    fun toKeep(json: String): String = runCatching {
+        JSONObject(json).apply {
+            remove("front")
+            remove("front_known")
+        }.toString()
+    }.getOrDefault(json)
 
     /**
      * The page to show after an answer (null for all the buttons): the one

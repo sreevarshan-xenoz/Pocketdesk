@@ -33,7 +33,9 @@ static PRESSES: LazyLock<StdMutex<HashMap<String, VecDeque<Instant>>>> =
 /// The listing a phone is shown: the usable buttons by their config index,
 /// with their kind and never the keys, link or text themselves. With pages
 /// (BF5), each page's name, a button's page, and which page `program`, the
-/// one in front, turns to; never a program's name.
+/// one in front, turns to; never a program's name. `None` is one that could
+/// not be read or is not this phone's to know, and is told apart from a
+/// program with no page.
 pub(crate) fn listing(
     enabled: bool,
     buttons: &[DeckButton],
@@ -60,8 +62,13 @@ pub(crate) fn listing(
     let mut listing = json!({ "buttons": shown });
     if !names.is_empty() {
         listing["pages"] = json!(names);
-        if let Some(front) = program.and_then(|p| page_for(&pages, p)) {
-            listing["front"] = json!(front);
+        match program {
+            Some(program) => {
+                if let Some(front) = page_for(&pages, program) {
+                    listing["front"] = json!(front);
+                }
+            }
+            None => listing["front_known"] = json!(false),
         }
     }
     listing
@@ -289,8 +296,12 @@ impl Plugin for DeckPlugin {
         let config = crate::events::current_config();
         match packet.packet_type.as_str() {
             DECK => {
-                // Looked at only for a deck with pages.
-                let program = if config.deck_enabled && !config.deck_pages.is_empty() {
+                // Looked at only for a deck with pages, and a paired phone:
+                // with pairing not required, others may list the buttons too.
+                let program = if config.deck_enabled
+                    && !config.deck_pages.is_empty()
+                    && super::pair::is_paired_device(sender.device_id())
+                {
                     crate::front_program::name().await
                 } else {
                     None
@@ -425,7 +436,11 @@ mod tests {
         assert!(!shown.to_string().to_lowercase().contains("secret"));
         let other = listing(true, &buttons, &pages, Some("something-else"));
         assert!(other.get("front").is_none(), "a program with no page");
+        assert!(other.get("front_known").is_none());
         assert!(!other.to_string().contains("something-else"));
+        let unread = listing(true, &buttons, &pages, None);
+        assert!(unread.get("front").is_none());
+        assert_eq!(unread["front_known"], json!(false));
         assert_eq!(
             listing(false, &buttons, &pages, Some("secret-app")),
             json!({"buttons": []})

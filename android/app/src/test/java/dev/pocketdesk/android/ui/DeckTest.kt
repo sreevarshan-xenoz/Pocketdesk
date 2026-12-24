@@ -52,6 +52,21 @@ class DeckTest {
         assertNull(Deck.turn("Gone", null, front(null), follow = true))
     }
 
+    /** A computer that could not tell what is in front has not changed programs. */
+    @Test
+    fun anUnreadProgramKeepsThePagePickedHere() {
+        fun heard(name: String?, known: Boolean = true) =
+            Deck.Listing(emptyList(), listOf("Editor", "Streaming"), name, known)
+        val before = heard("Editor")
+        val unread = Deck.heard(before, heard(null, known = false))
+        assertEquals("Editor", unread.front)
+        assertEquals("Streaming", Deck.turn("Streaming", unread.front, heard("Editor"), follow = true))
+        // Another program was in front in between: back to Editor turns.
+        val other = Deck.heard(before, heard(null))
+        assertEquals("Editor", Deck.turn("Streaming", other.front, heard("Editor"), follow = true))
+        assertNull(Deck.heard(null, heard(null, known = false)).front)
+    }
+
     @Test
     fun aPageShowsItsButtonsAndThoseOnEveryPage() {
         val copy = Deck.Button(0, "Copy", "keys")

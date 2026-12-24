@@ -2751,7 +2751,8 @@ impl SettingsForm {
                                 );
                             }
                             if !pages.is_empty() {
-                                let on = button.page.clone().filter(|p| pages.contains(p));
+                                let on = button.page.as_deref().map(|p| p.trim().to_string());
+                                let on = on.filter(|p| pages.contains(p));
                                 egui::ComboBox::from_id_salt(("deck-page", i))
                                     .selected_text(on.as_deref().unwrap_or("Every page"))
                                     .show_ui(ui, |ui| {
@@ -2791,17 +2792,24 @@ impl SettingsForm {
                 });
                 row(ui, "deck_pages", |ui| {
                     let mut remove = None;
-                    let mut renamed = None;
+                    let names: Vec<String> = e.deck_pages.iter().map(|p| p.name.clone()).collect();
+                    // The buttons of the page whose name is being typed.
+                    let typing = ui.id().with("deck-page-typing");
                     for (i, page) in e.deck_pages.iter_mut().enumerate() {
                         ui.horizontal_wrapped(|ui| {
-                            let before = page.name.trim().to_string();
-                            ui.add(
+                            let name = ui.add(
                                 crate::widgets::field(&mut page.name)
                                     .desired_width(110.0)
                                     .hint_text("name"),
                             );
-                            if page.name.trim() != before {
-                                renamed = Some((i, before));
+                            if name.gained_focus() {
+                                let on = page_buttons(&e.deck, &names, i);
+                                ui.data_mut(|d| d.insert_temp(typing, on));
+                            }
+                            if name.changed() {
+                                let on: Vec<usize> =
+                                    ui.data(|d| d.get_temp(typing)).unwrap_or_default();
+                                follow_page_name(&mut e.deck, &on, &page.name);
                             }
                             ui.label("when in front:");
                             ui.add(
@@ -2813,9 +2821,6 @@ impl SettingsForm {
                                 remove = Some(i);
                             }
                         });
-                    }
-                    if let Some((i, before)) = renamed {
-                        follow_page_name(&mut e.deck, &e.deck_pages, i, &before);
                     }
                     if let Some(i) = remove {
                         e.deck_pages.remove(i);
@@ -3434,34 +3439,43 @@ const DECK_PAGES_HELP: &str = if cfg!(windows) {
     "An open Deck on the phone turns to a page when its program (its window class, from \"hyprctl activewindow\") comes to the front here. On Hyprland; on other desktops the phone still has the pages to choose from. Choose each button's page above; one on \"Every page\" always shows. The phone hears the page's name, never the program's."
 };
 
-/// Page `index` was renamed from `before`: its buttons follow, unless
-/// another page still has that name.
-fn follow_page_name(buttons: &mut [DeckButton], pages: &[DeckPage], index: usize, before: &str) {
-    if before.is_empty() || pages.iter().any(|p| p.name.trim() == before) {
-        return;
+/// The buttons on page `index` of the pages named `names`, by their place;
+/// none for a name an earlier page has, whose buttons they are. Taken when
+/// its name starts being typed, as on the way that name may be blank or
+/// another page's.
+fn page_buttons(buttons: &[DeckButton], names: &[String], index: usize) -> Vec<usize> {
+    let name = names[index].trim();
+    if names[..index].iter().any(|n| n.trim() == name) {
+        return Vec::new();
     }
-    let name = pages[index].name.trim();
-    for button in buttons {
-        if button.page.as_deref() == Some(before) {
-            button.page = Some(name.to_string());
+    let on = |b: &DeckButton| b.page.as_deref().map(str::trim) == Some(name);
+    (0..buttons.len()).filter(|i| on(&buttons[*i])).collect()
+}
+
+/// Their page is called `name` now: the buttons at `on` follow it.
+fn follow_page_name(buttons: &mut [DeckButton], on: &[usize], name: &str) {
+    for i in on {
+        if let Some(button) = buttons.get_mut(*i) {
+            button.page = Some(name.trim().to_string());
         }
     }
 }
 
 /// What is wrong with the deck's pages, in words for the user.
 fn deck_page_problems(pages: &[DeckPage]) -> Vec<String> {
-    (0..pages.len())
-        .filter_map(|i| {
-            let why = page_problem(pages, i)?;
-            let name = pages[i].name.trim();
-            let which = if name.is_empty() {
-                format!("page {}", i + 1)
-            } else {
-                format!("\"{name}\"")
-            };
-            Some(format!("Deck pages: {which}: {why}."))
-        })
-        .collect()
+    let too_many =
+        (pages.len() > DECK_MAX_PAGES).then(|| format!("Deck pages: at most {DECK_MAX_PAGES}."));
+    let each = (0..pages.len()).filter_map(|i| {
+        let why = page_problem(pages, i)?;
+        let name = pages[i].name.trim();
+        let which = if name.is_empty() {
+            format!("page {}", i + 1)
+        } else {
+            format!("\"{name}\"")
+        };
+        Some(format!("Deck pages: {which}: {why}."))
+    });
+    too_many.into_iter().chain(each).collect()
 }
 
 fn media_words(media: &str) -> &'static str {
@@ -4298,18 +4312,23 @@ mod tests {
             ..Default::default()
         };
         let mut buttons = vec![on("Code"), on("Web"), DeckButton::default()];
-        follow_page_name(&mut buttons, &[page("Editor"), page("Web")], 0, "Code");
-        assert_eq!(buttons[0].page.as_deref(), Some("Editor"));
+        let names = ["Code".to_string(), "Web".to_string()];
+        let typed = page_buttons(&buttons, &names, 0);
+        // Cleared first, then typed through the other page's name.
+        for name in ["", "W", "Web", "Web 2"] {
+            follow_page_name(&mut buttons, &typed, name);
+        }
+        assert_eq!(buttons[0].page.as_deref(), Some("Web 2"));
         assert_eq!(buttons[1].page.as_deref(), Some("Web"));
         assert_eq!(buttons[2].page, None);
-        // A second page typed through the first one's name leaves it alone.
-        follow_page_name(
-            &mut buttons,
-            &[page("Editor"), page("Editor 2")],
-            1,
-            "Editor",
-        );
-        assert_eq!(buttons[0].page.as_deref(), Some("Editor"));
+        // Spaces around a name typed into config.toml do not count.
+        assert_eq!(page_buttons(&[on(" Web ")], &names, 1), vec![0]);
+        // A second page of the same name has no buttons of its own.
+        let twice = ["Web".to_string(), "Web".to_string()];
+        assert!(page_buttons(&buttons, &twice, 1).is_empty());
+        let many: Vec<_> = (0..=DECK_MAX_PAGES).map(|i| page(&i.to_string())).collect();
+        assert_eq!(deck_page_problems(&many).len(), 1);
+        assert!(deck_page_problems(&many[1..]).is_empty());
         let problems = deck_page_problems(&[page("Web"), page("Web"), DeckPage::default()]);
         assert_eq!(problems.len(), 2);
         assert!(problems[0].contains("\"Web\"") && problems[1].contains("page 3"));
