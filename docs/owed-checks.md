@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1479 open items.
+1482 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 130 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 132 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 47 |
 | A second computer | 249 |
 | A Linux desktop (the Azure VM serves for some) | 268 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 99 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -292,6 +292,8 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **289. The 2026-12-24 UI audit, the phone's side**
 
 - A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)
+- The code scanner: its hint and Cancel read over a bright monitor, clear of the gesture bar; with the camera refused twice, "Allow camera" opens the app's page in Android's settings, and coming back with it allowed shows the camera. (where: here)
+- Add a computer: port 0 or 99999 and a half-typed MAC are marked with what is wanted; the wake's result shows under its button. A wrong PIN is red, read out by TalkBack, and Pair is off while one is being tried. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2478,6 +2480,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - NVIDIA or a hybrid laptop with the proprietary driver: the capture's probe runs libEGL and VA-API inside the server process, so a driver that crashes there takes the server down (no process isolation is built); start a session with the PipeWire capture and say whether the probe returned or the server died. (where: other hardware)
 - Other Intel generations (Gen 8 and 9 with i965 or iHD, Xe with its 4-tiled modifiers) and NVIDIA (the proprietary driver: no VA-API device, so nothing is offered and the capture is unchanged). (where: other hardware)
 - A hybrid laptop whose compositor renders on the discrete card while the encoder opens the integrated one: the card refuses the compositor's buffer, the log says once that the capture is back to copies, and the stream plays. (where: other hardware)
+
+**289. The 2026-12-24 UI audit, the phone's side**
+
+- The paired watch's Forget asks first; the deck shows a spinner while it loads, and TalkBack reads a button's "Done" or refusal. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 

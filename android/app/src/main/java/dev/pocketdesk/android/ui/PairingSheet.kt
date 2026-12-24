@@ -34,9 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -52,6 +56,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val PIN_WAIT_SECS = 2L
+
+/** The sheet's words that say it did not work, shown in the error colour. */
+private val FAILURES = setOf(R.string.pair_error, R.string.pair_wrong_pin, R.string.pair_no_pin)
 
 /**
  * PIN pairing sheet (R3 Tier-2 #11b). Two flows: ask the desktop to show a
@@ -77,6 +84,7 @@ fun PairingSheet(
     var statusArg by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf(message) }
     var waiting by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
     var success by remember { mutableStateOf(false) }
     var pinEntry by remember { mutableStateOf("") }
     var revealed by remember { mutableStateOf(Prefs.revealPin(context)) }
@@ -111,7 +119,8 @@ fun PairingSheet(
     }
 
     fun submitPin() {
-        if (!PinRules.canSubmit(pinEntry, success)) return
+        if (submitting || !PinRules.canSubmit(pinEntry, success)) return
+        submitting = true
         // The PIN answers the desktop directly; stop waiting for a push.
         waiting = false
         keyboard?.hide()
@@ -121,6 +130,7 @@ fun PairingSheet(
                 withContext(Dispatchers.IO) {
                     RustCore.pairWithPin(address, controlPort, pin)
                 }
+            submitting = false
             val serverId = result.getOrNull()
             if (serverId != null) {
                 onPairedNow(serverId)
@@ -167,16 +177,24 @@ fun PairingSheet(
                 }
             }
             val status = statusRes?.let { stringResource(it, statusArg.orEmpty()) } ?: statusText.orEmpty()
+            val failed = statusRes in FAILURES
             if (status.isNotEmpty()) {
-                Text(status, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                    // Said by TalkBack as it changes.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
-            if (waiting) {
+            if (waiting || submitting) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             OutlinedTextField(
                 value = pinEntry,
                 onValueChange = { pinEntry = it.filter(Char::isDigit).take(6) },
                 label = { Text(stringResource(R.string.pair_pin_label)) },
+                isError = statusRes == R.string.pair_wrong_pin,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 // The keyboard's Done key pairs, as the button does.
@@ -198,14 +216,14 @@ fun PairingSheet(
                     .focusRequester(pinFocus),
             )
             Button(
-                enabled = PinRules.canSubmit(pinEntry, success),
+                enabled = !submitting && PinRules.canSubmit(pinEntry, success),
                 onClick = { submitPin() },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.pair_submit))
             }
             OutlinedButton(
-                enabled = !waiting && !success,
+                enabled = !waiting && !submitting && !success,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     scope.launch {

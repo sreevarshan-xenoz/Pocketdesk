@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,8 +92,17 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
             )
             val shown = buttons
             when {
-                failure != null -> Text(stringResource(R.string.deck_failed, failure.orEmpty()))
-                shown == null -> Text(stringResource(R.string.deck_loading))
+                failure != null -> Text(
+                    stringResource(R.string.deck_failed, failure.orEmpty()),
+                    color = MaterialTheme.colorScheme.error,
+                )
+                shown == null -> Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                    Text(stringResource(R.string.deck_loading))
+                }
                 shown.isEmpty() -> Text(stringResource(R.string.deck_none))
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Deck.rows(shown, columns).forEach { row ->
@@ -130,7 +142,11 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 72.dp)
-                                        .semantics { contentDescription = button.label },
+                                        // "Done", or why not, is said too.
+                                        .semantics {
+                                            contentDescription = note?.let { "${button.label}: $it" } ?: button.label
+                                            liveRegion = LiveRegionMode.Polite
+                                        },
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         LlIcon(kindIcon(button.kind), null, size = 20.dp)

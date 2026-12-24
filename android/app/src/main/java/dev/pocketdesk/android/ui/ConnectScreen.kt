@@ -76,8 +76,8 @@ fun ConnectScreen(
     var wakeStatusRes by remember { mutableStateOf<Int?>(null) }
     var wakeStatusArg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val portValue = port.toIntOrNull()
-    val controlPortValue = controlPort.toIntOrNull()
+    val portValue = AddComputerRule.port(port)
+    val controlPortValue = AddComputerRule.port(controlPort)
     val macValue = AddComputerRule.macToKeep(wolMac, rememberHost)
 
     val canConnect = address.isNotBlank() && portValue != null && controlPortValue != null
@@ -127,7 +127,8 @@ fun ConnectScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            AnimatedVisibility(visible = advanced) {
+            // Open too while a port in it keeps Connect off.
+            AnimatedVisibility(visible = advanced || portValue == null || controlPortValue == null) {
                 Column {
                     OutlinedTextField(
                         value = port,
@@ -135,6 +136,12 @@ fun ConnectScreen(
                             if (input.all { it.isDigit() } && input.length <= 5) port = input
                         },
                         label = { Text(stringResource(R.string.streaming_port)) },
+                        isError = portValue == null,
+                        supportingText = if (portValue == null) {
+                            { Text(stringResource(R.string.port_range)) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -146,6 +153,12 @@ fun ConnectScreen(
                             if (input.all { it.isDigit() } && input.length <= 5) controlPort = input
                         },
                         label = { Text(stringResource(R.string.control_port)) },
+                        isError = controlPortValue == null,
+                        supportingText = if (controlPortValue == null) {
+                            { Text(stringResource(R.string.port_range)) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
@@ -155,6 +168,12 @@ fun ConnectScreen(
                         value = wolMac,
                         onValueChange = { wolMac = it },
                         label = { Text(stringResource(R.string.wol_mac_label)) },
+                        isError = wolMac.isNotBlank() && macValue == null,
+                        supportingText = if (macValue == null) {
+                            { Text(stringResource(R.string.wol_mac_hint)) }
+                        } else {
+                            null
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -182,6 +201,17 @@ fun ConnectScreen(
                     ) {
                         Text(stringResource(R.string.send_wol))
                     }
+                    // By its button, not under Connect.
+                    val wakeText =
+                        wakeStatusRes?.let { stringResource(it, wakeStatusArg.orEmpty()) }
+                    if (wakeText != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            wakeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -205,16 +235,6 @@ fun ConnectScreen(
             ) {
                 Text(stringResource(R.string.connect))
             }
-            val wakeText =
-                wakeStatusRes?.let { stringResource(it, wakeStatusArg.orEmpty()) }
-            if (wakeText != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    wakeText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -224,6 +244,9 @@ private val MAC_PATTERN = Regex("^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
 
 /** What the add-computer form keeps of its fields. */
 internal object AddComputerRule {
+    /** The port typed, when it is one. */
+    fun port(typed: String): Int? = typed.toIntOrNull()?.takeIf { it in 1..65_535 }
+
     /**
      * The wake-on-LAN MAC typed, when it is one, to keep with the computer,
      * whatever [connectsOnOpen] (the form's auto-connect switch) says: the

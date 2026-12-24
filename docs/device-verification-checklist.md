@@ -4013,3 +4013,6 @@ Found by reading the code; the server's halves have unit tests. None of these ha
 Changed from the code: compiled and unit-tested, never seen on a screen.
 
 - [ ] A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)
+- [ ] The code scanner: its hint and Cancel read over a bright monitor, clear of the gesture bar; with the camera refused twice, "Allow camera" opens the app's page in Android's settings, and coming back with it allowed shows the camera. (where: here)
+- [ ] Add a computer: port 0 or 99999 and a half-typed MAC are marked with what is wanted; the wake's result shows under its button. A wrong PIN is red, read out by TalkBack, and Pair is off while one is being tried. (where: here)
+- [ ] The paired watch's Forget asks first; the deck shows a spinner while it loads, and TalkBack reads a button's "Done" or refusal. (where: other hardware)

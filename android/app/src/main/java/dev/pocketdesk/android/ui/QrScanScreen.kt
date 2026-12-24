@@ -1,7 +1,10 @@
 package dev.pocketdesk.android.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -11,13 +14,16 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.pair.firstPairingCode
@@ -61,8 +68,32 @@ fun QrScanScreen(onCode: (String) -> Unit, onBack: () -> Unit) {
                 PackageManager.PERMISSION_GRANTED,
         )
     }
-    val askCamera =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    // Given in Android's settings meanwhile: seen on the way back.
+    val resumes = rememberResumes()
+    LaunchedEffect(resumes) {
+        granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+    var pressed by remember { mutableStateOf(false) }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        val rationale = context.findActivity()?.let {
+            ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+        } ?: true
+        // Only for a press of the button, not the first ask by itself.
+        if (pressed && BluetoothSettingRule.deniedForGood(ok, rationale)) {
+            // Android no longer asks: the button did nothing. The permission
+            // is given in the app's own page.
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
     LaunchedEffect(Unit) { if (!granted) askCamera.launch(Manifest.permission.CAMERA) }
 
     if (!granted) {
@@ -73,7 +104,12 @@ fun QrScanScreen(onCode: (String) -> Unit, onBack: () -> Unit) {
         ) {
             Text(stringResource(R.string.scan_need_camera), textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { askCamera.launch(Manifest.permission.CAMERA) }) {
+            Button(
+                onClick = {
+                    pressed = true
+                    askCamera.launch(Manifest.permission.CAMERA)
+                },
+            ) {
                 Text(stringResource(R.string.scan_allow_camera))
             }
             TextButton(onClick = onBack) { Text(stringResource(R.string.cancel)) }
@@ -84,7 +120,14 @@ fun QrScanScreen(onCode: (String) -> Unit, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         CameraPreview(onCode)
         Column(
-            Modifier.align(Alignment.BottomCenter).padding(24.dp),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(24.dp)
+                // The camera points at a bright monitor: white words on it
+                // need a plate of their own.
+                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(

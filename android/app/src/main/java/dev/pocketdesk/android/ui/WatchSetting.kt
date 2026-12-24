@@ -4,6 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +48,7 @@ fun WatchSetting() {
     val listening = (version + resumes).let { PhoneNotificationPrefs.accessGranted(context) }
     val paired = (version + resumes).let { WatchStore.paired(context) }
     var pairing by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf(false) }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         Prefs.setWatchControls(context, ok)
@@ -85,10 +89,7 @@ fun WatchSetting() {
             stringResource(R.string.settings_watch_paired, paired.name.ifBlank { stringResource(R.string.settings_watch_unnamed) }),
             stringResource(R.string.settings_watch_paired_summary),
             trailing = {
-                TextButton(onClick = {
-                    WatchStore.forget(context)
-                    version++
-                }) { Text(stringResource(R.string.settings_watch_forget)) }
+                TextButton(onClick = { forgetting = true }) { Text(stringResource(R.string.settings_watch_forget)) }
             },
         )
     }
@@ -104,6 +105,38 @@ fun WatchSetting() {
                 version++
             },
             indent = true,
+        )
+    }
+
+    // Asked first, as every other removal is.
+    if (forgetting && paired != null) {
+        AlertDialog(
+            onDismissRequest = { forgetting = false },
+            title = {
+                Text(
+                    stringResource(
+                        R.string.settings_watch_forget_title,
+                        paired.name.ifBlank { stringResource(R.string.settings_watch_unnamed) },
+                    ),
+                )
+            },
+            text = { Text(stringResource(R.string.settings_watch_forget_message)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        WatchStore.forget(context)
+                        forgetting = false
+                        version++
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text(stringResource(R.string.settings_watch_forget)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
 
