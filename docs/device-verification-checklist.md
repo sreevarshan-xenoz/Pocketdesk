@@ -4002,3 +4002,4 @@ The phone reads each frame's stream on its own and decodes them in order; a keyf
 Found by reading the code; the server's halves have unit tests. None of these has run on a device.
 
 - [ ] An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)
+- [ ] A cast and a file at once: with a screen cast running from the phone, send a file to the computer: both notifications show, and when the file is done the cast's is still there with its Stop. (where: here)

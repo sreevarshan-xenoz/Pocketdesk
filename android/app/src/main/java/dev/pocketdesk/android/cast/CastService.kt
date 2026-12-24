@@ -79,7 +79,9 @@ class CastService : Service() {
          * sound or vibration (PR #604 review N4).
          */
         private const val WEBCAM_CHANNEL_ID = "pocketdesk-webcam"
-        private const val NOTIFICATION_ID = 7
+        // Its own: TransferService's is 7, and a file sent during a cast took
+        // the cast's notification, and its Stop, away.
+        private const val NOTIFICATION_ID = 0x4341_53
         private const val FAILED_NOTIFICATION_ID = 8
         private const val POLL_MS = 500L
 
