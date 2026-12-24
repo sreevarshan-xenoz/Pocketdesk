@@ -144,17 +144,19 @@ impl Placing {
             .filter(|p| p.placed.borrow().as_ref().is_none_or(|at| at.is_file()))
             .cloned()
     }
+
+    /// Forget the placing of `part`, if it is still `placed`'s.
+    fn forget(part: &Path, placed: &tokio::sync::watch::Receiver<Option<PathBuf>>) {
+        let mut all = being_placed().lock().unwrap_or_else(|e| e.into_inner());
+        if all.get(part).is_some_and(|p| p.placed.same_channel(placed)) {
+            all.remove(part);
+        }
+    }
 }
 
 impl Drop for Placing {
     fn drop(&mut self) {
-        let mut all = being_placed().lock().unwrap_or_else(|e| e.into_inner());
-        if all
-            .get(&self.part)
-            .is_some_and(|p| p.placed.same_channel(&self.placed.subscribe()))
-        {
-            all.remove(&self.part);
-        }
+        Self::forget(&self.part, &self.placed.subscribe());
     }
 }
 
@@ -165,6 +167,7 @@ async fn confirm_placed(
     route: Route,
     key: &str,
     size: u64,
+    part: &Path,
     mut placing: BeingPlaced,
 ) -> Result<PathBuf> {
     let mut stream = route.open().await?;
@@ -188,9 +191,15 @@ async fn confirm_placed(
         placed = Some(path);
         Ok(file)
     };
-    transfer::confirm(&mut stream, size, held, Pace::DEFAULT)
-        .await
-        .map_err(|e| io_error("receive", e))?;
+    let confirmed = transfer::confirm(&mut stream, size, held, Pace::DEFAULT).await;
+    if let Err(e) = confirmed {
+        // Changed here since (the person edited it): it is theirs now, and
+        // the next attempt is received as any other, beside it.
+        if placed.is_some() && !matches!(e, TransferError::Io(_)) {
+            Placing::forget(part, &placing.placed);
+        }
+        return Err(io_error("receive", e));
+    }
     transfer::finish(&mut stream, true, Pace::DEFAULT).await;
     placed.ok_or_else(|| io_error("receive", "not placed"))
 }
@@ -1953,13 +1962,13 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
         .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
     std::fs::create_dir_all(store.dir()).map_err(|e| io_error("create_dir", e))?;
     let location = format!("{}.part", Store::id(device, &source));
-    if let Some(placing) = Placing::of(&store.dir().join(&location), dir, name) {
-        return confirm_placed(route, key, size, placing).await;
+    let part_path = store.dir().join(&location);
+    if let Some(placing) = Placing::of(&part_path, dir, name) {
+        return confirm_placed(route, key, size, &part_path, placing).await;
     }
     // In use before the sweep, so the sweep keeps this transfer's own part.
     let in_use_guard = InUse::new(&location);
     sweep_partials(store, limits);
-    let part_path = store.dir().join(&location);
     let record = store
         .get(device, &source)
         .filter(|_| resumable && part_path.exists());
@@ -3144,6 +3153,48 @@ mod tests {
         });
         assert!(path.is_err());
         assert!(phone.await.unwrap().is_err(), "never told it was saved");
+    }
+
+    /// A placed file the person edited before the phone's retry came: that
+    /// retry fails, and the next one is received beside the edited file.
+    #[tokio::test]
+    async fn a_retry_of_a_placed_file_edited_since_is_received_beside_it() {
+        let dir = temp_dir("placed-edited");
+        let store = Store::new(temp_dir("placed-edited-partials"));
+        let data = vec![7u8; 100_000];
+        let size = data.len() as u64;
+        let part = store
+            .dir()
+            .join(format!("{}.part", Store::id("phone", SOURCE)));
+        let placing = Placing::begin(&part, &dir, "notes.txt");
+        let path = dir.join("notes.txt");
+        let edited = vec![8u8; 100_000];
+        std::fs::write(&path, &edited).unwrap();
+        placing.placed.send_replace(Some(path.clone()));
+
+        let (from, phone) = phone_sending(data.clone()).await;
+        let first = receive_file(
+            Route::dial(from, desktop_tls()),
+            KEY,
+            incoming(&dir, "notes.txt", size, Some(SOURCE), &store),
+        )
+        .await;
+        assert!(first.is_err(), "not the file the phone has");
+        assert!(phone.await.unwrap().is_err(), "never told it was saved");
+
+        let (from, phone) = phone_sending(data.clone()).await;
+        let second = receive_file(
+            Route::dial(from, desktop_tls()),
+            KEY,
+            incoming(&dir, "notes.txt", size, Some(SOURCE), &store),
+        )
+        .await
+        .unwrap();
+        phone.await.unwrap().unwrap();
+        assert_ne!(second, path);
+        assert_eq!(std::fs::read(second).unwrap(), data);
+        assert_eq!(std::fs::read(path).unwrap(), edited, "the edit is kept");
+        drop(placing);
     }
 
     /// A link by the internet road (2c), in memory: each stream the desktop
