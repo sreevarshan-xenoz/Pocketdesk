@@ -133,7 +133,11 @@ fun ConnectScreen(
                     OutlinedTextField(
                         value = port,
                         onValueChange = { input ->
-                            if (input.all { it.isDigit() } && input.length <= 5) port = input
+                            if (input.all { it.isDigit() } && input.length <= 5) {
+                                port = input
+                                // Typed in here: it stays open once the port is right.
+                                advanced = true
+                            }
                         },
                         label = { Text(stringResource(R.string.streaming_port)) },
                         isError = portValue == null,
@@ -150,7 +154,10 @@ fun ConnectScreen(
                     OutlinedTextField(
                         value = controlPort,
                         onValueChange = { input ->
-                            if (input.all { it.isDigit() } && input.length <= 5) controlPort = input
+                            if (input.all { it.isDigit() } && input.length <= 5) {
+                                controlPort = input
+                                advanced = true
+                            }
                         },
                         label = { Text(stringResource(R.string.control_port)) },
                         isError = controlPortValue == null,
