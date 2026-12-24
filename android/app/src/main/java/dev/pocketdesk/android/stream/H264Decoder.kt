@@ -239,14 +239,16 @@ class H264Decoder(
                         // re-sniff and swap if the header disagrees.
                         val sniffed = sniffMime(frame.data)
                         if (sniffed != mime) {
-                            val replacement = runCatching { openCodec(sniffed) }.getOrNull()
-                            if (replacement != null) {
-                                runCatching { mediaCodec.stop() }
-                                runCatching { mediaCodec.release() }
-                                mediaCodec = replacement
-                                mime = sniffed
-                                onCodec?.invoke(codecLabel(sniffed))
-                            }
+                            // The old one goes first: a surface takes one
+                            // decoder at a time. A new one that does not
+                            // open ends the stream, which comes back by itself.
+                            val old = mediaCodec
+                            mediaCodec = null
+                            runCatching { old.stop() }
+                            runCatching { old.release() }
+                            mediaCodec = openCodec(sniffed)
+                            mime = sniffed
+                            onCodec?.invoke(codecLabel(sniffed))
                         }
                     }
                     feed(mediaCodec, bufferInfo, frame.data, frame.isKeyframe)
@@ -270,14 +272,23 @@ class H264Decoder(
     }
 
     /** Create + configure + start a decoder instance for [mime] at the
-     * current known size. */
-    private fun openCodec(mime: String): MediaCodec =
-        MediaCodec.createDecoderByType(mime).also {
-            it.configure(buildFormat(mime, configW, configH), surface, null, 0)
-            it.start()
-            resetTimings()
-            codec = it
+     * current known size. One that fails is released, and the failure is an
+     * [IllegalStateException] whatever it was, which [start] ends on. */
+    private fun openCodec(mime: String): MediaCodec {
+        var opened: MediaCodec? = null
+        try {
+            return MediaCodec.createDecoderByType(mime).also {
+                opened = it
+                it.configure(buildFormat(mime, configW, configH), surface, null, 0)
+                it.start()
+                resetTimings()
+                codec = it
+            }
+        } catch (e: Exception) {
+            opened?.let { runCatching { it.release() } }
+            throw IllegalStateException("no $mime decoder: ${e.message}", e)
         }
+    }
 
     fun stop() {
         gate.stop()
