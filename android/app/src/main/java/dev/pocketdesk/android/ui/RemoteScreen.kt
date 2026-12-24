@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -61,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1354,7 +1356,7 @@ fun RemoteScreen(
                                     modifier = Modifier
                                         .padding(top = 6.dp)
                                         .background(
-                                            Color.Black.copy(alpha = 0.55f),
+                                            Color.Black.copy(alpha = 0.7f),
                                             RoundedCornerShape(8.dp),
                                         )
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1480,7 +1482,7 @@ fun RemoteScreen(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
+                                    .chromePlate(RoundedCornerShape(18.dp))
                                     .clickable(
                                         role = Role.Button,
                                         // What a tap does, for TalkBack (E6).
@@ -1509,7 +1511,7 @@ fun RemoteScreen(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White.copy(alpha = 0.16f))
+                                    .chromePlate(RoundedCornerShape(18.dp))
                                     .clickable(role = Role.Button) {
                                         haptics.tap()
                                         keyboardOpen = true
@@ -1873,6 +1875,14 @@ fun RemoteScreen(
         )
     }
 }
+
+/**
+ * What a control over the desktop's picture sits on: dark with a light
+ * edge, so its white glyph reads at 4.8:1 even over a white window (a white
+ * veil, as it was, left it at 1:1 there).
+ */
+internal fun Modifier.chromePlate(shape: Shape): Modifier =
+    background(Color.Black.copy(alpha = 0.55f)).border(1.dp, Color.White.copy(alpha = 0.25f), shape)
 
 internal tailrec fun Context.findActivity(): Activity? =
     when (this) {

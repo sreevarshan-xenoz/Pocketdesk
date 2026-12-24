@@ -4007,3 +4007,9 @@ Found by reading the code; the server's halves have unit tests. None of these ha
 - [ ] Codec changed mid-session: a session on HEVC falls to H.264 (the computer's encoder rebuilt as H.264 on a throwaway): the picture goes on on the same surface, with no "surface already connected" in the phone's log. (where: here)
 - [ ] Texts written while away: two texts queued with no link, then the link back while the app is opened: each is sent once. (where: SIM)
 - [ ] Android 15's six hours of data sync: with `adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000`, a transfer longer than a minute: the app does not crash, and a file offered after that is refused or received, not left waiting. Put the setting back after. (where: here)
+
+## 289. The 2026-12-24 UI audit, the phone's side
+
+Changed from the code: compiled and unit-tested, never seen on a screen.
+
+- [ ] A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)

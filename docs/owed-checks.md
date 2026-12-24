@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1478 open items.
+1479 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 129 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 130 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -288,6 +288,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - An app window during a cast (Android 14 or later): with a screen cast running, open one of the phone's apps in a window from the computer: the cast's picture goes on, and the cast's notification keeps its words. (where: here)
 - Codec changed mid-session: a session on HEVC falls to H.264 (the computer's encoder rebuilt as H.264 on a throwaway): the picture goes on on the same surface, with no "surface already connected" in the phone's log. (where: here)
 - Android 15's six hours of data sync: with `adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000`, a transfer longer than a minute: the app does not crash, and a file offered after that is refused or received, not left waiting. Put the setting back after. (where: here)
+
+**289. The 2026-12-24 UI audit, the phone's side**
+
+- A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

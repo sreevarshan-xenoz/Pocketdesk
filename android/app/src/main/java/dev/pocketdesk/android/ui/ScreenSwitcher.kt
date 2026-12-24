@@ -60,7 +60,7 @@ fun ScreenSwitcher(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .chromePlate(RoundedCornerShape(18.dp))
             .padding(horizontal = 4.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,

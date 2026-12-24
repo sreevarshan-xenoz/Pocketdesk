@@ -300,7 +300,7 @@ private fun Stick(left: Boolean, caption: String, diameter: Dp, pad: GamepadStat
                 }
             },
     ) {
-        Text(caption, color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+        Text(caption, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
         Box(
             Modifier
                 .offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }
