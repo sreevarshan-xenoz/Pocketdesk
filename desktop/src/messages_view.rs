@@ -350,7 +350,11 @@ impl MessagesView {
                             .clone()
                             .filter(|id| phones.iter().any(|d| &d.id == id))
                             .unwrap_or_else(|| phones[0].id.clone());
+                        // As wide as the column, and no wider: at the
+                        // smallest window it ran off the right edge.
                         egui::ComboBox::from_id_salt("sms-phone")
+                            .width(pane.available_width())
+                            .truncate()
                             .selected_text(crate::model::device_label(devices, &chosen))
                             .show_ui(pane, |ui| {
                                 for phone in &phones {
@@ -360,10 +364,11 @@ impl MessagesView {
                                     }
                                 }
                             });
-                        pane.add(egui::TextEdit::singleline(&mut self.new_number).hint_text("Number"));
+                        pane.add(egui::TextEdit::singleline(&mut self.new_number).hint_text("Number").desired_width(f32::INFINITY));
                         pane.add(
                             egui::TextEdit::multiline(self.drafts.of(&None))
                                 .desired_rows(2)
+                                .desired_width(f32::INFINITY)
                                 .hint_text("Message"),
                         );
                         let ready = !self.new_number.trim().is_empty() && !self.drafts.of(&None).trim().is_empty();

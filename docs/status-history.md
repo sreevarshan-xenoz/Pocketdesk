@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **The desktop app: four things that read wrong (from a UI audit of every page, rendered).** The new text's form ran off the right edge at 640 wide; the keymap's warnings and "Mic on" were 1.7:1 and 2.9:1 on the light theme and take the theme's colours now; a computer last linked when the server stopped still showed a green dot and "linked", on the Overview and in Keyboard and mouse; the list on the left now scrolls to the page that opens. **Checked:** UI tests for the form, the list and the stale link.
 - 2026-12-24: **The man page has every command.** It stopped at 0.2.0's; twelve were missing (`call`, `ring`, `quiet`, `pause`, `events` and others). A test now holds it to the command line. `config.toml.example` says it is not every setting.
 - 2026-12-24: **The reason a window cannot be lent names every desktop that can.** It said only Sway and Hyprland; KDE Plasma lends too. The desktop app still knows the old words, which a computer up to 0.9.1 answers with.
 - 2026-12-24: **The Bluetooth fallback's two packets are announced** in the identity's `outgoingCapabilities` and listed in `docs/packets.md`; they are sent through core's constants, which the guard test's scan does not see.

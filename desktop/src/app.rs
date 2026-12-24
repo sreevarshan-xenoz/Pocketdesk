@@ -443,6 +443,8 @@ pub struct PocketdeskApp {
     /// The page last chosen, kept for the next run: not the Overview the
     /// window goes back to when hidden to the tray (U1 review).
     chosen: Tab,
+    /// The page the list on the left last scrolled to.
+    nav_shown: Option<Tab>,
     snapshot: Snapshot,
     config: Option<Config>,
     /// The Logs page: it reads the log itself, when it changed (J1).
@@ -590,6 +592,7 @@ impl PocketdeskApp {
             tray,
             tab: Tab::Status,
             chosen: Tab::Status,
+            nav_shown: None,
             snapshot: Snapshot::default(),
             config: None,
             logs: Default::default(),
@@ -1961,19 +1964,24 @@ impl PocketdeskApp {
         for computer in pocketdesk_core::local::computers::by_recent(computers) {
             crate::theme::card(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
+                    // The file keeps the link's last word when the server
+                    // stops: nothing is linked then.
+                    let link = if running {
+                        crate::computers_view::link_words(computer)
+                    } else {
+                        "not linked".to_string()
+                    };
                     crate::theme::dot(
                         ui,
                         match computer.link.as_str() {
+                            _ if !running => crate::theme::MUTED,
                             "linked" => crate::theme::GOOD,
                             "refused" => crate::theme::WARN,
                             _ => crate::theme::MUTED,
                         },
                     );
                     ui.label(RichText::new(&computer.name).strong());
-                    ui.label(
-                        RichText::new(crate::computers_view::link_words(computer))
-                            .color(crate::theme::muted(ui)),
-                    );
+                    ui.label(RichText::new(link).color(crate::theme::muted(ui)));
                     if let Some(viewed) = crate::computers_view::viewed_words(computer, now) {
                         ui.label(RichText::new(viewed).color(crate::theme::muted(ui)));
                     }
@@ -5006,10 +5014,13 @@ impl eframe::App for PocketdeskApp {
             .show(ui, |ui| {
                 ui.add_space(8.0);
                 ui.heading("Pocketdesk");
-                // Scrolls when the window is short (U1 review).
+                // Scrolls when the window is short (U1 review), to the page
+                // that opened: by its key or at the start it could be below
+                // the edge.
+                let turned = self.nav_shown.replace(self.tab) != Some(self.tab);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     // UX 3: the pages' list stays as tight as it was, so
-                    // all of it fits a 480 px window; the pages' own
+                    // most of it fits a 480 px window; the pages' own
                     // controls take the taller buttons.
                     ui.spacing_mut().interact_size.y = 20.0;
                     ui.spacing_mut().item_spacing.y = 2.0;
@@ -5064,7 +5075,11 @@ impl eframe::App for PocketdeskApp {
                                     }
                                     None => egui::WidgetText::from(tab.name()),
                                 };
-                                if ui.selectable_label(self.tab == *tab, label).clicked() {
+                                let page = ui.selectable_label(self.tab == *tab, label);
+                                if turned && self.tab == *tab {
+                                    page.scroll_to_me(None);
+                                }
+                                if page.clicked() {
                                     self.switch_to(*tab);
                                     self.chosen = *tab;
                                 }
@@ -5108,7 +5123,7 @@ impl eframe::App for PocketdeskApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new(crate::computer_view::mic_on_air_words(&name))
-                            .color(crate::computer_view::ON_AIR_RED)
+                            .color(crate::theme::bad(ui))
                             .strong(),
                     );
                     if ui
