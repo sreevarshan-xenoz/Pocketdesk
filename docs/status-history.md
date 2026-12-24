@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **A queued text is sent once.** Two flushes at once (the link back, the app opened) could read the same queue; `flush` is one at a time now. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.
 - 2026-12-24: **A codec change in a session frees the surface first.** The H.264 decoder was configured on the surface the HEVC one still held. A codec that fails to open is released too. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.
 - 2026-12-24: **Opening an app window does not end a running cast.** The ask put the service in the foreground as `specialUse` again, and Android 14 ends a capture whose service loses the `mediaProjection` type. A running cast keeps its type and words. **Checked:** compiles, unit tests; read from the platform's rules, on a phone owed in checklist §288.
 - 2026-12-24: **A file sent during a cast leaves the cast's notification alone.** `CastService` and `TransferService` both posted under id 7. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.

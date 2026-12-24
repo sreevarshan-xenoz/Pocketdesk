@@ -199,7 +199,12 @@ class SmsReceiver : BroadcastReceiver() {
 object Texts {
     private const val TAG = "Texts"
 
-    /** Deliver the texts waiting for the computer, if it is reachable. */
+    /**
+     * Deliver the texts waiting for the computer, if it is reachable. One at
+     * a time: a text's arrival and the reply ticker both ask, on threads of
+     * their own, and each would send what the other had not yet taken off.
+     */
+    @Synchronized
     fun flush(ctx: Context) {
         if (!TextPrefs.show(ctx)) return
         val own = PhoneLink.target(ctx)?.let { HostStore.pairedDesktopId(ctx, it.address) }

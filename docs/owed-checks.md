@@ -2,14 +2,14 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1476 open items.
+1477 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 128 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
-| A phone with a SIM | 41 |
+| A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 47 |
 | A second computer | 249 |
@@ -918,6 +918,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **286. Bluetooth when Wi-Fi drops (phase 1: the light features over RFCOMM, Windows and Android)**
 
 - Battery on Bluetooth: an hour linked over Bluetooth (Wi-Fi off, mobile data up where the phone has a SIM), against an hour at home: the phone's and the laptop's battery use. (where: sim)
+
+**288. The 2026-12-24 bug sweep, the phone's side**
+
+- Texts written while away: two texts queued with no link, then the link back while the app is opened: each is sent once. (where: SIM)
 
 ## A second phone
 
