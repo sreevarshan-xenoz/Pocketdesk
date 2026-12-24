@@ -63,3 +63,26 @@ fn every_event_the_doc_lists_is_a_kind() {
         .collect();
     assert!(unknown.is_empty(), "not in events::KINDS: {unknown:?}");
 }
+
+#[test]
+fn every_command_is_in_the_man_page() {
+    let man = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../man/pocketdesk.1"))
+        .expect("man/pocketdesk.1");
+    // The command each entry names: its first word, roff's `\-` as `-`.
+    let named: Vec<String> = man
+        .lines()
+        .filter_map(|line| line.strip_prefix(".B "))
+        .filter_map(|line| line.split_whitespace().next())
+        .map(|word| word.replace("\\-", "-"))
+        .collect();
+    let missing: Vec<String> = Cli::command()
+        .get_subcommands()
+        .filter(|sub| !sub.is_hide_set())
+        .map(|sub| sub.get_name().to_string())
+        .filter(|name| !named.contains(name))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "commands missing from man/pocketdesk.1: {missing:?}"
+    );
+}

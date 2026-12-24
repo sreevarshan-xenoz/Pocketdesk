@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **The man page has every command.** It stopped at 0.2.0's; twelve were missing (`call`, `ring`, `quiet`, `pause`, `events` and others). A test now holds it to the command line. `config.toml.example` says it is not every setting.
 - 2026-12-24: **The reason a window cannot be lent names every desktop that can.** It said only Sway and Hyprland; KDE Plasma lends too. The desktop app still knows the old words, which a computer up to 0.9.1 answers with.
 - 2026-12-24: **The Bluetooth fallback's two packets are announced** in the identity's `outgoingCapabilities` and listed in `docs/packets.md`; they are sent through core's constants, which the guard test's scan does not see.
 - 2026-12-24: **Every event the server writes is a known kind.** `device_removed`, `device_introduced`, `clipboard_too_big` and `deck_pressed` were missing from `events::KINDS`, so Settings said their hooks never run (they did) and Home Assistant's discovery did not declare them. **Checked:** a test holds `docs/local-api.md`'s table to the list.

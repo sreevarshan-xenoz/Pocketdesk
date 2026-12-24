@@ -1,5 +1,7 @@
 # Pocketdesk server configuration (read by the `pocketdesk` command)
 # Copy this file to ~/.config/pocketdesk/config.toml and customize.
+# Not every setting is here: the desktop app's Settings page has them all, and
+# writes them to that file.
 
 # Control port (KDE Connect compatible)
 control_port = 1716
