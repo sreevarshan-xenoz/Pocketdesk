@@ -8,7 +8,7 @@ use eframe::egui;
 /// on the page.
 pub fn show(ui: &mut egui::Ui, query: &mut String) -> egui::Response {
     let response = ui.add(
-        egui::TextEdit::singleline(query)
+        crate::widgets::field(query)
             .hint_text("Search")
             .desired_width(200.0),
     );

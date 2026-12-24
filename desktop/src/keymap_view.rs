@@ -533,7 +533,7 @@ impl Keys {
                 self.lock.toggle();
             }
         }
-        ui.colored_label(egui::Color32::from_rgb(230, 190, 90), WARNING);
+        ui.colored_label(crate::theme::warn(ui), WARNING);
     }
 
     /// The editor's list beside the picture: what to add, and each binding
@@ -556,7 +556,7 @@ impl Keys {
             }
         });
         if let Some(note) = self.note.clone() {
-            ui.colored_label(egui::Color32::from_rgb(230, 190, 90), note);
+            ui.colored_label(crate::theme::warn(ui), note);
         }
         ui.separator();
         if self.map.bindings.is_empty() {
@@ -647,7 +647,7 @@ impl Keys {
             });
         }
         ui.separator();
-        ui.colored_label(egui::Color32::from_rgb(230, 190, 90), WARNING);
+        ui.colored_label(crate::theme::warn(ui), WARNING);
         ui.label("The keymap is saved on this computer, for this app only.");
     }
 

@@ -1571,9 +1571,9 @@ struct Live;
 
 impl Env for Live {
     fn cannot(&self) -> Option<&'static str> {
-        crate::virtual_screen::desk()
-            .is_none()
-            .then_some("This computer cannot lend a window: only Sway and Hyprland can for now")
+        crate::virtual_screen::desk().is_none().then_some(
+            "This computer cannot lend a window: its desktop is not Sway, Hyprland or KDE Plasma",
+        )
     }
 
     fn seen(&self, window: &str) -> std::io::Result<Option<Seen>> {

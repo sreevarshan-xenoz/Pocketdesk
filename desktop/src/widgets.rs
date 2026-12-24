@@ -43,7 +43,7 @@ pub fn why_off(ui: &mut egui::Ui, reason: &str, fix: Option<&str>) -> bool {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(reason).color(crate::theme::muted(ui)));
         if let Some(fix) = fix {
-            pressed = ui.small_button(fix).clicked();
+            pressed = ui.button(fix).clicked();
         }
     });
     pressed
@@ -76,8 +76,56 @@ pub fn empty<R>(
     })
 }
 
-/// The fix for "the server is not running".
-pub const START: &str = "Start the server";
+/// The fix for "the server is not running": the words of the bar's button.
+pub const START: &str = crate::app::START_SERVER;
+
+/// A text box of one line, as tall as the buttons beside it (egui's own is
+/// 18 px to their 26).
+pub fn field(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::singleline(text)
+        .margin(egui::Margin::symmetric(8, 4))
+        .min_size(egui::vec2(0.0, FIELD_HEIGHT))
+        .vertical_align(egui::Align::Center)
+}
+
+/// A text box of several lines, its words as far in as a [`field`]'s.
+pub fn lines(text: &mut dyn egui::TextBuffer) -> egui::TextEdit<'_> {
+    egui::TextEdit::multiline(text).margin(egui::Margin::symmetric(8, 4))
+}
+
+/// The height of a [`field`]: a button's (`theme::install`).
+const FIELD_HEIGHT: f32 = 26.0;
+
+/// The one button a page is there for, filled with the accent: Start
+/// server, or an empty page's Pair a phone. The others stay grey.
+pub fn primary(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let accent = crate::theme::pick(ui, crate::theme::ACCENT);
+    let on_accent = crate::theme::on_chip(ui, accent);
+    let before = ui.visuals().widgets.clone();
+    let widgets = &mut ui.visuals_mut().widgets;
+    for (state, strength) in [
+        (&mut widgets.inactive, 1.0),
+        (&mut widgets.hovered, 0.9),
+        (&mut widgets.active, 0.9),
+    ] {
+        state.weak_bg_fill = accent.gamma_multiply(strength);
+        state.fg_stroke.color = on_accent;
+        state.bg_stroke = egui::Stroke::NONE;
+    }
+    let button = ui.button(text);
+    ui.visuals_mut().widgets = before;
+    // The focus ring is the accent's own colour, so it goes round the fill,
+    // with a gap.
+    if button.has_focus() {
+        ui.painter().rect_stroke(
+            button.rect.expand(2.0),
+            egui::CornerRadius::same(crate::theme::CORNER + 2),
+            egui::Stroke::new(crate::theme::FOCUS_WIDTH, accent),
+            egui::StrokeKind::Outside,
+        );
+    }
+    button
+}
 
 #[cfg(test)]
 mod tests {

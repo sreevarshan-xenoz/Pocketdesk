@@ -79,7 +79,9 @@ class CastService : Service() {
          * sound or vibration (PR #604 review N4).
          */
         private const val WEBCAM_CHANNEL_ID = "pocketdesk-webcam"
-        private const val NOTIFICATION_ID = 7
+        // Its own: TransferService's is 7, and a file sent during a cast took
+        // the cast's notification, and its Stop, away.
+        private const val NOTIFICATION_ID = 0x4341_53
         private const val FAILED_NOTIFICATION_ID = 8
         private const val POLL_MS = 500L
 
@@ -616,12 +618,19 @@ class CastService : Service() {
         val fresh = !started && !finished
         // A service started as a foreground one must say so at once, whatever follows.
         createChannel()
-        val notification = notification(getString(R.string.cast_connecting, HostStore.shownName(this, to)))
+        // A cast that runs keeps its words and its type: Android ends a screen
+        // capture whose service is no longer of the mediaProjection type.
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
+            // One at a time with [update]: newer words are not put back to these.
+            synchronized(posting) {
+                val notification = notification(lastText.takeUnless { fresh } ?: getString(R.string.cast_connecting, HostStore.shownName(this, to)))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val type = foregroundServiceType.takeIf { !fresh && it != 0 }
+                        ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    startForeground(NOTIFICATION_ID, notification, type)
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
             }
         }.onFailure { Log.w(TAG, "the window service could not go foreground", it) }
         val usable = to.isNotEmpty() && pkg.isNotEmpty() && ask.sound && !finished && !paused && !camera &&
@@ -975,7 +984,9 @@ class CastService : Service() {
 
     private fun update(text: String) {
         if (finished) return
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        synchronized(posting) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        }
     }
 
     private fun createChannel() {
@@ -993,7 +1004,15 @@ class CastService : Service() {
         }
     }
 
+    /** Held while the notification's words are read or written and posted. */
+    private val posting = Any()
+
+    /** What the notification says now, for an ask that must post it again. */
+    @Volatile
+    private var lastText: String? = null
+
     private fun notification(text: String): Notification {
+        lastText = text
         val open =
             PendingIntent.getActivity(
                 this,

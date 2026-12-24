@@ -443,6 +443,8 @@ pub struct PocketdeskApp {
     /// The page last chosen, kept for the next run: not the Overview the
     /// window goes back to when hidden to the tray (U1 review).
     chosen: Tab,
+    /// The page the list on the left last scrolled to.
+    nav_shown: Option<Tab>,
     snapshot: Snapshot,
     config: Option<Config>,
     /// The Logs page: it reads the log itself, when it changed (J1).
@@ -590,6 +592,7 @@ impl PocketdeskApp {
             tray,
             tab: Tab::Status,
             chosen: Tab::Status,
+            nav_shown: None,
             snapshot: Snapshot::default(),
             config: None,
             logs: Default::default(),
@@ -692,8 +695,7 @@ impl PocketdeskApp {
             ui.label("Starting\u{2026}");
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(500));
-        } else if ui
-            .button(START_SERVER)
+        } else if crate::widgets::primary(ui, START_SERVER)
             .on_hover_text("Once installed, it starts by itself when you sign in.")
             .clicked()
         {
@@ -1861,7 +1863,7 @@ impl PocketdeskApp {
             if !steps_shown {
                 crate::theme::section(ui, YOUR_DEVICES);
                 ui.label("Nothing is paired yet. A phone scans a code from the Pair page.");
-                if ui.button("Pair a phone").clicked() {
+                if crate::widgets::primary(ui, "Pair a phone").clicked() {
                     self.switch_to(Tab::Pair);
                     self.chosen = Tab::Pair;
                 }
@@ -1935,7 +1937,7 @@ impl PocketdeskApp {
                     }
                 });
             }
-            hide = ui.small_button(HIDE_STEPS).clicked();
+            hide = ui.button(HIDE_STEPS).clicked();
         });
         if pair_phone {
             self.switch_to(Tab::Pair);
@@ -1961,9 +1963,17 @@ impl PocketdeskApp {
         for computer in pocketdesk_core::local::computers::by_recent(computers) {
             crate::theme::card(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
+                    // The file keeps the link's last word when the server
+                    // stops: nothing is linked then.
+                    let link = if running {
+                        crate::computers_view::link_words(computer)
+                    } else {
+                        "not linked".to_string()
+                    };
                     crate::theme::dot(
                         ui,
                         match computer.link.as_str() {
+                            _ if !running => crate::theme::MUTED,
                             "linked" => crate::theme::GOOD,
                             "refused" => crate::theme::WARN,
                             _ => crate::theme::MUTED,
@@ -1971,8 +1981,7 @@ impl PocketdeskApp {
                     );
                     ui.label(RichText::new(&computer.name).strong());
                     ui.label(
-                        RichText::new(crate::computers_view::link_words(computer))
-                            .color(crate::theme::muted(ui)),
+                        RichText::new(crate::words::sentence(&link)).color(crate::theme::muted(ui)),
                     );
                     if let Some(viewed) = crate::computers_view::viewed_words(computer, now) {
                         ui.label(RichText::new(viewed).color(crate::theme::muted(ui)));
@@ -2426,9 +2435,10 @@ impl PocketdeskApp {
                 // (a session is recorded when it ends).
                 // The battery as a small bar, in the warning colour when low
                 // (I3); its words beside it.
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("Battery").color(crate::theme::muted(ui)));
-                    if let Some(battery) = device.battery.as_ref() {
+                // Nothing for a phone that has not said it.
+                if let Some(battery) = device.battery.as_ref() {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Battery").color(crate::theme::muted(ui)));
                         let low = battery_low(battery);
                         let mut bar = egui::ProgressBar::new(f32::from(battery.charge) / 100.0)
                             .desired_width(90.0)
@@ -2437,15 +2447,14 @@ impl PocketdeskApp {
                             bar = bar.fill(crate::theme::warn(ui));
                         }
                         ui.add(bar);
-                    }
-                    let words = battery_text(device.battery.as_ref(), now);
-                    let low = device.battery.as_ref().is_some_and(battery_low);
-                    ui.label(if low {
-                        RichText::new(format!("{words}, low")).color(crate::theme::warn(ui))
-                    } else {
-                        RichText::new(words).color(crate::theme::muted(ui))
+                        let words = battery_text(Some(battery), now);
+                        ui.label(if low {
+                            RichText::new(format!("{words}, low")).color(crate::theme::warn(ui))
+                        } else {
+                            RichText::new(words).color(crate::theme::muted(ui))
+                        });
                     });
-                });
+                }
                 // What else it said of itself (L9), on its own line.
                 // Only while it is reached and the report is recent (L9
                 // review): an away phone's Wi-Fi and ringer are not now's.
@@ -2470,7 +2479,10 @@ impl PocketdeskApp {
                         None => "no recent session".to_string(),
                     });
                 }
-                ui.label(RichText::new(facts.join(" · ")).color(crate::theme::muted(ui)));
+                ui.label(
+                    RichText::new(crate::words::sentence(&facts.join(" · ")))
+                        .color(crate::theme::muted(ui)),
+                );
                 // N2: what it plays, in a session or linked with its
                 // background reporter on, with the player's buttons.
                 if let Some(playing) = row.playing {
@@ -2508,7 +2520,27 @@ impl PocketdeskApp {
                         .color(crate::theme::warn(ui)),
                     );
                 }
-                ui.horizontal_wrapped(|ui| {
+                // UX 1: an away phone's remote actions are off; why, in
+                // a line and not only on hover.
+                if row.place == model::Place::Away {
+                    crate::widgets::why_off(
+                        ui,
+                        &away_words(
+                            &model::device_label(&self.snapshot.devices, &device.id),
+                            self.snapshot.running,
+                        ),
+                        None,
+                    );
+                }
+                // Eleven greyed buttons said nothing more than that line, and
+                // hid the devices below: none can be pressed, so they are in
+                // a fold until the phone is back.
+                let out_of_reach = row.place == model::Place::Away
+                    && [row.ring, row.mute, row.file, row.link, row.clipboard]
+                        .iter()
+                        .all(Result::is_err);
+                let mut actions = |ui: &mut egui::Ui| {
+                    ui.horizontal_wrapped(|ui| {
                     let ring_why = row.ring.err().unwrap_or(
                         "Ring it for 30 seconds, through Do Not Disturb when the phone lets alarms through. At most once a minute.",
                     );
@@ -2709,18 +2741,14 @@ impl PocketdeskApp {
                             model::device_label(&self.snapshot.devices, &device.id),
                         ));
                     }
-                });
-                // UX 1: an away phone's remote actions are off; why, in
-                // a line and not only on hover.
-                if row.place == model::Place::Away {
-                    crate::widgets::why_off(
-                        ui,
-                        &away_words(
-                            &model::device_label(&self.snapshot.devices, &device.id),
-                            self.snapshot.running,
-                        ),
-                        None,
-                    );
+                    });
+                };
+                if out_of_reach {
+                    egui::CollapsingHeader::new(ACTIONS)
+                        .id_salt(("actions", &device.id))
+                        .show(ui, actions);
+                } else {
+                    actions(ui);
                 }
                 // Q2 review: the phone's own switch, as it last said it.
                 if model::phone_action_reach(
@@ -2807,7 +2835,7 @@ impl PocketdeskApp {
         ui.horizontal_wrapped(|ui| {
             ui.label(format!("A link for {who}:"));
             let field = ui.add(
-                egui::TextEdit::singleline(text)
+                crate::widgets::field(text)
                     .hint_text("A web link (http or https)")
                     .desired_width(320.0),
             );
@@ -2849,8 +2877,12 @@ impl PocketdeskApp {
     fn devices_tab(&mut self, ui: &mut egui::Ui) {
         if self.snapshot.devices.is_empty() {
             // U5: an empty page says what to do next, with the way there.
-            ui.label("No phone is paired yet. The phone scans a code from the Pair page.");
-            if ui.button("Pair a phone").clicked() {
+            if crate::widgets::empty(
+                ui,
+                "No phone is paired yet",
+                "The phone scans a code from the Pair page.",
+                |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
+            ) {
                 self.switch_to(Tab::Pair);
             }
             return;
@@ -2859,16 +2891,48 @@ impl PocketdeskApp {
         let mut confirmed = None;
         let mut ring = None;
         let now = now_unix();
+        let mut change = None;
+        let mut group_change: Option<(String, Vec<Capability>, bool)> = None;
+        let mut ask = None;
+        let mut rename = None;
+        let mut save_profile = None;
+        let mut apply_profile = None;
+        // P9: the saved profiles, to apply; a file that cannot be read is
+        // said, not taken for none (Q2 review).
+        let (profiles, profiles_error) =
+            match pocketdesk_core::local::permission_profiles::load(&self.state_dir) {
+                Ok(profiles) => (profiles, None),
+                Err(e) => (Vec::new(), Some(e.to_string())),
+            };
+        if let Some(e) = &profiles_error {
+            ui.colored_label(
+                crate::theme::warn(ui),
+                format!("The saved profiles cannot be read: {e}"),
+            );
+        }
+        let mut remove_profile = None;
+        let mut profile_answer = None;
+        let mut remove_answer = None;
+        // L7 review: Settings that turn a feature off for every phone.
+        let settings_off = self
+            .config
+            .as_ref()
+            .map(model::settings_off)
+            .unwrap_or_default();
+        let version_hints = self.version_hints();
         // E5: a block per device, its parts wrapping, as the Overview's
         // phones are: a grid of six columns ran off a small window.
         for device in &self.snapshot.devices {
             // UX 3: a card per device.
             crate::theme::card(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    if let Some(name) = &device.name {
-                        ui.label(RichText::new(name).strong());
+                    // Its id only when it has no name; else on hover, as on
+                    // the Overview.
+                    match &device.name {
+                        Some(name) => ui.label(RichText::new(name).strong()),
+                        None => ui.monospace(short(&device.id)),
                     }
-                    ui.monospace(short(&device.id)).on_hover_text(&device.id);
+                    .on_hover_text(&device.id);
                     ui.label(
                         RichText::new(match device.grant_remaining {
                             None if device.computer => "a computer".to_string(),
@@ -2885,10 +2949,14 @@ impl PocketdeskApp {
                     } else {
                         ui.label(RichText::new("Away").color(crate::theme::muted(ui)));
                     }
-                    ui.label(battery_text(device.battery.as_ref(), now))
-                        .on_hover_text("The phone's battery, as it last reported it in a session");
+                    if let Some(battery) = device.battery.as_ref() {
+                        ui.label(format!("Battery {}", battery_text(Some(battery), now)))
+                            .on_hover_text(
+                                "The phone's battery, as it last reported it in a session",
+                            );
+                    }
                     // Item 4: the release it runs, and which to update.
-                    version_label(ui, device.version.as_deref(), self.version_hints());
+                    version_label(ui, device.version.as_deref(), version_hints);
                     // N1: ring a phone that keeps a link, with Ring on.
                     let can_ring = device.linked
                         && !device.computer
@@ -2931,55 +2999,19 @@ impl PocketdeskApp {
                         }
                     });
                 }
-            });
-            ui.add_space(4.0);
-        }
-        ui.add_space(12.0);
-        ui.label(
-            RichText::new(
-                "A change applies at once. Turning off control, sound or the microphone ends that phone's running session, so it reconnects with the change.",
-            )
-            .color(crate::theme::muted(ui)),
-        );
-        let mut change = None;
-        let mut group_change: Option<(String, Vec<Capability>, bool)> = None;
-        let mut ask = None;
-        let mut rename = None;
-        let mut save_profile = None;
-        let mut apply_profile = None;
-        // P9: the saved profiles, to apply; a file that cannot be read is
-        // said, not taken for none (Q2 review).
-        let (profiles, profiles_error) =
-            match pocketdesk_core::local::permission_profiles::load(&self.state_dir) {
-                Ok(profiles) => (profiles, None),
-                Err(e) => (Vec::new(), Some(e.to_string())),
-            };
-        if let Some(e) = &profiles_error {
-            ui.colored_label(
-                crate::theme::warn(ui),
-                format!("The saved profiles cannot be read: {e}"),
-            );
-        }
-        let mut remove_profile = None;
-        let mut profile_answer = None;
-        let mut remove_answer = None;
-        // L7 review: Settings that turn a feature off for every phone.
-        let settings_off = self
-            .config
-            .as_ref()
-            .map(model::settings_off)
-            .unwrap_or_default();
-        for device in &self.snapshot.devices {
-            let label = model::device_label(&self.snapshot.devices, &device.id);
-            egui::CollapsingHeader::new(format!("What {label} may do"))
+                // What it may do and how its features stand, in its own
+                // card: below all the cards they were hard to match to one.
+                let label = model::device_label(&self.snapshot.devices, &device.id);
+                egui::CollapsingHeader::new(format!("What {label} may do"))
                 .id_salt(("permissions", &device.id))
                 .show(ui, |ui| {
+                    ui.label(RichText::new(APPLIES_AT_ONCE).color(crate::theme::muted(ui)));
                     // P9: these permissions under a name, or a profile's.
                     ui.horizontal_wrapped(|ui| {
                         ui.label("Profile");
                         let name = self.profile_names.entry(device.id.clone()).or_default();
                         ui.add(
-                            egui::TextEdit::singleline(name)
+                            crate::widgets::field(name)
                                 .hint_text("a name, such as Kids")
                                 .desired_width(140.0),
                         );
@@ -3100,7 +3132,7 @@ impl PocketdeskApp {
                             }
                         });
                         ui.add(
-                            egui::TextEdit::singleline(text)
+                            crate::widgets::field(text)
                                 .hint_text(device.name.as_deref().unwrap_or("its own name"))
                                 .desired_width(200.0),
                         );
@@ -3192,12 +3224,14 @@ impl PocketdeskApp {
                         });
                     }
                 });
-            // L7: each feature as this computer, the phone and Android stand.
-            if !device.computer {
-                egui::CollapsingHeader::new(format!("Features on both sides for {label}"))
-                    .id_salt(("switches", &device.id))
-                    .show(ui, |ui| switches_table(ui, device, &settings_off));
-            }
+                // L7: each feature as this computer, the phone and Android stand.
+                if !device.computer {
+                    egui::CollapsingHeader::new(format!("Features on both sides for {label}"))
+                        .id_salt(("switches", &device.id))
+                        .show(ui, |ui| switches_table(ui, device, &settings_off));
+                }
+            });
+            ui.add_space(4.0);
         }
         if let Some((id, capability, allowed)) = change {
             self.set_permission(&id, capability, allowed);
@@ -3357,7 +3391,7 @@ impl PocketdeskApp {
             // UX 4: what shows here, and how to make it show.
             let none_paired = self.snapshot.devices.is_empty();
             let pair = crate::widgets::empty(ui, SESSIONS_EMPTY, SESSIONS_HOW, |ui| {
-                none_paired && ui.button("Pair a phone").clicked()
+                none_paired && crate::widgets::primary(ui, "Pair a phone").clicked()
             });
             if pair {
                 self.switch_to(Tab::Pair);
@@ -3564,7 +3598,7 @@ impl PocketdeskApp {
         };
         // J2: the rows below are held to the words in the box.
         let search = ui.add(
-            egui::TextEdit::singleline(&mut self.settings_query)
+            crate::widgets::field(&mut self.settings_query)
                 .hint_text("Find a setting")
                 .desired_width(260.0),
         );
@@ -4351,7 +4385,7 @@ impl PocketdeskApp {
                 FILES_NO_TARGET,
                 "A phone takes one in a session, or with \"Files from the computer in the \
                  background\" on in its Pocketdesk Settings; another computer, while linked.",
-                |ui| none_paired && ui.button("Pair a phone").clicked(),
+                |ui| none_paired && crate::widgets::primary(ui, "Pair a phone").clicked(),
             );
             if pair {
                 self.switch_to(Tab::Pair);
@@ -4429,7 +4463,7 @@ impl PocketdeskApp {
         // Wrapped: the box and three buttons are wider than a narrow page.
         ui.horizontal_wrapped(|ui| {
             let path_box = ui.add(
-                egui::TextEdit::singleline(&mut self.send_path)
+                crate::widgets::field(&mut self.send_path)
                     .hint_text("Path to a file or folder")
                     .desired_width(360.0),
             );
@@ -4482,7 +4516,7 @@ impl PocketdeskApp {
         let mut link = None;
         ui.horizontal_wrapped(|ui| {
             let link_box = ui.add(
-                egui::TextEdit::singleline(&mut self.send_link)
+                crate::widgets::field(&mut self.send_link)
                     .hint_text("A web link (http or https)")
                     .desired_width(360.0),
             );
@@ -5006,10 +5040,13 @@ impl eframe::App for PocketdeskApp {
             .show(ui, |ui| {
                 ui.add_space(8.0);
                 ui.heading("Pocketdesk");
-                // Scrolls when the window is short (U1 review).
+                // Scrolls when the window is short (U1 review), to the page
+                // that opened: by its key or at the start it could be below
+                // the edge.
+                let turned = self.nav_shown.replace(self.tab) != Some(self.tab);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     // UX 3: the pages' list stays as tight as it was, so
-                    // all of it fits a 480 px window; the pages' own
+                    // most of it fits a 480 px window; the pages' own
                     // controls take the taller buttons.
                     ui.spacing_mut().interact_size.y = 20.0;
                     ui.spacing_mut().item_spacing.y = 2.0;
@@ -5064,7 +5101,11 @@ impl eframe::App for PocketdeskApp {
                                     }
                                     None => egui::WidgetText::from(tab.name()),
                                 };
-                                if ui.selectable_label(self.tab == *tab, label).clicked() {
+                                let page = ui.selectable_label(self.tab == *tab, label);
+                                if turned && self.tab == *tab {
+                                    page.scroll_to_me(None);
+                                }
+                                if page.clicked() {
                                     self.switch_to(*tab);
                                     self.chosen = *tab;
                                 }
@@ -5108,7 +5149,7 @@ impl eframe::App for PocketdeskApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new(crate::computer_view::mic_on_air_words(&name))
-                            .color(crate::computer_view::ON_AIR_RED)
+                            .color(crate::theme::bad(ui))
                             .strong(),
                     );
                     if ui
@@ -5214,6 +5255,12 @@ pub const START_SERVER: &str = "Start server";
 
 /// The Overview's list of the phones and computers paired (UX 3).
 pub const YOUR_DEVICES: &str = "Your devices";
+
+/// What the switches of a device say of themselves.
+pub const APPLIES_AT_ONCE: &str = "A change applies at once. Turning off control, sound or the microphone ends its running session, so it reconnects with the change.";
+
+/// An away phone's fold of its actions on the Overview.
+pub const ACTIONS: &str = "Actions";
 
 /// The Overview's fold of ports and the pairing rule (UX 3).
 pub const DETAILS: &str = "Details";

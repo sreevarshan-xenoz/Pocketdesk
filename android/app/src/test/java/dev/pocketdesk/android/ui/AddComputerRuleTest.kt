@@ -23,4 +23,12 @@ class AddComputerRuleTest {
         assertNull(AddComputerRule.macToKeep("00:00:5E:00:53", connectsOnOpen = true))
         assertNull(AddComputerRule.macToKeep("00:00:5E:00:53:0G", connectsOnOpen = false))
     }
+
+    /** A port outside the range is said beside its field, not sent. */
+    @Test
+    fun onlyARealPortIsOne() {
+        assertEquals(4716, AddComputerRule.port("4716"))
+        assertEquals(65_535, AddComputerRule.port("65535"))
+        for (typed in listOf("", "0", "65536", "99999")) assertNull(typed, AddComputerRule.port(typed))
+    }
 }

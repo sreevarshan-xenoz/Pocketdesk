@@ -11,8 +11,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -296,7 +298,7 @@ private fun WindowChip(
                 onLongClick = { Toast.makeText(context, label, Toast.LENGTH_LONG).show() },
                 onClick = onPull,
             )
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .chipSize(),
     )
 }
 
@@ -316,6 +318,10 @@ private fun WsEntry.switchAction(
         )
     }
 }
+
+/** A chip a finger can hit: 32 dp tall (they were about 20), its word in the middle. */
+private fun Modifier.chipSize(): Modifier =
+    heightIn(min = 32.dp).wrapContentHeight().padding(horizontal = 10.dp, vertical = 2.dp)
 
 @Composable
 private fun WorkspaceChip(
@@ -338,7 +344,8 @@ private fun WorkspaceChip(
                     Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
                 },
             )
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            // Before the size, so all of the chip takes the tap.
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .chipSize(),
     )
 }

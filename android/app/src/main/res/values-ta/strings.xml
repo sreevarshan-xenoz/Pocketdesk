@@ -96,7 +96,9 @@
     <string name="host_ports">ஒளிபரப்பு %1$d · கட்டுப்பாடு %2$d</string>
     <string name="streaming_port">ஸ்ட்ரீமிங் போர்ட்</string>
     <string name="control_port">கண்ட்ரோல் போர்ட் (க்ளிப் போர்டு, கோப்புகள்)</string>
+    <string name="port_range">1 முதல் 65535 வரையிலான போர்ட்</string>
     <string name="wol_mac_label">Wake-on-LAN MAC முகவரி</string>
+    <string name="wol_mac_hint">ஆறு ஜோடிகள், எடுத்துக்காட்டு 00:00:5E:00:53:01</string>
     <string name="auto_connect">செயலி திறக்கும்போது இதனுடன் இணை</string>
     <string name="connect">இணை</string>
     <string name="send_wol">Wake-on-LAN அனுப்பு</string>
@@ -626,6 +628,8 @@
     <string name="settings_watch_unnamed">ஒரு கடிகாரம்</string>
     <string name="settings_watch_paired_summary">கீழே உள்ள பொத்தான்களை இந்தக் கடிகாரம் மட்டுமே பயன்படுத்த முடியும். அதை மறந்தால் அதன் சாவி வேலை செய்யாது</string>
     <string name="settings_watch_forget">மற</string>
+    <string name="settings_watch_forget_title">%1$s-ஐ மறக்கவா?</string>
+    <string name="settings_watch_forget_message">மீண்டும் இணைக்கும் வரை அதன் பொத்தான்கள் செயல்படாது.</string>
     <string name="settings_watch_wake">என் கணினியை எழுப்பு</string>
     <string name="settings_watch_wake_summary">எழுப்பு டைல் செய்வது போல, கடைசியாகப் பயன்படுத்திய கணினிக்கு</string>
     <string name="settings_watch_ring">இந்தத் தொலைபேசியை ஒலிக்கச் செய்</string>

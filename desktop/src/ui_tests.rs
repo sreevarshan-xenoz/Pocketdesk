@@ -215,7 +215,7 @@ fn devices_with_none_paired_say_how_to_pair() {
     let fixture = Fixture::new();
     let mut app = fixture.open(Some(Tab::Devices));
     assert!(
-        app.query_by_label("No phone is paired yet. The phone scans a code from the Pair page.")
+        app.query_by_label("The phone scans a code from the Pair page.")
             .is_some()
     );
     app.get_by_label("Pair a phone").click();
@@ -582,8 +582,10 @@ fn the_keyboard_and_mouse_page_lets_either_side_drive() {
     let mut app = fixture.open(Some(Tab::KeyboardMouse));
     app.run_steps(3);
     assert!(app.query_by_label("Test Laptop").is_some());
-    // Its own line, and Setup's step.
-    assert_eq!(app.query_all_by_label("Linked directly").count(), 2);
+    // Setup's step alone: with no server here the laptop's own line does not
+    // repeat the last one's word (arrange_view's test has it running).
+    assert_eq!(app.query_all_by_label("Linked directly").count(), 1);
+    assert_eq!(app.query_all_by_label("Not linked now").count(), 1);
     assert!(
         app.query_by_label("Test Desk may drive Test Laptop")
             .is_some(),
@@ -785,14 +787,18 @@ fn the_overview_shows_a_phone_with_its_battery_and_actions() {
     .into_iter()
     .collect();
     pocketdesk_core::local::phone_status::write(fixture.state(), &batteries).expect("battery");
-    let app = fixture.open(None);
+    let mut app = fixture.open(None);
     // UX 3: phones and computers under one heading.
     assert!(app.query_by_label(crate::app::YOUR_DEVICES).is_some());
     assert!(app.query_by_label("Test Phone").is_some());
     assert!(app.query_by_label("Away").is_some(), "no session or link");
     // The battery's words beside its bar (I3), the rest on their own line.
     assert!(app.query_by_label("42 %, charging").is_some());
-    assert!(app.query_by_label("no recent session").is_some());
+    assert!(app.query_by_label("No recent session").is_some());
+    // Away, none can be pressed: they are in a fold, closed until opened.
+    assert!(app.query_by_label("Ring").is_none(), "folded");
+    app.get_by_label(crate::app::ACTIONS).click();
+    app.run_steps(30);
     for action in [
         "Ring",
         "Mute for an hour",
@@ -2000,7 +2006,13 @@ fn a_stopped_server_is_said_at_the_top_of_every_page() {
             "{page:?}"
         );
         // The bar's Start; never pressed here, as it would start a server.
-        assert!(app.query_by_label("Start server").is_some(), "{page:?}");
+        // Keyboard and mouse's Setup, and a card, may offer it too.
+        assert!(
+            app.query_all_by_label(crate::app::START_SERVER)
+                .next()
+                .is_some(),
+            "{page:?}"
+        );
     }
     go_to(&app, Tab::KeyboardMouse);
     app.run_steps(3);
@@ -2551,4 +2563,86 @@ fn pair_fits_the_smallest_window() {
             "{what}: {rect:?} right of the code {code:?}"
         );
     }
+}
+
+/// At the smallest window (640×440) the form for a new text stays inside:
+/// with a phone of a long name its boxes and Send ran off the right edge.
+#[test]
+fn a_new_text_fits_the_smallest_window() {
+    let fixture = Fixture::new();
+    pair_phone(
+        fixture.state(),
+        PHONE,
+        "A Test Phone With A Name Long Enough To Matter",
+    );
+    let smallest = egui::vec2(640.0, 440.0);
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(smallest)
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Messages))
+        });
+    app.run_steps(3);
+    for (what, rect) in [
+        (
+            "phone",
+            app.get_by_role(egui::accesskit::Role::ComboBox).rect(),
+        ),
+        (
+            "message",
+            app.get_by_role(egui::accesskit::Role::MultilineTextInput)
+                .rect(),
+        ),
+        ("Send", app.get_by_label("Send").rect()),
+    ] {
+        assert!(
+            rect.right() <= smallest.x,
+            "{what}: {rect:?} inside {smallest:?}"
+        );
+    }
+}
+
+/// At the smallest window the list on the left scrolls to the page that
+/// opened, at the start and by its key.
+#[test]
+fn the_list_of_pages_shows_the_one_open() {
+    let fixture = Fixture::new();
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(egui::vec2(640.0, 440.0))
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Logs))
+        });
+    let inside = |app: &Harness<'static, PocketdeskApp>, page: Tab| {
+        // The first of its name is the list's, the second the heading.
+        let rect = app
+            .get_all_by_label(page.name())
+            .next()
+            .expect("in the list")
+            .rect();
+        rect.top() >= 0.0 && rect.bottom() <= 440.0
+    };
+    app.run_steps(60);
+    assert!(inside(&app, Tab::Logs), "at the start");
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
+    app.run_steps(60);
+    assert!(inside(&app, Tab::Status), "the first, after the last");
+}
+
+/// A computer's last word was "linked" when the server stopped: it does
+/// not show as linked.
+#[test]
+fn a_stopped_server_shows_no_computer_linked() {
+    let fixture = Fixture::new();
+    add_computer(fixture.state(), "Test Desk");
+    pocketdesk_core::local::computers::update(fixture.state(), |file| {
+        file.computers[0].link = "linked".to_string();
+    })
+    .expect("a computers file");
+    let app = fixture.open(None);
+    assert!(app.query_by_label("Test Desk").is_some());
+    assert!(app.query_by_label("Linked").is_none());
+    assert!(app.query_by_label("Not linked").is_some());
 }

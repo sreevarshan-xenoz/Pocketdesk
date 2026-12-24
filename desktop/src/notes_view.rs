@@ -237,7 +237,7 @@ impl NotesView {
         if self.notes.is_empty() {
             // UX 4: a card; with no phone paired, the step before (E5).
             if crate::widgets::empty(ui, EMPTY, EMPTY_HOW, |ui| {
-                devices.is_empty() && ui.button("Pair a phone").clicked()
+                devices.is_empty() && crate::widgets::primary(ui, "Pair a phone").clicked()
             }) {
                 self.go_to = Some(crate::app::Tab::Pair);
             }
@@ -390,7 +390,7 @@ impl NotesView {
                         let key = (note.device_id.clone(), note.key.clone());
                         let draft = self.drafts.entry(key.clone()).or_default();
                         let reply_box =
-                            ui.add(egui::TextEdit::singleline(draft).hint_text("Reply"));
+                            ui.add(crate::widgets::field(draft).hint_text("Reply"));
                         let ready = !draft.trim().is_empty();
                         // Enter in the box sends, as the button does (I3).
                         let entered = crate::keys::entered(ui, &reply_box);

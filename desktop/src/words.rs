@@ -14,6 +14,14 @@ pub fn ago(now: u64, at: u64) -> String {
     }
 }
 
+/// `text` as a line of its own: its first letter a capital.
+pub fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().collect::<String>() + letters.as_str()
+    })
+}
+
 /// `n` things, one or many: "1 contact", "3 contacts" (Q2 review: "1
 /// contacts").
 pub fn count(n: usize, one: &str, many: &str) -> String {

@@ -96,7 +96,9 @@
     <string name="host_ports">transmisión %1$d · control %2$d</string>
     <string name="streaming_port">Puerto de transmisión</string>
     <string name="control_port">Puerto de control (portapapeles, archivos)</string>
+    <string name="port_range">Un puerto de 1 a 65535</string>
     <string name="wol_mac_label">Dirección MAC para encender por red</string>
+    <string name="wol_mac_hint">Seis pares, como 00:00:5E:00:53:01</string>
     <string name="auto_connect">Conectar al abrir la app</string>
     <string name="connect">Conectar</string>
     <string name="send_wol">Enviar Wake-on-LAN</string>
@@ -632,6 +634,8 @@
     <string name="settings_watch_unnamed">un reloj</string>
     <string name="settings_watch_paired_summary">Solo este reloj puede usar los botones de abajo. Si lo olvidas, su clave deja de funcionar</string>
     <string name="settings_watch_forget">Olvidar</string>
+    <string name="settings_watch_forget_title">¿Olvidar %1$s?</string>
+    <string name="settings_watch_forget_message">Sus botones dejan de funcionar hasta que lo emparejes de nuevo.</string>
     <string name="settings_watch_wake">Despertar mi equipo</string>
     <string name="settings_watch_wake_summary">Como el mosaico de despertar, para el último equipo usado</string>
     <string name="settings_watch_ring">Hacer sonar este teléfono</string>

@@ -105,7 +105,9 @@
     <string name="host_ports">stream %1$d · control %2$d</string>
     <string name="streaming_port">Streaming port</string>
     <string name="control_port">Control port (clipboard, files)</string>
+    <string name="port_range">A port from 1 to 65535</string>
     <string name="wol_mac_label">Wake-on-LAN MAC address</string>
+    <string name="wol_mac_hint">Six pairs, such as 00:00:5E:00:53:01</string>
     <string name="auto_connect">Connect to it when the app opens</string>
     <string name="connect">Connect</string>
     <string name="send_wol">Send Wake-on-LAN</string>
@@ -635,6 +637,8 @@
     <string name="settings_watch_unnamed">a watch</string>
     <string name="settings_watch_paired_summary">Only this watch can use the buttons below. Forget it and its key stops working</string>
     <string name="settings_watch_forget">Forget</string>
+    <string name="settings_watch_forget_title">Forget %1$s?</string>
+    <string name="settings_watch_forget_message">Its buttons stop working until you pair it again.</string>
     <string name="settings_watch_wake">Wake my computer</string>
     <string name="settings_watch_wake_summary">As the Wake tile does, for the computer last used</string>
     <string name="settings_watch_ring">Ring this phone</string>

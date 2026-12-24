@@ -1689,7 +1689,7 @@ impl SettingsForm {
                 let never_from = &mut self.never_from_text;
                 row(ui, "clipboard_never_from", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(never_from)
+                        crate::widgets::lines(never_from)
                             .desired_rows(2)
                             .hint_text("one program a line, as KeePassXC.exe"),
                     );
@@ -1707,7 +1707,7 @@ impl SettingsForm {
                 let never_like = &mut self.never_like_text;
                 row(ui, "clipboard_never_like", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(never_like)
+                        crate::widgets::lines(never_like)
                             .desired_rows(2)
                             .hint_text("one pattern a line (a regular expression)"),
                     );
@@ -1761,7 +1761,7 @@ impl SettingsForm {
                 if drawn_here("clipboard_hotkey") {
                     row(ui, "clipboard_hotkey", |ui| {
                         ui.add(
-                            egui::TextEdit::singleline(&mut e.clipboard_hotkey)
+                            crate::widgets::field(&mut e.clipboard_hotkey)
                                 .hint_text("win+shift+c")
                                 .desired_width(140.0),
                         );
@@ -1793,7 +1793,7 @@ impl SettingsForm {
                 if drawn_here("typing_hotkey") {
                     row(ui, "typing_hotkey", |ui| {
                         ui.add(
-                            egui::TextEdit::singleline(&mut e.typing_hotkey)
+                            crate::widgets::field(&mut e.typing_hotkey)
                                 .hint_text("win+shift+t")
                                 .desired_width(140.0),
                         );
@@ -1970,7 +1970,7 @@ impl SettingsForm {
                 let rules = &mut self.link_rules_text;
                 row(ui, "link_rules", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(rules)
+                        crate::widgets::lines(rules)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
                             .hint_text(if cfg!(windows) {
@@ -2065,7 +2065,7 @@ impl SettingsForm {
                 let picking = &mut self.picking_downloads;
                 row(ui, "downloads_folder", |ui| {
                     ui.add(
-                        egui::TextEdit::singleline(&mut e.downloads_folder)
+                        crate::widgets::field(&mut e.downloads_folder)
                             .hint_text("Downloads")
                             .desired_width(320.0),
                     );
@@ -2104,7 +2104,7 @@ impl SettingsForm {
                 let picking = &mut self.picking_kept;
                 row(ui, "kept_folders_root", |ui| {
                     ui.add(
-                        egui::TextEdit::singleline(&mut e.kept_folders_root)
+                        crate::widgets::field(&mut e.kept_folders_root)
                             .hint_text("Documents/Pocketdesk phones")
                             .desired_width(320.0),
                     );
@@ -2155,7 +2155,7 @@ impl SettingsForm {
                 let picking = &mut self.picking_notes;
                 row(ui, "notes_file", |ui| {
                     ui.add(
-                        egui::TextEdit::singleline(&mut e.notes_file)
+                        crate::widgets::field(&mut e.notes_file)
                             .hint_text("no file: notes are refused")
                             .desired_width(320.0),
                     );
@@ -2238,7 +2238,7 @@ impl SettingsForm {
                 if drawn_here("phone_hotspot_network") {
                     row(ui, "phone_hotspot_network", |ui| {
                         ui.add(
-                            egui::TextEdit::singleline(&mut e.phone_hotspot_network)
+                            crate::widgets::field(&mut e.phone_hotspot_network)
                                 .char_limit(
                                     pocketdesk_core::local::phone_hotspot::MAX_NETWORK_BYTES,
                                 )
@@ -2363,7 +2363,7 @@ impl SettingsForm {
                 if drawn_here("mic_relay_device") {
                     let mic = &mut self.mic_device_text;
                     row(ui, "mic_relay_device", |ui| {
-                        ui.add(egui::TextEdit::singleline(mic).hint_text("CABLE Input (VB-CABLE)"));
+                        ui.add(crate::widgets::field(mic).hint_text("CABLE Input (VB-CABLE)"));
                     });
                 }
             }
@@ -2391,13 +2391,13 @@ impl SettingsForm {
                         ui.horizontal(|ui| {
                             ui.label("From");
                             ui.add(
-                                egui::TextEdit::singleline(&mut e.quiet_from)
+                                crate::widgets::field(&mut e.quiet_from)
                                     .hint_text("22:00")
                                     .desired_width(56.0),
                             );
                             ui.label("to");
                             ui.add(
-                                egui::TextEdit::singleline(&mut e.quiet_to)
+                                crate::widgets::field(&mut e.quiet_to)
                                     .hint_text("07:00")
                                     .desired_width(56.0),
                             );
@@ -2445,7 +2445,7 @@ impl SettingsForm {
                 let words = &mut self.hold_words_text;
                 row(ui, "hold_words", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(words)
+                        crate::widgets::lines(words)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
                             .hint_text("Sale\nSlack: standup"),
@@ -2609,7 +2609,7 @@ impl SettingsForm {
                 let hooks = &mut self.hooks_text;
                 row(ui, "hooks", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(hooks)
+                        crate::widgets::lines(hooks)
                             .desired_rows(3)
                             .desired_width(f32::INFINITY)
                             .hint_text("file_received = notify-send \"A file came\""),
@@ -2648,12 +2648,12 @@ impl SettingsForm {
                         // are wider than a narrow page (U1 review).
                         ui.horizontal_wrapped(|ui| {
                             ui.add(
-                                egui::TextEdit::singleline(&mut task.name)
+                                crate::widgets::field(&mut task.name)
                                     .desired_width(110.0)
                                     .hint_text("name"),
                             );
                             ui.add(
-                                egui::TextEdit::singleline(&mut task.command)
+                                crate::widgets::field(&mut task.command)
                                     .desired_width(240.0)
                                     .hint_text("command"),
                             );
@@ -2699,7 +2699,7 @@ impl SettingsForm {
                     for (i, button) in e.deck.iter_mut().enumerate() {
                         ui.horizontal_wrapped(|ui| {
                             ui.add(
-                                egui::TextEdit::singleline(&mut button.label)
+                                crate::widgets::field(&mut button.label)
                                     .desired_width(110.0)
                                     .hint_text("label"),
                             );
@@ -2729,7 +2729,7 @@ impl SettingsForm {
                                     });
                             } else {
                                 ui.add(
-                                    egui::TextEdit::singleline(deck_value_mut(button))
+                                    crate::widgets::field(deck_value_mut(button))
                                         .desired_width(240.0)
                                         .hint_text(deck_hint(kind)),
                                 );
@@ -2762,7 +2762,7 @@ impl SettingsForm {
                     for (i, command) in e.phone_command.iter_mut().enumerate() {
                         ui.horizontal_wrapped(|ui| {
                             ui.add(
-                                egui::TextEdit::singleline(&mut command.label)
+                                crate::widgets::field(&mut command.label)
                                     .desired_width(110.0)
                                     .hint_text("label"),
                             );
@@ -2785,12 +2785,12 @@ impl SettingsForm {
                                     }
                                 });
                             ui.add(
-                                egui::TextEdit::singleline(&mut command.name)
+                                crate::widgets::field(&mut command.name)
                                     .desired_width(110.0)
                                     .hint_text("command name"),
                             );
                             ui.add(
-                                egui::TextEdit::singleline(&mut command.text)
+                                crate::widgets::field(&mut command.text)
                                     .desired_width(160.0)
                                     .hint_text("text (optional)"),
                             );
@@ -2824,21 +2824,21 @@ impl SettingsForm {
                         egui::Grid::new("home_assistant").show(ui, |ui| {
                             ui.label("Broker");
                             ui.add(
-                                egui::TextEdit::singleline(&mut e.mqtt_broker)
+                                crate::widgets::field(&mut e.mqtt_broker)
                                     .desired_width(240.0)
                                     .hint_text("mqtt://homeassistant.local:1883"),
                             );
                             ui.end_row();
                             ui.label("User");
                             ui.add(
-                                egui::TextEdit::singleline(&mut e.mqtt_user)
+                                crate::widgets::field(&mut e.mqtt_user)
                                     .desired_width(160.0)
                                     .hint_text("none"),
                             );
                             ui.end_row();
                             ui.label("Password");
                             ui.add(
-                                egui::TextEdit::singleline(&mut e.mqtt_password)
+                                crate::widgets::field(&mut e.mqtt_password)
                                     .password(true)
                                     .desired_width(160.0),
                             );
@@ -3113,7 +3113,7 @@ impl SettingsForm {
                 if drawn_here("computer_view_mic_device") {
                     let mic = &mut self.view_mic_text;
                     row(ui, "computer_view_mic_device", |ui| {
-                        ui.add(egui::TextEdit::singleline(mic).hint_text("System default"));
+                        ui.add(crate::widgets::field(mic).hint_text("System default"));
                         note(ui, view_mic_note());
                     });
                 }
@@ -3176,7 +3176,7 @@ impl SettingsForm {
                 let relays = &mut self.relay_urls_text;
                 row(ui, "relay_urls", |ui| {
                     ui.add(
-                        egui::TextEdit::multiline(relays)
+                        crate::widgets::lines(relays)
                             .desired_rows(2)
                             .hint_text("blank: n0's public relays\nhttps://relay.example.org"),
                     );

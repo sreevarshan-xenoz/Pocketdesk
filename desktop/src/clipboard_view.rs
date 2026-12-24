@@ -168,7 +168,7 @@ impl ClipboardView {
                 "Copy something on a linked phone, or here with \"Clipboard to phones\" on.",
                 |ui| {
                     if devices.is_empty() {
-                        if ui.button("Pair a phone").clicked() {
+                        if crate::widgets::primary(ui, "Pair a phone").clicked() {
                             action = Some(Action::Pair);
                         }
                     } else if ui.button("Clipboard settings").clicked() {

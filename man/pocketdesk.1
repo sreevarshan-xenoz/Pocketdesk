@@ -1,4 +1,4 @@
-.TH POCKETDESK 1 "2026-09-24" "Pocketdesk 0.2.0"
+.TH POCKETDESK 1 "2026-12-24" "Pocketdesk 0.9.1"
 .SH NAME
 pocketdesk \- Remote desktop over Tailscale with KDE Connect integration
 .SH SYNOPSIS
@@ -16,6 +16,15 @@ Start the server daemon
 .B stop
 Stop a running daemon started with
 .B "pocketdesk start"
+.TP
+.B install [\-\-elevated]
+Windows only: start Pocketdesk at logon and now, and open its firewall ports;
+.B \-\-elevated
+runs the server elevated, so input reaches elevated windows too.
+.TP
+.B uninstall
+Windows only: remove the logon task, the firewall rules and the notification
+identity.
 .TP
 .B status [\-\-json]
 Print the Tailscale status (or that it is not running), how the Bluetooth
@@ -57,6 +66,69 @@ nothing chosen, 3 no server running.
 .B send\-menu [\-\-remove]
 Add "Send to phone" to the file manager (Explorer's Send To on Windows; the
 Nautilus, Nemo and Dolphin menus on Linux), or remove it.
+.TP
+.B call \fIPHONE\fR \fINUMBER\fR [\-\-json]
+Open a phone's dialer with a number, digits with a
+.B +
+only at the start; you press Call there. Exit codes: 0 queued, 1 failed, 2 bad
+arguments, 3 no server running.
+.TP
+.B tel \fIURI\fR
+Have the phone dial the number of a
+.B tel:
+or
+.B callto:
+link: what the link handler runs. Exit codes: 0 queued or asked, 1 failed, 2
+not a number, 3 no server running.
+.TP
+.B tel\-handler [\-\-remove]
+Open
+.B tel:
+and
+.B callto:
+links on the phone, or stop.
+.TP
+.B browser\-host [\-\-install | \-\-remove]
+The host the browser extension talks to, which browsers start themselves;
+.B \-\-install
+registers it with the browsers found and
+.B \-\-remove
+removes its registrations.
+.TP
+.B phone\-command \fIPHONE\fR \fINAME\fR [\fITEXT\fR] [\-\-json]
+Send a command, with at most 4096 bytes of text, to a phone's automation apps
+(Tasker, Automate, MacroDroid). Exit codes: 0 queued, 1 failed, 2 bad
+arguments, 3 no server running.
+.TP
+.B clipboard [\-\-send \fIN\fR \-\-to \fIPHONE\fR] [\-\-json]
+List the texts that crossed between this computer and its phones, newest
+first, or put the one at place
+.I N
+(1 is the newest) on a phone's clipboard again. Exit codes: 0 done, 1 failed,
+2 bad arguments, 3 no server running (with
+.BR \-\-send ).
+.TP
+.B ring \fIPHONE\fR [\-\-json]
+Ring a paired phone that keeps a link now, at most once a minute. Exit codes:
+0 asked, 1 failed, 2 bad arguments, 3 no server running.
+.TP
+.B quiet \fIPHONE\fR [\-\-minutes \fIN\fR | \-\-off] [\-\-json]
+Turn on a phone's Do Not Disturb for
+.I N
+minutes (60 unless told, at most 1440), or end what this computer asked for.
+The phone must let the computer mute it. Exit codes: 0 asked, 1 failed, 2 bad
+arguments, 3 no server running.
+.TP
+.B pause [\-\-for \fIMINUTES\fR | \-\-until\-resumed | \-\-resume] [\-\-json]
+Pause what the phones bring to this computer (notifications and texts not
+shown, links not opened, a phone ringing it silent), or resume; with no
+option, say whether it is paused. Exit codes: 0 done, 1 failed, 2 bad
+arguments.
+.TP
+.B events [\-\-since\-start] [\-\-json]
+Print what Pocketdesk does as it happens, until stopped;
+.B \-\-since\-start
+prints the events already in the log first.
 .TP
 .B link \fIPHONE\fR \fIURL\fR [\-\-json]
 Hand a web link to a paired phone in a session, where it waits as a

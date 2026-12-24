@@ -3996,3 +3996,23 @@ The phone reads each frame's stream on its own and decodes them in order; a keyf
 - [ ] An encoder rebuilt mid-session (Quality changed on the phone, and a crop): the picture goes on within a second, with this server, and with a server from before BG3 (which numbers each encoder from 0: the phone takes its keyframe 0 as a new run). (where: here)
 - [ ] A phone app from before BG3 against this server: the picture and an encoder rebuild as before (the wire's numbers no longer start again, which it only counts). (where: here)
 - [ ] Over the internet road with loss (the phone on a weak signal, or `POCKETDESK_CHAOS_*` on a throwaway): the picture recovers from a lost packet in about a round trip, without a keyframe each time, and a keyframe asked for does not cause a second one while it is on its way. (where: away)
+
+## 288. The 2026-12-24 bug sweep, the phone's side
+
+Found by reading the code; the server's halves have unit tests. None of these has run on a device.
+
+- [ ] An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)
+- [ ] A cast and a file at once: with a screen cast running from the phone, send a file to the computer: both notifications show, and when the file is done the cast's is still there with its Stop. (where: here)
+- [ ] An app window during a cast (Android 14 or later): with a screen cast running, open one of the phone's apps in a window from the computer: the cast's picture goes on, and the cast's notification keeps its words. (where: here)
+- [ ] Codec changed mid-session: a session on HEVC falls to H.264 (the computer's encoder rebuilt as H.264 on a throwaway): the picture goes on on the same surface, with no "surface already connected" in the phone's log. (where: here)
+- [ ] Texts written while away: two texts queued with no link, then the link back while the app is opened: each is sent once. (where: SIM)
+- [ ] Android 15's six hours of data sync: with `adb shell device_config put activity_manager data_sync_fgs_timeout_duration 60000`, a transfer longer than a minute: the app does not crash, and a file offered after that is refused or received, not left waiting. Put the setting back after. (where: here)
+
+## 289. The 2026-12-24 UI audit, the phone's side
+
+Changed from the code: compiled and unit-tested, never seen on a screen.
+
+- [ ] A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)
+- [ ] The code scanner: its hint and Cancel read over a bright monitor, clear of the gesture bar; with the camera refused twice, "Allow camera" opens the app's page in Android's settings, and coming back with it allowed shows the camera. (where: here)
+- [ ] Add a computer: port 0 or 99999 and a half-typed MAC are marked with what is wanted; the wake's result shows under its button. A wrong PIN is red, read out by TalkBack, and Pair is off while one is being tried. (where: here)
+- [ ] The paired watch's Forget asks first; the deck shows a spinner while it loads, and TalkBack reads a button's "Done" or refusal. (where: other hardware)

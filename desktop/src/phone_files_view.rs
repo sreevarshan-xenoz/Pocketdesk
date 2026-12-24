@@ -192,7 +192,7 @@ impl PhoneFilesView {
                     ui,
                     NONE_PAIRED,
                     "The folders a paired phone shares show here.",
-                    |ui| ui.button("Pair a phone").clicked(),
+                    |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
                 ) {
                     self.go_to = Some(crate::app::Tab::Pair);
                 }

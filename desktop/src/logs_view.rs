@@ -99,7 +99,7 @@ impl LogsView {
         let shown = ui
             .horizontal_wrapped(|ui| {
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.filter)
+                    crate::widgets::field(&mut self.filter)
                         .hint_text("Filter")
                         .desired_width(220.0),
                 );

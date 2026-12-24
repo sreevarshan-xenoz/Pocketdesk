@@ -647,7 +647,10 @@ pub fn format_status_lines(raw: &str, now_unix: u64) -> Option<Vec<String>> {
             .iter()
             .map(|s| {
                 let short = match &s.device_id {
-                    Some(device) if device.len() > 12 => format!("{}…", &device[..12]),
+                    // By characters: an id need not be ASCII.
+                    Some(device) if device.chars().count() > 12 => {
+                        format!("{}…", device.chars().take(12).collect::<String>())
+                    }
                     Some(device) => device.clone(),
                     None => "<unannounced>".to_string(),
                 };
@@ -1028,6 +1031,11 @@ mod tests {
         // The phone as this computer's speaker and mic (N5): no input.
         assert!(lines[3].ends_with("sound only"));
         // The mirror is machine-readable: same-file garbage must not panic.
+        // An id cut in the middle of a character once stopped the command.
+        let accented = json.replace("abcdef0123456789", "aéééééééééééééé");
+        assert_ne!(accented, json, "the id is in the file");
+        let lines = format_status_lines(&accented, 1_030).expect("parseable");
+        assert!(lines[0].contains("aééééééééééé…"), "{}", lines[0]);
         assert!(format_status_lines("not json", 1).is_none());
         assert!(format_status_lines(r#"{"sessions":{}}"#, 1).is_none());
     }

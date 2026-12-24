@@ -892,7 +892,7 @@ impl ComputersView {
         // it anyway; the box is cleared once Pair is pressed.
         ui.horizontal_wrapped(|ui| {
             ui.add(
-                egui::TextEdit::singleline(&mut self.link)
+                crate::widgets::field(&mut self.link)
                     .hint_text("pocketdesk://pair?...")
                     .font(egui::TextStyle::Monospace)
                     .desired_width(420.0),
@@ -1499,9 +1499,10 @@ pub fn windows_words(why: &str, computer: &str) -> String {
         format!(
             "{computer} does not have this computer paired both ways, so it will not lend a window."
         )
-    } else if why.contains("only Sway and Hyprland") {
+    } else if why.contains("its desktop is not Sway") || why.contains("only Sway and Hyprland") {
+        // The second is what a computer up to 0.9.1 says.
         format!(
-            "{computer} cannot lend a window: only a Linux computer on Sway or Hyprland can for now."
+            "{computer} cannot lend a window: on Linux that takes Sway, Hyprland or KDE Plasma."
         )
     } else if why.contains("Unattended on GNOME") {
         format!(

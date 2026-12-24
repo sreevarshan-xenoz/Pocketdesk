@@ -139,7 +139,7 @@ pub fn checklist(facts: Facts) -> Vec<Step> {
     ]
 }
 
-/// The width of a step's mark, a tick or a dot.
+/// The width of a step's mark, a tick or an empty ring.
 const MARK_WIDTH: f32 = 14.0;
 
 /// The checklist's heading.
@@ -353,15 +353,18 @@ impl ArrangeView {
             sharing_on,
             linked: paired_now
                 .iter()
-                .filter(|id| self.status.link.get(*id).is_some_and(|l| l == LINK_DIRECT))
+                .filter(|id| {
+                    server_running && self.status.link.get(*id).is_some_and(|l| l == LINK_DIRECT)
+                })
                 .count(),
             // Only computers paired now (PR #555 review m5). Like the
             // links, it is fresh only while sharing is on (the status is
             // written every 30 s while off): the steps after Sharing may
-            // lag then, and Sharing's own step comes first.
+            // lag then, and Sharing's own step comes first. With the
+            // server stopped it is the last one's: none is linked.
             drives: paired_now
                 .iter()
-                .filter(|id| self.status.answered.contains(*id))
+                .filter(|id| server_running && self.status.answered.contains(*id))
                 .count(),
             arranged: self.saved.is_some(),
         }
@@ -632,20 +635,22 @@ impl ArrangeView {
             ui.horizontal_wrapped(|ui| {
                 // The mark in a box of one width, so the labels line up
                 // (PR #555 review m8).
-                let mark = if step.done {
-                    RichText::new("✔").color(crate::theme::good(ui))
+                let size = [MARK_WIDTH, ui.spacing().interact_size.y];
+                if step.done {
+                    let tick = RichText::new("✔").color(crate::theme::good(ui));
+                    ui.add_sized(size, egui::Label::new(tick.strong()));
                 } else {
-                    RichText::new("•").color(crate::theme::warn(ui))
-                };
-                ui.add_sized(
-                    [MARK_WIDTH, ui.spacing().interact_size.y],
-                    egui::Label::new(mark.strong()),
-                );
+                    // An empty ring, still to fill: a small dot read as a
+                    // list's bullet, and the step as done.
+                    let (mark, _) = ui.allocate_exact_size(size.into(), egui::Sense::hover());
+                    let ring = egui::Stroke::new(1.5, crate::theme::warn(ui));
+                    ui.painter().circle_stroke(mark.center(), 5.0, ring);
+                }
                 ui.label(step.label);
                 if !step.done {
                     ui.label(RichText::new(step.todo).color(muted));
                     if let Some(fix) = step.fix
-                        && ui.small_button(fix.label()).clicked()
+                        && ui.button(fix.label()).clicked()
                     {
                         match fix {
                             Fix::StartServer => {
@@ -804,7 +809,11 @@ impl ArrangeView {
         // UX 4: a card each, as the Overview's, its dot how it is linked.
         for id in &paired {
             let name = self.name_of(devices, id);
-            let link = self.status.link.get(id).map_or(LINK_AWAY, String::as_str);
+            let link = if server_running {
+                self.status.link.get(id).map_or(LINK_AWAY, String::as_str)
+            } else {
+                LINK_AWAY
+            };
             let linked = matches!(link, LINK_DIRECT);
             let refused = link.starts_with("refused");
             crate::theme::card(ui, |ui| {
@@ -1126,6 +1135,44 @@ mod tests {
         assert_eq!(done, [true, true, false, false, false, false]);
         for step in none {
             assert!(step.label.split_whitespace().count() <= 6, "{}", step.label);
+        }
+    }
+
+    /// A computer linked directly counts, and says so, while the server
+    /// runs; the last word of a stopped one does not.
+    #[test]
+    fn a_link_counts_only_while_the_server_runs() {
+        use egui_kittest::kittest::Queryable;
+        const LAPTOP: &str = "00000000-0000-4000-8000-0000000000d2";
+        for running in [true, false] {
+            let mut view = ArrangeView {
+                // Read just now, so the page keeps what is set here.
+                read_at: Some(std::time::Instant::now() + std::time::Duration::from_secs(60)),
+                ..ArrangeView::default()
+            };
+            view.status.link = [(LAPTOP.to_string(), LINK_DIRECT.to_string())].into();
+            view.status.answered = [LAPTOP.to_string()].into();
+            let laptop: pocketdesk_core::local::computers::PeerComputer =
+                serde_json::from_value(serde_json::json!({
+                    "device_id": LAPTOP, "name": "Test Laptop", "addresses": [],
+                    "control_port": 1716, "fingerprint": "", "paired_unix": 0
+                }))
+                .expect("a computer");
+            view.computers.computers.push(laptop);
+            let facts = view.facts(&[], true, running);
+            assert_eq!(facts.paired, 1);
+            assert_eq!(
+                (facts.linked, facts.drives),
+                if running { (1, 1) } else { (0, 0) }
+            );
+            let harness = egui_kittest::Harness::new_ui(move |ui| {
+                view.show(ui, Path::new("none"), &[], true, running, 0);
+            });
+            let own = usize::from(running);
+            assert_eq!(
+                harness.query_all_by_label("Linked directly").count(),
+                1 + own
+            );
         }
     }
 
