@@ -108,7 +108,9 @@ fn shown_ids() -> &'static Mutex<std::collections::VecDeque<(String, u32)>> {
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn remember_shown(tag: &str, dbus_id: u32) {
     let mut shown = shown_ids().lock().unwrap_or_else(|e| e.into_inner());
-    shown.retain(|(t, _)| t != tag);
+    // An id names one notification: a server that restarted gives the ids of
+    // notifications from before it again.
+    shown.retain(|(t, id)| t != tag && *id != dbus_id);
     shown.push_back((tag.to_string(), dbus_id));
     while shown.len() > MAX_SHOWN {
         shown.pop_front();
@@ -400,14 +402,23 @@ fn listen_for_answers() {
         if let Err(e) = answer_signals().await {
             tracing::warn!("Answers from notifications stopped: {e}");
         }
-        // A notification server that restarted counts its ids from 1
-        // again: the ids kept no longer name ours (N3 review).
-        answerable_ids()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clear();
+        forget_dbus_ids();
         LISTENING.store(false, std::sync::atomic::Ordering::SeqCst);
     });
+}
+
+/// A notification server that restarted counts its ids from 1 again: the
+/// ids kept no longer name ours (N3 review), for a press or a close.
+#[cfg(target_os = "linux")]
+fn forget_dbus_ids() {
+    answerable_ids()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
+    shown_ids()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
 }
 
 /// `ActionInvoked` (a button) and `NotificationReplied` (KDE's inline
@@ -432,12 +443,25 @@ async fn answer_signals() -> Result<()> {
         .receive_signal("NotificationClosed")
         .await
         .map_err(failed)?;
+    // The signals follow the name to a server that takes it over, so its
+    // going is watched for by itself.
+    let mut owner = proxy.receive_owner_changed().await.map_err(failed)?;
     // Notifications just answered or clicked: GNOME closes them after an
     // action with the person's reason, which is no clear (L1 review).
     let mut answered: std::collections::HashMap<u32, Instant> = std::collections::HashMap::new();
     loop {
         answered.retain(|_, at| at.elapsed() < ANSWERED_CLOSE);
         tokio::select! {
+            // Before the signals: one from a new server is not read by the
+            // old one's ids.
+            biased;
+            // Gone (`None`). A new owner is not a reason by itself: it may
+            // be the server our own first notification started.
+            Some(owner) = owner.next() => {
+                if owner.is_none() {
+                    forget_dbus_ids();
+                }
+            }
             Some(message) = invoked.next() => {
                 if let Ok((id, _)) = message.body().deserialize::<(u32, String)>() {
                     answered.insert(id, Instant::now());
@@ -2038,6 +2062,13 @@ mod tests {
         assert_eq!(shown_id("t-update"), Some(9), "one entry per tag");
         assert_eq!(take_shown("t-update"), Some(9));
         assert_eq!(take_shown("t-update"), None, "closed once");
+        // A notification server that restarted gives an old id to a new
+        // notification: closing it clears the new one on the phone. (Here,
+        // not a test of its own: the list is one for the whole process.)
+        remember_shown("t-before", 900_001);
+        remember_shown("t-after", 900_001);
+        assert_eq!(tag_of(900_001).as_deref(), Some("t-after"));
+        assert_eq!(shown_id("t-before"), None);
         for i in 0..MAX_SHOWN + 5 {
             remember_shown(&format!("t-bound-{i}"), i as u32);
         }
