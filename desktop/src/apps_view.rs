@@ -153,6 +153,11 @@ pub enum Fix {
     Devices,
 }
 
+/// The title over [`Status::NotLinked`]'s words.
+pub fn not_linked_title(who: &str) -> String {
+    format!("{who} is not linked now")
+}
+
 impl Status {
     /// What the page says of it, for the phone called `who`.
     pub fn message(&self, who: &str) -> String {
@@ -162,7 +167,7 @@ impl Status {
                 "{who} may not be asked for its apps: \"Screenshot, lock and open its apps\" is off for it in Devices."
             ),
             Status::NotLinked => format!(
-                "{who} is not linked now. Open Pocketdesk on it, or turn on one of its background features, to link it."
+                "Open Pocketdesk on {who}, or turn on one of its background features, to link it."
             ),
             Status::Asking => format!("Asking {who} for its apps…"),
             Status::NoAnswer => format!(
@@ -674,7 +679,11 @@ impl AppsPage {
         };
         let status = status(&known);
         let message = status.message(&who);
-        if !message.is_empty() {
+        if status == Status::NotLinked {
+            // Not a fault: said as the other pages say what is missing.
+            crate::widgets::empty(ui, &not_linked_title(&who), &message, |_| ());
+            ui.add_space(6.0);
+        } else if !message.is_empty() {
             crate::theme::card(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if matches!(status, Status::Asking | Status::Opening(_)) {
@@ -1149,7 +1158,7 @@ mod tests {
         k.linked = false;
         assert_eq!(status(&k), Status::NotLinked);
         assert_eq!(Status::PermissionOff.fix(), Fix::Devices);
-        assert!(Status::NotLinked.message("Phone").contains("not linked"));
+        assert!(Status::NotLinked.message("Phone").contains("to link it"));
     }
 
     /// The list: asked, answered, refused, or not answered.

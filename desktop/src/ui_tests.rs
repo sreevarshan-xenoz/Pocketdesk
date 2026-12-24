@@ -215,7 +215,7 @@ fn devices_with_none_paired_say_how_to_pair() {
     let fixture = Fixture::new();
     let mut app = fixture.open(Some(Tab::Devices));
     assert!(
-        app.query_by_label("No phone is paired yet. The phone scans a code from the Pair page.")
+        app.query_by_label("The phone scans a code from the Pair page.")
             .is_some()
     );
     app.get_by_label("Pair a phone").click();
@@ -787,14 +787,18 @@ fn the_overview_shows_a_phone_with_its_battery_and_actions() {
     .into_iter()
     .collect();
     pocketdesk_core::local::phone_status::write(fixture.state(), &batteries).expect("battery");
-    let app = fixture.open(None);
+    let mut app = fixture.open(None);
     // UX 3: phones and computers under one heading.
     assert!(app.query_by_label(crate::app::YOUR_DEVICES).is_some());
     assert!(app.query_by_label("Test Phone").is_some());
     assert!(app.query_by_label("Away").is_some(), "no session or link");
     // The battery's words beside its bar (I3), the rest on their own line.
     assert!(app.query_by_label("42 %, charging").is_some());
-    assert!(app.query_by_label("no recent session").is_some());
+    assert!(app.query_by_label("No recent session").is_some());
+    // Away, none can be pressed: they are in a fold, closed until opened.
+    assert!(app.query_by_label("Ring").is_none(), "folded");
+    app.get_by_label(crate::app::ACTIONS).click();
+    app.run_steps(30);
     for action in [
         "Ring",
         "Mute for an hour",
@@ -2633,6 +2637,6 @@ fn a_stopped_server_shows_no_computer_linked() {
     .expect("a computers file");
     let app = fixture.open(None);
     assert!(app.query_by_label("Test Desk").is_some());
-    assert!(app.query_by_label("linked").is_none());
-    assert!(app.query_by_label("not linked").is_some());
+    assert!(app.query_by_label("Linked").is_none());
+    assert!(app.query_by_label("Not linked").is_some());
 }

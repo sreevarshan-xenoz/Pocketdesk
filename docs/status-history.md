@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **The desktop app: calmer device cards (UI audit).** On the Overview an away phone's greyed actions are in an Actions fold, under the line that says when they come back; the battery shows once the phone has said it. On Devices each device's "may do" and "Features on both sides" folds are in its own card, and its id is on its name's hover. Devices with none paired, and Phone apps with the phone not linked, use the shared empty card.
 - 2026-12-24: **The desktop app: four things that read wrong (from a UI audit of every page, rendered).** The new text's form ran off the right edge at 640 wide; the keymap's warnings and "Mic on" were 1.7:1 and 2.9:1 on the light theme and take the theme's colours now; a computer last linked when the server stopped still showed a green dot and "linked", on the Overview and in Keyboard and mouse; the list on the left now scrolls to the page that opens. **Checked:** UI tests for the form, the list and the stale link.
 - 2026-12-24: **The man page has every command.** It stopped at 0.2.0's; twelve were missing (`call`, `ring`, `quiet`, `pause`, `events` and others). A test now holds it to the command line. `config.toml.example` says it is not every setting.
 - 2026-12-24: **The reason a window cannot be lent names every desktop that can.** It said only Sway and Hyprland; KDE Plasma lends too. The desktop app still knows the old words, which a computer up to 0.9.1 answers with.
