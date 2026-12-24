@@ -297,6 +297,62 @@ pub async fn receive_counted<P, S>(
     expected: Option<u64>,
     max: u64,
     pace: Pace,
+    on_commit: impl FnMut(u64, u64),
+    progress: impl FnMut(u64),
+) -> Result<u64, TransferError>
+where
+    P: Partial,
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    receive_sized(
+        stream,
+        partial,
+        have,
+        expected,
+        1..=max,
+        pace,
+        on_commit,
+        progress,
+    )
+    .await
+}
+
+/// [`receive`], taking an empty file too: one made on the phone's drive and
+/// never written to goes to the phone as it is (N6).
+pub async fn receive_or_empty<P, S>(
+    stream: &mut S,
+    partial: &mut P,
+    have: Option<Have>,
+    max: u64,
+    pace: Pace,
+    on_commit: impl FnMut(u64, u64),
+) -> Result<u64, TransferError>
+where
+    P: Partial,
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    receive_sized(
+        stream,
+        partial,
+        have,
+        None,
+        0..=max,
+        pace,
+        on_commit,
+        |_| {},
+    )
+    .await
+}
+
+/// [`receive_counted`], accepting a file whose size is in `sizes`.
+#[allow(clippy::too_many_arguments)]
+async fn receive_sized<P, S>(
+    stream: &mut S,
+    partial: &mut P,
+    have: Option<Have>,
+    expected: Option<u64>,
+    sizes: std::ops::RangeInclusive<u64>,
+    pace: Pace,
     mut on_commit: impl FnMut(u64, u64),
     mut progress: impl FnMut(u64),
 ) -> Result<u64, TransferError>
@@ -312,7 +368,7 @@ where
     )
     .await?;
     let size = u64::from_be_bytes(size);
-    if size == 0 || size > max || expected.is_some_and(|e| e != size) {
+    if !sizes.contains(&size) || expected.is_some_and(|e| e != size) {
         return Err(TransferError::Size(size));
     }
     // Only a partial of a file this size can be continued.
@@ -762,6 +818,48 @@ mod tests {
         assert_eq!(seen.first(), Some(&120_000), "what it had, first");
         assert_eq!(seen.last(), Some(&300_000), "the whole file, last");
         assert!(seen.windows(2).all(|w| w[0] <= w[1]), "never backwards");
+    }
+
+    /// Received only where the caller takes one, and saved like any other.
+    #[tokio::test]
+    async fn an_empty_file_arrives_where_one_is_taken() {
+        for taken in [true, false] {
+            let mut partial = Memory::holding(&[]);
+            let (mut a, mut b) = tokio::io::duplex(1024);
+            let sending = async move {
+                let mut nothing: &[u8] = &[];
+                send(&mut nothing, 0, &mut a, Pace::DEFAULT, |_| {}).await
+            };
+            let receiving = async move {
+                let received = if taken {
+                    receive_or_empty(&mut b, &mut partial, None, MAX, Pace::DEFAULT, |_, _| {})
+                        .await
+                } else {
+                    receive(
+                        &mut b,
+                        &mut partial,
+                        None,
+                        None,
+                        MAX,
+                        Pace::DEFAULT,
+                        |_, _| {},
+                    )
+                    .await
+                };
+                if received.is_ok() {
+                    finish(&mut b, true, Pace::DEFAULT).await;
+                }
+                received
+            };
+            let (sent, received) = tokio::join!(sending, receiving);
+            if taken {
+                assert_eq!(sent.unwrap(), 0);
+                assert_eq!(received.unwrap(), 0);
+            } else {
+                assert!(sent.is_err());
+                assert!(matches!(received, Err(TransferError::Size(0))));
+            }
+        }
     }
 
     #[tokio::test]

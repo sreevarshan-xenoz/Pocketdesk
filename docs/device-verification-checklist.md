@@ -3996,3 +3996,9 @@ The phone reads each frame's stream on its own and decodes them in order; a keyf
 - [ ] An encoder rebuilt mid-session (Quality changed on the phone, and a crop): the picture goes on within a second, with this server, and with a server from before BG3 (which numbers each encoder from 0: the phone takes its keyframe 0 as a new run). (where: here)
 - [ ] A phone app from before BG3 against this server: the picture and an encoder rebuild as before (the wire's numbers no longer start again, which it only counts). (where: here)
 - [ ] Over the internet road with loss (the phone on a weak signal, or `POCKETDESK_CHAOS_*` on a throwaway): the picture recovers from a lost packet in about a round trip, without a keyframe each time, and a keyframe asked for does not cause a second one while it is on its way. (where: away)
+
+## 288. The 2026-12-24 bug sweep, the phone's side
+
+Found by reading the code; the server's halves have unit tests. None of these has run on a device.
+
+- [ ] An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)

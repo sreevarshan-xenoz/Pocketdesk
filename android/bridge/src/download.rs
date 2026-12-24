@@ -165,6 +165,9 @@ async fn fetch_into<P: Partial>(
     // A clipboard image (N4) or a peek (BF2) leaves a file transfer's
     // progress alone.
     let counted = !matches!(target, FetchTarget::ClipboardImage(_) | FetchTarget::Peek);
+    // An offered file may be empty: one made on this phone's drive on the
+    // computer and never written to (N6).
+    let empty_ok = matches!(target, FetchTarget::Offer(_));
     if counted {
         TRANSFER_TOTAL.store(0, Ordering::Relaxed);
         TRANSFER_SENT.store(0, Ordering::Relaxed);
@@ -187,7 +190,10 @@ async fn fetch_into<P: Partial>(
         }),
         _ => None,
     };
-    await_and_receive_limited(arrival, address, &key, refused, out, limit, counted, kept).await
+    await_and_receive_limited(
+        arrival, address, &key, refused, out, limit, counted, empty_ok, kept,
+    )
+    .await
 }
 
 /// Download the image on the desktop's clipboard, named `id` by its reply
@@ -464,6 +470,7 @@ where
         out,
         MAX_DOWNLOAD_BYTES,
         true,
+        true,
         None,
     )
     .await
@@ -480,6 +487,7 @@ async fn await_and_receive_limited<P, F>(
     out: &mut P,
     limit: u64,
     counted: bool,
+    empty_ok: bool,
     kept: Option<Kept<'_>>,
 ) -> Result<u64, String>
 where
@@ -494,7 +502,7 @@ where
         accepted = accept => accepted.map_err(|_| "The computer did not send the file".to_string())??,
         reason = refused => return Err(crate::api::refusal_text("download", &reason, by_link)),
     };
-    receive_into(&mut stream, out, limit, counted, kept).await
+    receive_into(&mut stream, out, limit, counted, empty_ok, kept).await
 }
 
 /// Receive one file from `stream` into `out` with the resumable exchange,
@@ -505,6 +513,7 @@ async fn receive_into<S, P>(
     out: &mut P,
     limit: u64,
     counted: bool,
+    empty_ok: bool,
     kept: Option<Kept<'_>>,
 ) -> Result<u64, String>
 where
@@ -537,7 +546,7 @@ where
         idle: DOWNLOAD_IDLE,
         ..Pace::DEFAULT
     };
-    let outcome = transfer::receive(stream, out, have, None, limit, pace, |size, committed| {
+    let on_commit = |size, committed| {
         total = size;
         if counted {
             TRANSFER_TOTAL.store(size, Ordering::Relaxed);
@@ -557,8 +566,12 @@ where
                 tracing::warn!("Could not record the unfinished download: {e}");
             }
         }
-    })
-    .await;
+    };
+    let outcome = if empty_ok {
+        transfer::receive_or_empty(stream, out, have, limit, pace, on_commit).await
+    } else {
+        transfer::receive(stream, out, have, None, limit, pace, on_commit).await
+    };
     match outcome {
         Ok(offset) => {
             if let Some(k) = &kept {
@@ -722,6 +735,25 @@ mod tests {
         assert_eq!(desktop.await.unwrap(), Some(1));
         let (done, total) = transfer_progress();
         assert!(done <= total, "progress stays within its total");
+    }
+
+    /// N6: a file made on the phone's drive and never written to.
+    #[tokio::test]
+    async fn an_empty_offer_is_saved_and_the_desktop_hears_it() {
+        let _counters = crate::api::TRANSFER_TEST_LOCK.lock().await;
+        let (listener, addr) = listener().await;
+        let desktop = tokio::spawn(desktop_sending(addr, KEY, 0, Vec::new()));
+        let mut out = Memory::holding(&[]);
+        let got = await_and_receive(
+            listener,
+            KEY,
+            &phone_tls(),
+            std::future::pending(),
+            &mut out,
+        )
+        .await;
+        assert_eq!(got, Ok(0));
+        assert_eq!(desktop.await.unwrap(), Some(1));
     }
 
     #[tokio::test]
@@ -961,7 +993,7 @@ mod tests {
             resume: &resume,
         };
         assert!(
-            receive_into(&mut phone, &mut out, 1 << 30, false, Some(kept))
+            receive_into(&mut phone, &mut out, 1 << 30, false, false, Some(kept))
                 .await
                 .is_err()
         );
@@ -987,7 +1019,7 @@ mod tests {
             resume: &resume,
         };
         assert_eq!(
-            receive_into(&mut phone, &mut out, 1 << 30, false, Some(kept)).await,
+            receive_into(&mut phone, &mut out, 1 << 30, false, false, Some(kept)).await,
             Ok(300_000)
         );
         assert_eq!(sender.await.unwrap().unwrap(), 140_000, "continued");

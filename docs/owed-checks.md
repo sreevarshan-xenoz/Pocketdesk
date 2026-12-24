@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1472 open items.
+1473 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 124 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 125 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 41 |
@@ -280,6 +280,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A screen session on the OPPO for 10 minutes with the picture moving: no frame shown out of order or twice (no flicker back), sound steady, and the server's log shows keyframes asked for only after a real loss (`Video hole` at debug on the phone, `Reset frames a keyframe made moot` on the computer). (where: here)
 - An encoder rebuilt mid-session (Quality changed on the phone, and a crop): the picture goes on within a second, with this server, and with a server from before BG3 (which numbers each encoder from 0: the phone takes its keyframe 0 as a new run). (where: here)
 - A phone app from before BG3 against this server: the picture and an encoder rebuild as before (the wire's numbers no longer start again, which it only counts). (where: here)
+
+**288. The 2026-12-24 bug sweep, the phone's side**
+
+- An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
