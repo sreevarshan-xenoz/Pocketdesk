@@ -620,14 +620,17 @@ class CastService : Service() {
         createChannel()
         // A cast that runs keeps its words and its type: Android ends a screen
         // capture whose service is no longer of the mediaProjection type.
-        val notification = notification(lastText.takeUnless { fresh } ?: getString(R.string.cast_connecting, HostStore.shownName(this, to)))
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val type = foregroundServiceType.takeIf { !fresh && it != 0 }
-                    ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                startForeground(NOTIFICATION_ID, notification, type)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
+            // One at a time with [update]: newer words are not put back to these.
+            synchronized(posting) {
+                val notification = notification(lastText.takeUnless { fresh } ?: getString(R.string.cast_connecting, HostStore.shownName(this, to)))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val type = foregroundServiceType.takeIf { !fresh && it != 0 }
+                        ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    startForeground(NOTIFICATION_ID, notification, type)
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
             }
         }.onFailure { Log.w(TAG, "the window service could not go foreground", it) }
         val usable = to.isNotEmpty() && pkg.isNotEmpty() && ask.sound && !finished && !paused && !camera &&
@@ -981,7 +984,9 @@ class CastService : Service() {
 
     private fun update(text: String) {
         if (finished) return
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        synchronized(posting) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+        }
     }
 
     private fun createChannel() {
@@ -998,6 +1003,9 @@ class CastService : Service() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(camera)
         }
     }
+
+    /** Held while the notification's words are read or written and posted. */
+    private val posting = Any()
 
     /** What the notification says now, for an ask that must post it again. */
     @Volatile
