@@ -308,12 +308,43 @@ impl FolderTops {
 }
 
 impl FolderTops {
+    /// Bytes of a file of `device`'s folder send `folder_id` arrived: the
+    /// send is remembered from now, not from the file's start, so one that
+    /// takes longer than [`FOLDER_SEND_TTL`] does not split the folder.
+    fn touch_at(&self, device: &str, folder_id: &str, now: std::time::Instant) {
+        let mut tops = self.tops.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, at)) = tops.get_mut(&(device.to_string(), folder_id.to_string())) {
+            *at = now;
+        }
+    }
+
     /// The top folder `device`'s folder send `folder_id` is saving into.
     pub(crate) fn top(&self, device: &str, folder_id: &str) -> Option<PathBuf> {
         let tops = self.tops.lock().unwrap_or_else(|e| e.into_inner());
         tops.get(&(device.to_string(), folder_id.to_string()))
             .map(|(top, _)| top.clone())
     }
+}
+
+/// `progress`, also keeping `device`'s folder send `folder_id` (none for a
+/// plain file) remembered while the file's bytes arrive, once a minute.
+fn keeping_folder(
+    device: &str,
+    folder_id: Option<String>,
+    mut progress: impl FnMut(u64) + Send + 'static,
+) -> Box<dyn FnMut(u64) + Send> {
+    let Some(folder_id) = folder_id else {
+        return Box::new(progress);
+    };
+    let device = device.to_string();
+    let mut touched = std::time::Instant::now();
+    Box::new(move |bytes| {
+        progress(bytes);
+        if touched.elapsed() >= Duration::from_secs(60) {
+            touched = std::time::Instant::now();
+            folder_tops().touch_at(&device, &folder_id, touched);
+        }
+    })
 }
 
 /// A folder in `parent` named like `name` that did not exist before:
@@ -725,6 +756,7 @@ impl Plugin for SharePlugin {
                     None => folder_of(body).map(|(_, folder, _)| folder),
                 };
                 let folder = folder_of(body).filter(|_| drive.is_none() && kept.is_none());
+                let folder_id = folder.as_ref().map(|(id, _, _)| id.clone());
                 let (dir, name, top) = match (&kept, folder) {
                     (Some(k), _) => (k.dir.clone(), k.name.clone(), None),
                     (None, None) => (dir, name.clone(), None),
@@ -754,7 +786,7 @@ impl Plugin for SharePlugin {
                 });
                 running()
                     .spawn(running_key, async move {
-                        let progress = Box::new(tracker.progress());
+                        let progress = keeping_folder(&from, folder_id, tracker.progress());
                         let _tracker = tracker;
                         match receive_file(
                             route,
@@ -1917,6 +1949,14 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
                         on_saved(path);
                     }
                     transfer::finish(&mut stream, placed.is_ok(), Pace::DEFAULT).await;
+                    // The sender stopped waiting before this: its retry is
+                    // still to come.
+                    if placed.is_ok() && began.elapsed() >= Pace::DEFAULT.slow_step(size) {
+                        tokio::spawn(async move {
+                            tokio::time::sleep(PLACED_LATE_KEPT).await;
+                            drop(placing);
+                        });
+                    }
                     placed
                 }
             });
@@ -1954,7 +1994,9 @@ pub(crate) async fn receive_offered(
     let dir = download_dir().ok_or_else(|| io_error("receive", "no downloads or home folder"))?;
     let store =
         partials().ok_or_else(|| io_error("receive", "no state folder for the transfer"))?;
-    let (dir, name, top) = match folder_of(offer) {
+    let folder = folder_of(offer);
+    let folder_id = folder.as_ref().map(|(id, _, _)| id.clone());
+    let (dir, name, top) = match folder {
         None => (dir, name, None),
         Some((folder_id, folder, path)) => {
             let (dir, name) = folder_tops()
@@ -1976,7 +2018,7 @@ pub(crate) async fn receive_offered(
             source: source.as_deref(),
             store: &store,
             limits: partial_limits(),
-            progress: Box::new(|_| {}),
+            progress: keeping_folder(from, folder_id, |_| {}),
             on_saved: Box::new(move |path: &Path| {
                 on_received(path, size, &announced, top.as_deref())
             }),
@@ -2457,8 +2499,13 @@ mod tests {
             first,
             "past an hour from the first"
         );
+        // One large file takes longer than the TTL, its bytes arriving.
+        tops.touch_at("phone", FOLDER_A, at(155));
+        assert_eq!(place("d.jpg", at(210)), first, "110 minutes for one file");
+        // Another send's bytes do not keep this one.
+        tops.touch_at("phone", "another", at(260));
         // A send idle for longer than the TTL is forgotten.
-        assert_ne!(place("d.jpg", at(100 + 61)), first);
+        assert_ne!(place("e.jpg", at(210 + 61)), first);
     }
 
     #[test]
