@@ -228,6 +228,12 @@ impl LiveCards {
         }
     }
 
+    /// Forget a card whose first was refused by the phone's limit: its next
+    /// update is its first again, held to the limit and logged as one.
+    fn refused(&mut self, tag: &str) {
+        self.cards.remove(tag);
+    }
+
     /// Whether its toast is to be shown in full (none shown yet) rather
     /// than updated, or not at all (closed here).
     fn show(&self, tag: &str) -> Option<bool> {
@@ -1061,6 +1067,12 @@ impl Plugin for NotificationPlugin {
                         .unwrap_or_else(|e| e.into_inner())
                         .admit(sender.device_id(), Instant::now(), limit)
                 {
+                    if let (Some(_), Some(tag)) = (&live, &tag) {
+                        live_cards()
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .refused(tag);
+                    }
                     return Ok(());
                 }
                 // The app's icon, kept for this and later ones (K3), once
@@ -1833,6 +1845,20 @@ mod tests {
             "a new card later"
         );
         assert!(!cards.closed("unknown"));
+    }
+
+    /// A first the phone's limit refused is not taken as counted: the next
+    /// update is a first again, and held to the limit too.
+    #[test]
+    fn a_live_card_the_limit_refused_is_first_again() {
+        let mut cards = LiveCards::default();
+        let t0 = Instant::now();
+        assert_eq!(cards.heard("t", t0, false), LiveHeard::First);
+        cards.refused("t");
+        assert_eq!(
+            cards.heard("t", t0 + Duration::from_secs(2), false),
+            LiveHeard::First
+        );
     }
 
     /// N3: a notification that only offers to be opened is kept, and Open
