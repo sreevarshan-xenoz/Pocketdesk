@@ -100,6 +100,8 @@ class TransferService : Service() {
     private val offersQueued = HashSet<String>()
     /** Destroyed: a job still winding down no longer counts. */
     private var gone = false
+    /** The job the worker is in; it keeps its count and its offer until it ends. */
+    private var running: Job? = null
     /** The newest start, a Cancel's included: Android stops the service only for it (C1 review). */
     private var lastStartId = 0
     private var current: Notification? = null
@@ -163,12 +165,15 @@ class TransferService : Service() {
     override fun onDestroy() {
         synchronized(lock) {
             // The jobs still queued never run: what other parts of the app
-            // read of them must not outlive this service.
+            // read of them must not outlive this service. The one running
+            // may still save its file, so it lets go of its own at its end.
             gone = true
-            jobs.addAndGet(-queued)
-            queued = 0
-            offersQueued.forEach(OfferHand.shared::release)
-            offersQueued.clear()
+            val left = if (running == null) 0 else 1
+            jobs.addAndGet(left - queued)
+            queued = left
+            val held = (running as? Job.Receive)?.value
+            offersQueued.filter { it != held }.forEach(OfferHand.shared::release)
+            offersQueued.retainAll { it == held }
         }
         worker.shutdownNow()
         super.onDestroy()
@@ -206,9 +211,15 @@ class TransferService : Service() {
             lastStartId = startId
             entered.onFailure {
                 // Android 15 refuses it once the day's dataSync time is used
-                // up. The job is left for a later start, not the app ended.
+                // up. The job is left for a later start, not the app ended;
+                // an offer is declined, so the computer does not wait on it.
                 Log.w(TAG, "could not go to the foreground: $it")
-                if (job is Job.Receive && job.isOffer) OfferHand.shared.release(job.value)
+                if (job is Job.Receive && job.isOffer) {
+                    Thread {
+                        refuse(job, OUT_OF_TIME)
+                        OfferHand.shared.release(job.value)
+                    }.start()
+                }
                 if (queued == 0) stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -268,6 +279,11 @@ class TransferService : Service() {
 
     /** Runs on [worker]; the last job queued reports everything done since. */
     private fun run(job: Job, startId: Int, number: Long) {
+        synchronized(lock) {
+            // Destroyed before its turn: let go of there already.
+            if (gone) return
+            running = job
+        }
         runningJob = number
         lastAddress = job.address
         // What the person asks for waits its own turn on the Bluetooth road,
@@ -785,13 +801,11 @@ class TransferService : Service() {
 
     private fun finishJob(startId: Int) {
         synchronized(lock) {
-            if (!gone) {
-                queued--
-                jobs.decrementAndGet()
-            } else if (busy()) {
-                // The next service's jobs have the notification now.
-                return
-            }
+            running = null
+            queued--
+            jobs.decrementAndGet()
+            // The next service's jobs have the notification now.
+            if (gone && busy()) return
             if (queued > 0) return
             if (cancelledAny) notice = getString(R.string.transfer_cancelled)
             // A scheduled run of the kept folders that found nothing new is
@@ -1263,6 +1277,8 @@ class TransferService : Service() {
 
         /** What the computer's Sent list says of an offer cancelled here (C1). */
         private const val CANCELLED_HERE = TransferRetry.CANCELLED_ON_PHONE
+        /** What the computer hears of an offer Android refused the time for. */
+        private const val OUT_OF_TIME = "Android let the phone run no transfer now; open Pocketdesk on it and send again"
         private const val MAX_RECEIVE_BYTES = 8L * 1024 * 1024 * 1024
         private const val EXTRA_ADDRESS = "address"
         private const val EXTRA_PORT = "port"
