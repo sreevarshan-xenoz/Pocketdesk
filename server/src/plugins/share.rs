@@ -86,6 +86,115 @@ fn in_use(location: &str) -> bool {
         .contains(location)
 }
 
+/// A finished file on its way from its partial into its folder (a copy, when
+/// they are on two volumes), and where it is once there.
+#[derive(Clone)]
+struct BeingPlaced {
+    dir: PathBuf,
+    name: String,
+    placed: tokio::sync::watch::Receiver<Option<PathBuf>>,
+}
+
+/// The files being placed, by their partial's path.
+fn being_placed() -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, BeingPlaced>> {
+    static PLACING: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<PathBuf, BeingPlaced>>,
+    > = std::sync::OnceLock::new();
+    PLACING.get_or_init(Default::default)
+}
+
+/// How long a file is remembered after a placing that outlasted its
+/// sender's wait: the phone's longest pause before a retry is 45 s.
+const PLACED_LATE_KEPT: Duration = Duration::from_secs(90);
+
+/// Marks a file as being placed for as long as it lives, so a sender whose
+/// wait ran out meanwhile is told how it went, not sent the file again.
+struct Placing {
+    part: PathBuf,
+    placed: tokio::sync::watch::Sender<Option<PathBuf>>,
+}
+
+impl Placing {
+    fn begin(part: &Path, dir: &Path, name: &str) -> Self {
+        let (placed, receiver) = tokio::sync::watch::channel(None);
+        let entry = BeingPlaced {
+            dir: dir.to_path_buf(),
+            name: name.to_string(),
+            placed: receiver,
+        };
+        being_placed()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(part.to_path_buf(), entry);
+        Self {
+            part: part.to_path_buf(),
+            placed,
+        }
+    }
+
+    /// The placing of `part`, to `name` in `dir`, that is under way.
+    fn of(part: &Path, dir: &Path, name: &str) -> Option<BeingPlaced> {
+        being_placed()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(part)
+            // The same file sent somewhere else too is a send of its own.
+            .filter(|p| p.dir == dir && p.name == name)
+            // Moved or deleted since: sent again as any other.
+            .filter(|p| p.placed.borrow().as_ref().is_none_or(|at| at.is_file()))
+            .cloned()
+    }
+}
+
+impl Drop for Placing {
+    fn drop(&mut self) {
+        let mut all = being_placed().lock().unwrap_or_else(|e| e.into_inner());
+        if all
+            .get(&self.part)
+            .is_some_and(|p| p.placed.same_channel(&self.placed.subscribe()))
+        {
+            all.remove(&self.part);
+        }
+    }
+}
+
+/// Answer a retry of a file an earlier attempt received whole and is still
+/// placing: the sender hears "saved" once it is there, and sends nothing
+/// again. The earlier attempt announces it.
+async fn confirm_placed(
+    route: Route,
+    key: &str,
+    size: u64,
+    mut placing: BeingPlaced,
+) -> Result<PathBuf> {
+    let mut stream = route.open().await?;
+    if route.presents_key() {
+        present_key(&mut stream, key).await?;
+    }
+    tracing::info!(
+        "A retry of {} waits for it to be put in place",
+        placing.name
+    );
+    let mut placed = None;
+    let held = async {
+        let path = placing
+            .placed
+            .wait_for(Option::is_some)
+            .await
+            .ok()
+            .and_then(|path| path.clone())
+            .ok_or_else(|| std::io::Error::other("it could not be put in place"))?;
+        let file = tokio::fs::File::open(&path).await?;
+        placed = Some(path);
+        Ok(file)
+    };
+    transfer::confirm(&mut stream, size, held, Pace::DEFAULT)
+        .await
+        .map_err(|e| io_error("receive", e))?;
+    transfer::finish(&mut stream, true, Pace::DEFAULT).await;
+    placed.ok_or_else(|| io_error("receive", "not placed"))
+}
+
 /// Drop unfinished files past `limits`, with their bytes, and any bytes
 /// whose record is gone; never one a receive is using now.
 pub(crate) fn sweep_partials(store: &Store, limits: pocketdesk_core::protocol::partials::Limits) {
@@ -1844,6 +1953,9 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
         .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
     std::fs::create_dir_all(store.dir()).map_err(|e| io_error("create_dir", e))?;
     let location = format!("{}.part", Store::id(device, &source));
+    if let Some(placing) = Placing::of(&store.dir().join(&location), dir, name) {
+        return confirm_placed(route, key, size, placing).await;
+    }
     // In use before the sweep, so the sweep keeps this transfer's own part.
     let in_use_guard = InUse::new(&location);
     sweep_partials(store, limits);
@@ -1928,6 +2040,8 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
             // Its own task: a retry that supersedes this attempt (the phone
             // gave up waiting while a large copy ran) must not stop the move
             // half way, nor leave the record of a file already in Downloads.
+            // The retry finds it by `placing`.
+            let placing = Placing::begin(&part_path, dir, name);
             let completion = tokio::spawn({
                 let part_path = part_path.clone();
                 let dir = dir.to_path_buf();
@@ -1938,6 +2052,7 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
                 let replace = replace.map(Path::to_path_buf);
                 async move {
                     let _in_use = in_use_guard;
+                    let began = std::time::Instant::now();
                     let placed = match &replace {
                         Some(top) => place_replacing(&part_path, &dir, &name, modified, top).await,
                         None => place(&part_path, &dir, &name, modified).await,
@@ -1947,6 +2062,7 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
                     if let Ok(path) = &placed {
                         tracing::info!("File received: {} ({size} bytes)", path.display());
                         on_saved(path);
+                        placing.placed.send_replace(Some(path.clone()));
                     }
                     transfer::finish(&mut stream, placed.is_ok(), Pace::DEFAULT).await;
                     // The sender stopped waiting before this: its retry is
@@ -2973,6 +3089,61 @@ mod tests {
         assert_eq!(second.await.unwrap().unwrap(), 120_000, "continued");
         assert_eq!(std::fs::read(path).unwrap(), data);
         assert!(store.get("phone", SOURCE).is_none(), "the record is gone");
+    }
+
+    /// The phone's wait ran out while a large file was still being copied to
+    /// another volume: its retry waits for that copy, and neither sends the
+    /// file again nor leaves a second one.
+    #[tokio::test]
+    async fn a_retry_while_the_file_is_placed_waits_for_it() {
+        let dir = temp_dir("placing");
+        let store = Store::new(temp_dir("placing-partials"));
+        let data: Vec<u8> = (0..300_000u32).map(|i| (i * 17) as u8).collect();
+        let size = data.len() as u64;
+        let part = store
+            .dir()
+            .join(format!("{}.part", Store::id("phone", SOURCE)));
+        let placing = Placing::begin(&part, &dir, "video.mp4");
+        assert!(
+            Placing::of(&part, &dir.join("Trip"), "video.mp4").is_none(),
+            "sent somewhere else too: its own send"
+        );
+
+        let (from, phone) = phone_sending(data.clone()).await;
+        let place = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(!phone.is_finished(), "waits for the copy");
+            let path = dir.join("video.mp4");
+            std::fs::write(&path, &data).unwrap();
+            placing.placed.send_replace(Some(path));
+        };
+        let retry = receive_file(
+            Route::dial(from, desktop_tls()),
+            KEY,
+            incoming(&dir, "video.mp4", size, Some(SOURCE), &store),
+        );
+        let (path, ()) = tokio::join!(retry, place);
+        assert_eq!(path.unwrap(), dir.join("video.mp4"));
+        assert_eq!(phone.await.unwrap().unwrap(), size, "nothing sent again");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "one file");
+        drop(placing);
+        assert!(Placing::of(&part, &dir, "video.mp4").is_none());
+
+        // A copy that failed (a full disk) fails the retry too: the next
+        // attempt starts over.
+        let placing = Placing::begin(&part, &dir, "video.mp4");
+        let (from, phone) = phone_sending(data).await;
+        let retry = receive_file(
+            Route::dial(from, desktop_tls()),
+            KEY,
+            incoming(&dir, "video.mp4", size, Some(SOURCE), &store),
+        );
+        let (path, ()) = tokio::join!(retry, async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            drop(placing);
+        });
+        assert!(path.is_err());
+        assert!(phone.await.unwrap().is_err(), "never told it was saved");
     }
 
     /// A link by the internet road (2c), in memory: each stream the desktop

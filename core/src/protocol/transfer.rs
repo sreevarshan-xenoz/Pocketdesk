@@ -423,6 +423,82 @@ where
     Ok(offset)
 }
 
+/// Answer a sender that sends again a file this end has whole already (its
+/// wait ran out while the file was being moved into place): the resume point
+/// is the end of the file, so no byte of it is sent twice. `held` gives the
+/// file once it is in place; the sender waits [`Pace::slow_step`] for it.
+/// As after [`receive`], the caller ends it with [`finish`].
+pub async fn confirm<F, S>(
+    stream: &mut S,
+    size: u64,
+    held: impl Future<Output = io::Result<F>>,
+    pace: Pace,
+) -> Result<(), TransferError>
+where
+    F: AsyncRead + Unpin,
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let mut announced = [0u8; 8];
+    within(
+        pace.idle,
+        "waiting for the size",
+        stream.read_exact(&mut announced),
+    )
+    .await?;
+    let announced = u64::from_be_bytes(announced);
+    if announced != size {
+        return Err(TransferError::Size(announced));
+    }
+    let mut file = held.await?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; CHUNK];
+    let mut read = 0;
+    loop {
+        let n = file.read(&mut buffer).await?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buffer[..n]);
+        read += n as u64;
+    }
+    if read != size {
+        return Err(TransferError::Size(read));
+    }
+    let hash = hasher.finalize();
+    let mut point = [0u8; 40];
+    point[..8].copy_from_slice(&size.to_be_bytes());
+    point[8..].copy_from_slice(&hash);
+    within(
+        pace.idle,
+        "sending the resume point",
+        stream.write_all(&point),
+    )
+    .await?;
+    within(pace.idle, "sending the resume point", stream.flush()).await?;
+    let mut answer = [0u8; 1];
+    within(
+        pace.slow_step(size),
+        "waiting for the answer",
+        stream.read_exact(&mut answer),
+    )
+    .await?;
+    if answer[0] != CONTINUE {
+        return Err(TransferError::SourceChanged);
+    }
+    let mut trailer = [0u8; 32];
+    within(
+        pace.idle,
+        "waiting for the hash",
+        stream.read_exact(&mut trailer),
+    )
+    .await?;
+    if hash.as_slice() != trailer {
+        finish(stream, false, pace).await;
+        return Err(TransferError::Corrupt);
+    }
+    Ok(())
+}
+
 /// The receiver's last word: the status byte, then a clean close. After a
 /// save, what the sender still has in flight is read and dropped first: a
 /// socket closed with unread data is reset, and the reset can overtake the
@@ -686,6 +762,35 @@ mod tests {
         assert_eq!(seen.first(), Some(&120_000), "what it had, first");
         assert_eq!(seen.last(), Some(&300_000), "the whole file, last");
         assert!(seen.windows(2).all(|w| w[0] <= w[1]), "never backwards");
+    }
+
+    #[tokio::test]
+    async fn a_file_held_whole_is_confirmed_and_another_is_not() {
+        let source = file(300_000);
+        let mut other = source.clone();
+        other[5] ^= 1;
+        for (held, same) in [(source.clone(), true), (other, false)] {
+            let (mut a, mut b) = tokio::io::duplex(1024);
+            let mut reader: &[u8] = &source;
+            let sending =
+                async move { send(&mut reader, 300_000, &mut a, Pace::DEFAULT, |_| {}).await };
+            let confirming = async move {
+                let held = async { Ok(std::io::Cursor::new(held)) };
+                let confirmed = confirm(&mut b, 300_000, held, Pace::DEFAULT).await;
+                if confirmed.is_ok() {
+                    finish(&mut b, true, Pace::DEFAULT).await;
+                }
+                confirmed
+            };
+            let (sent, confirmed) = tokio::join!(sending, confirming);
+            if same {
+                assert_eq!(sent.unwrap(), 300_000, "no byte sent again");
+                confirmed.unwrap();
+            } else {
+                assert!(matches!(sent, Err(TransferError::SourceChanged)));
+                assert!(matches!(confirmed, Err(TransferError::SourceChanged)));
+            }
+        }
     }
 
     #[tokio::test]

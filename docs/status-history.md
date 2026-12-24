@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **A retry while a file is still being copied into place saves no second copy.** With the received files' folder on another volume than the partials, a large file's copy can outlast the phone's wait; its retry sent the whole file again and saved it twice. A placing is now known by its partial while it runs (and 90 s after one that outlasted the wait), and the retry is answered from it (`transfer::confirm`). **Checked:** unit tests for both ends of the exchange.
 - 2026-12-24: **A folder send with a file that takes over an hour stays one folder.** The server remembers a folder send for an hour from each file's start; now the bytes of a file keep it, once a minute. **Checked:** the folder test, extended.
 - 2026-12-24: **A restarted notification server's ids clear no other card on the phone (Linux).** Its ids start from 1 again, and the server still held the old ones, so closing a new notification here dismissed another on the phone. They are dropped when the server leaves the bus, and an id given again names only the newest. **Checked:** a unit test for the list; a real restart is not run.
 - 2026-12-24: **A live card the limit refused is held to it on its update too.** The first of a live card over the phone's per-minute limit was refused but remembered as shown, so its next update passed as an update. **Checked:** a unit test.
