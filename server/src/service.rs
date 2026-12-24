@@ -1445,6 +1445,34 @@ where
     Ok(read)
 }
 
+/// The next line of at most `limit` bytes, `None` at the end. What was read
+/// of an unfinished line stays in `kept`, so a wait cut short (the idle
+/// minute) in the middle of a packet loses none of it.
+async fn next_line_kept<R>(
+    reader: &mut R,
+    kept: &mut Vec<u8>,
+    limit: u64,
+) -> std::io::Result<Option<String>>
+where
+    R: tokio::io::AsyncBufRead + Unpin,
+{
+    use tokio::io::AsyncReadExt;
+    let room = limit.saturating_sub(kept.len() as u64);
+    (&mut *reader).take(room).read_until(b'\n', kept).await?;
+    if kept.is_empty() {
+        return Ok(None);
+    }
+    if kept.len() as u64 >= limit && !kept.ends_with(b"\n") {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("line longer than {limit} bytes"),
+        ));
+    }
+    String::from_utf8(std::mem::take(kept))
+        .map(Some)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+}
+
 /// Tell a client that did not start TLS why it is dropped. What it already
 /// sent is read first and the socket half-closed, then drained: closing with
 /// unread data sends a reset, which can discard the answer before the client
@@ -2032,12 +2060,13 @@ where
         let mut let_in_once = seeded;
 
         tracing::info!("Entering main packet loop");
+        // Outside the loop: a packet still arriving as the minute ends goes on.
+        let mut kept = Vec::new();
         loop {
-            let mut line = String::new();
             let read_result = tokio::select! {
                 read = timeout(
                     Duration::from_secs(60),
-                    read_line_capped(&mut reader, &mut line, MAX_PACKET_LINE),
+                    next_line_kept(&mut reader, &mut kept, MAX_PACKET_LINE),
                 ) => read,
                 () = state::closed(&device_id, &mut closing, || {
                     !state::may_receive_pushes(sender_ref)
@@ -2049,11 +2078,11 @@ where
             };
 
             match read_result {
-                Ok(Ok(0)) => {
+                Ok(Ok(None)) => {
                     tracing::info!("Peer disconnected");
                     break;
                 }
-                Ok(Ok(_)) => {
+                Ok(Ok(Some(line))) => {
                     let trimmed = line.trim();
                     if trimmed.is_empty() {
                         continue;
@@ -2600,6 +2629,55 @@ pub(crate) fn gate(packet: &NetworkPacket, permitted: impl FnOnce() -> bool) -> 
         Gate::Dispatch
     } else {
         Gate::Denied
+    }
+}
+
+#[cfg(test)]
+mod packet_line_tests {
+    use super::next_line_kept;
+    use std::time::Duration;
+    use tokio::io::AsyncWriteExt;
+
+    /// A packet half arrived as the idle minute ends is whole once the rest
+    /// comes, and the limit counts what was kept.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_cut_short_in_the_middle_of_a_packet_loses_none_of_it() {
+        let (mut phone, computer) = tokio::io::duplex(1024);
+        let mut reader = tokio::io::BufReader::new(computer);
+        let mut kept = Vec::new();
+        phone.write_all(b"{\"type\":").await.unwrap();
+        let wait = Duration::from_secs(60);
+        assert!(
+            tokio::time::timeout(wait, next_line_kept(&mut reader, &mut kept, 32))
+                .await
+                .is_err()
+        );
+        phone.write_all(b"\"ping\"}\nnext\n").await.unwrap();
+        let mut next = async || next_line_kept(&mut reader, &mut kept, 32).await;
+        assert_eq!(
+            next().await.unwrap().as_deref(),
+            Some("{\"type\":\"ping\"}\n")
+        );
+        assert_eq!(next().await.unwrap().as_deref(), Some("next\n"));
+
+        phone.write_all(&[b'x'; 20]).await.unwrap();
+        assert!(
+            tokio::time::timeout(wait, next_line_kept(&mut reader, &mut kept, 32))
+                .await
+                .is_err()
+        );
+        phone.write_all(&[b'x'; 20]).await.unwrap();
+        assert!(
+            next_line_kept(&mut reader, &mut kept, 32).await.is_err(),
+            "over the limit in two parts"
+        );
+        kept.clear();
+        drop(phone);
+        while next_line_kept(&mut reader, &mut kept, 32)
+            .await
+            .unwrap()
+            .is_some()
+        {}
     }
 }
 
