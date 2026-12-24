@@ -618,10 +618,14 @@ class CastService : Service() {
         val fresh = !started && !finished
         // A service started as a foreground one must say so at once, whatever follows.
         createChannel()
-        val notification = notification(getString(R.string.cast_connecting, HostStore.shownName(this, to)))
+        // A cast that runs keeps its words and its type: Android ends a screen
+        // capture whose service is no longer of the mediaProjection type.
+        val notification = notification(lastText.takeUnless { fresh } ?: getString(R.string.cast_connecting, HostStore.shownName(this, to)))
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                val type = foregroundServiceType.takeIf { !fresh && it != 0 }
+                    ?: ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                startForeground(NOTIFICATION_ID, notification, type)
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
@@ -995,7 +999,12 @@ class CastService : Service() {
         }
     }
 
+    /** What the notification says now, for an ask that must post it again. */
+    @Volatile
+    private var lastText: String? = null
+
     private fun notification(text: String): Notification {
+        lastText = text
         val open =
             PendingIntent.getActivity(
                 this,

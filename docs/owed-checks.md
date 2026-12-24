@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1474 open items.
+1475 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 126 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 127 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 41 |
@@ -285,6 +285,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)
 - A cast and a file at once: with a screen cast running from the phone, send a file to the computer: both notifications show, and when the file is done the cast's is still there with its Stop. (where: here)
+- An app window during a cast (Android 14 or later): with a screen cast running, open one of the phone's apps in a window from the computer: the cast's picture goes on, and the cast's notification keeps its words. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

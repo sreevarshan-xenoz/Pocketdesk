@@ -4003,3 +4003,4 @@ Found by reading the code; the server's halves have unit tests. None of these ha
 
 - [ ] An empty file made on the phone drive (`touch x` in the mounted folder): it is on the phone, 0 bytes long. (where: here)
 - [ ] A cast and a file at once: with a screen cast running from the phone, send a file to the computer: both notifications show, and when the file is done the cast's is still there with its Stop. (where: here)
+- [ ] An app window during a cast (Android 14 or later): with a screen cast running, open one of the phone's apps in a window from the computer: the cast's picture goes on, and the cast's notification keeps its words. (where: here)
