@@ -9,7 +9,10 @@ use pocketdesk_core::local::commands::{
 use pocketdesk_core::local::config::{
     Config, ConfigError, DhtPublish, InputControlMode, relay_url_problem,
 };
-use pocketdesk_core::local::deck::{DeckButton, MAX_BUTTONS as DECK_MAX_BUTTONS};
+use pocketdesk_core::local::deck::{
+    DeckButton, DeckPage, MAX_BUTTONS as DECK_MAX_BUTTONS, MAX_PAGES as DECK_MAX_PAGES,
+    page_problem,
+};
 use pocketdesk_core::local::events::{EventsDetail, KINDS, hookable};
 use pocketdesk_core::local::home_assistant as ha;
 use pocketdesk_core::local::tasks::{
@@ -414,6 +417,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ("tasks", "Tasks", Section::Automation),
     ("deck_enabled", "Deck", Section::Automation),
     ("deck", "Deck buttons", Section::Automation),
+    ("deck_pages", "Deck pages", Section::Automation),
     ("phone_command", "Phone commands", Section::Automation),
     ("home_assistant", "Home Assistant", Section::Automation),
     (
@@ -894,6 +898,7 @@ pub fn applies_live(key: &str) -> bool {
             | "hooks"
             | "tasks"
             | "deck"
+            | "deck_pages"
             | "deck_enabled"
             | "phone_command"
             | "share_state"
@@ -1306,6 +1311,11 @@ impl SettingsForm {
             deck_problems(&self.edited.deck)
                 .into_iter()
                 .map(|problem| ("deck", problem)),
+        );
+        problems.extend(
+            deck_page_problems(&self.edited.deck_pages)
+                .into_iter()
+                .map(|problem| ("deck_pages", problem)),
         );
         problems.extend(
             command_problems(&self.edited.phone_command)
@@ -2696,6 +2706,12 @@ impl SettingsForm {
                 });
                 row(ui, "deck", |ui| {
                     let mut remove = None;
+                    let pages: Vec<String> = e
+                        .deck_pages
+                        .iter()
+                        .map(|p| p.name.trim().to_string())
+                        .filter(|name| !name.is_empty())
+                        .collect();
                     for (i, button) in e.deck.iter_mut().enumerate() {
                         ui.horizontal_wrapped(|ui| {
                             ui.add(
@@ -2734,6 +2750,23 @@ impl SettingsForm {
                                         .hint_text(deck_hint(kind)),
                                 );
                             }
+                            if !pages.is_empty() {
+                                let on = button.page.clone().filter(|p| pages.contains(p));
+                                egui::ComboBox::from_id_salt(("deck-page", i))
+                                    .selected_text(on.as_deref().unwrap_or("Every page"))
+                                    .show_ui(ui, |ui| {
+                                        if ui.selectable_label(on.is_none(), "Every page").clicked()
+                                        {
+                                            button.page = None;
+                                        }
+                                        for page in &pages {
+                                            let here = on.as_ref() == Some(page);
+                                            if ui.selectable_label(here, page).clicked() {
+                                                button.page = Some(page.clone());
+                                            }
+                                        }
+                                    });
+                            }
                             if ui.small_button("Remove").clicked() {
                                 remove = Some(i);
                             }
@@ -2755,6 +2788,42 @@ impl SettingsForm {
                         .small()
                         .weak(),
                     );
+                });
+                row(ui, "deck_pages", |ui| {
+                    let mut remove = None;
+                    let mut renamed = None;
+                    for (i, page) in e.deck_pages.iter_mut().enumerate() {
+                        ui.horizontal_wrapped(|ui| {
+                            let before = page.name.trim().to_string();
+                            ui.add(
+                                crate::widgets::field(&mut page.name)
+                                    .desired_width(110.0)
+                                    .hint_text("name"),
+                            );
+                            if page.name.trim() != before {
+                                renamed = Some((i, before));
+                            }
+                            ui.label("when in front:");
+                            ui.add(
+                                crate::widgets::field(&mut page.app)
+                                    .desired_width(180.0)
+                                    .hint_text(DECK_APP_HINT),
+                            );
+                            if ui.small_button("Remove").clicked() {
+                                remove = Some(i);
+                            }
+                        });
+                    }
+                    if let Some((i, before)) = renamed {
+                        follow_page_name(&mut e.deck, &e.deck_pages, i, &before);
+                    }
+                    if let Some(i) = remove {
+                        e.deck_pages.remove(i);
+                    }
+                    if e.deck_pages.len() < DECK_MAX_PAGES && ui.button("Add page").clicked() {
+                        e.deck_pages.push(DeckPage::default());
+                    }
+                    ui.label(RichText::new(DECK_PAGES_HELP).small().weak());
                 });
                 row(ui, "phone_command", |ui| {
                     let mut remove = None;
@@ -3354,6 +3423,45 @@ fn deck_hint(kind: &str) -> &'static str {
         "text" => "the text to type",
         _ => "ctrl+shift+m",
     }
+}
+
+/// An example of a page's program, as this system names one.
+const DECK_APP_HINT: &str = if cfg!(windows) { "obs64.exe" } else { "code" };
+
+const DECK_PAGES_HELP: &str = if cfg!(windows) {
+    "An open Deck on the phone turns to a page when its program (its file name, as in Task Manager's Details) comes to the front here. Choose each button's page above; one on \"Every page\" always shows. The phone hears the page's name, never the program's."
+} else {
+    "An open Deck on the phone turns to a page when its program (its window class, from \"hyprctl activewindow\") comes to the front here. On Hyprland; on other desktops the phone still has the pages to choose from. Choose each button's page above; one on \"Every page\" always shows. The phone hears the page's name, never the program's."
+};
+
+/// Page `index` was renamed from `before`: its buttons follow, unless
+/// another page still has that name.
+fn follow_page_name(buttons: &mut [DeckButton], pages: &[DeckPage], index: usize, before: &str) {
+    if before.is_empty() || pages.iter().any(|p| p.name.trim() == before) {
+        return;
+    }
+    let name = pages[index].name.trim();
+    for button in buttons {
+        if button.page.as_deref() == Some(before) {
+            button.page = Some(name.to_string());
+        }
+    }
+}
+
+/// What is wrong with the deck's pages, in words for the user.
+fn deck_page_problems(pages: &[DeckPage]) -> Vec<String> {
+    (0..pages.len())
+        .filter_map(|i| {
+            let why = page_problem(pages, i)?;
+            let name = pages[i].name.trim();
+            let which = if name.is_empty() {
+                format!("page {}", i + 1)
+            } else {
+                format!("\"{name}\"")
+            };
+            Some(format!("Deck pages: {which}: {why}."))
+        })
+        .collect()
 }
 
 fn media_words(media: &str) -> &'static str {
@@ -4177,6 +4285,34 @@ mod tests {
         assert_eq!(button.media.as_deref(), Some("playPause"));
         deck_value_mut(&mut button).replace_range(.., "next");
         assert_eq!(button.media.as_deref(), Some("next"));
+    }
+
+    #[test]
+    fn a_renamed_page_keeps_its_buttons_and_takes_no_other_pages() {
+        let page = |name: &str| DeckPage {
+            name: name.into(),
+            app: "code".into(),
+        };
+        let on = |page: &str| DeckButton {
+            page: Some(page.into()),
+            ..Default::default()
+        };
+        let mut buttons = vec![on("Code"), on("Web"), DeckButton::default()];
+        follow_page_name(&mut buttons, &[page("Editor"), page("Web")], 0, "Code");
+        assert_eq!(buttons[0].page.as_deref(), Some("Editor"));
+        assert_eq!(buttons[1].page.as_deref(), Some("Web"));
+        assert_eq!(buttons[2].page, None);
+        // A second page typed through the first one's name leaves it alone.
+        follow_page_name(
+            &mut buttons,
+            &[page("Editor"), page("Editor 2")],
+            1,
+            "Editor",
+        );
+        assert_eq!(buttons[0].page.as_deref(), Some("Editor"));
+        let problems = deck_page_problems(&[page("Web"), page("Web"), DeckPage::default()]);
+        assert_eq!(problems.len(), 2);
+        assert!(problems[0].contains("\"Web\"") && problems[1].contains("page 3"));
     }
 
     #[test]

@@ -15,6 +15,8 @@ pub const MAX_KEYS: usize = 5;
 pub const MAX_TEXT: usize = 1000;
 /// The longest link a button opens.
 pub const MAX_LINK: usize = 2048;
+/// The most pages a deck holds.
+pub const MAX_PAGES: usize = 12;
 
 /// A button as config.toml names it: a label and one action.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +38,65 @@ pub struct DeckButton {
     /// Text to type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The page it is on (a [`DeckPage`]'s name); on every page without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
+}
+
+/// A page of the deck (`[[deck_pages]]`, BF5), tied to a program: a phone's
+/// deck turns to it when that program comes to the front here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckPage {
+    /// What the phone shows for it, and what a button's `page` names.
+    pub name: String,
+    /// The program: its file name on Windows (`obs64.exe`, with or without
+    /// the `.exe`), its window class on Hyprland; in any case.
+    pub app: String,
+}
+
+/// What is wrong with page `index` of `pages`, if anything.
+pub fn page_problem(pages: &[DeckPage], index: usize) -> Option<&'static str> {
+    let page = pages.get(index)?;
+    if page.name.trim().is_empty() {
+        Some("a page needs a name")
+    } else if page.name.chars().count() > 40 {
+        Some("a page's name is at most 40 characters")
+    } else if page.name.chars().any(char::is_control) {
+        Some("a page's name cannot hold control characters")
+    } else if pages[..index]
+        .iter()
+        .any(|p| p.name.trim() == page.name.trim())
+    {
+        Some("another page has that name")
+    } else if program_key(&page.app).is_empty() {
+        Some("a page needs its program")
+    } else {
+        None
+    }
+}
+
+/// The pages a phone may be shown: those without a problem, at most
+/// [`MAX_PAGES`].
+pub fn usable_pages(pages: &[DeckPage]) -> Vec<&DeckPage> {
+    (0..pages.len().min(MAX_PAGES))
+        .filter(|i| page_problem(pages, *i).is_none())
+        .map(|i| &pages[i])
+        .collect()
+}
+
+/// The name of the page tied to `program`, the one in front.
+pub fn page_for<'a>(pages: &[&'a DeckPage], program: &str) -> Option<&'a str> {
+    let program = program_key(program);
+    pages
+        .iter()
+        .find(|p| !program.is_empty() && program_key(&p.app) == program)
+        .map(|p| p.name.trim())
+}
+
+/// A program's name to compare by: no case, no `.exe`.
+fn program_key(program: &str) -> String {
+    let lower = program.trim().to_lowercase();
+    lower.strip_suffix(".exe").unwrap_or(&lower).to_string()
 }
 
 /// What a button does, checked.
@@ -358,6 +419,31 @@ mod tests {
             .map(|(i, b, _)| (*i, b.label.as_str()))
             .collect();
         assert_eq!(shown, vec![(0, "Copy"), (2, "Play")]);
+    }
+
+    #[test]
+    fn a_page_is_found_by_its_program_in_any_case_with_or_without_exe() {
+        let page = |name: &str, app: &str| DeckPage {
+            name: name.into(),
+            app: app.into(),
+        };
+        let pages = vec![
+            page("Streaming", "OBS64.exe"),
+            page("Editor", "code"),
+            page("Editor", "codium"),
+            page("", "firefox"),
+            page("Lost", " "),
+        ];
+        let usable = usable_pages(&pages);
+        assert_eq!(usable, vec![&pages[0], &pages[1]]);
+        assert_eq!(page_for(&usable, "obs64.exe"), Some("Streaming"));
+        assert_eq!(page_for(&usable, "obs64"), Some("Streaming"));
+        assert_eq!(page_for(&usable, "Code.exe"), Some("Editor"));
+        assert_eq!(page_for(&usable, "codium"), None, "a page left out");
+        assert_eq!(page_for(&usable, "obs"), None, "the whole name");
+        assert_eq!(page_for(&usable, ""), None, "nothing in front");
+        assert_eq!(page_problem(&pages, 2), Some("another page has that name"));
+        assert_eq!(page_problem(&pages, 4), Some("a page needs its program"));
     }
 
     #[test]

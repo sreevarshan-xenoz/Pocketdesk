@@ -9,7 +9,9 @@ use std::sync::{LazyLock, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
 use pocketdesk_core::error::Result;
-use pocketdesk_core::local::deck::{DeckAction, DeckButton, MAX_BUTTONS, usable};
+use pocketdesk_core::local::deck::{
+    DeckAction, DeckButton, DeckPage, MAX_BUTTONS, page_for, usable, usable_pages,
+};
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use pocketdesk_core::protocol::permissions::Capability;
 use pocketdesk_core::streaming::input_packet::InputPacket;
@@ -29,18 +31,40 @@ static PRESSES: LazyLock<StdMutex<HashMap<String, VecDeque<Instant>>>> =
     LazyLock::new(Default::default);
 
 /// The listing a phone is shown: the usable buttons by their config index,
-/// with their kind and never the keys, link or text themselves.
-pub(crate) fn listing(enabled: bool, buttons: &[DeckButton]) -> Value {
+/// with their kind and never the keys, link or text themselves. With pages
+/// (BF5), each page's name, a button's page, and which page `program`, the
+/// one in front, turns to; never a program's name.
+pub(crate) fn listing(
+    enabled: bool,
+    buttons: &[DeckButton],
+    pages: &[DeckPage],
+    program: Option<&str>,
+) -> Value {
     if !enabled {
         return json!({ "buttons": [] });
     }
+    let pages = usable_pages(pages);
+    let names: Vec<&str> = pages.iter().map(|p| p.name.trim()).collect();
     let shown: Vec<Value> = usable(buttons)
         .into_iter()
         .map(|(index, button, action)| {
-            json!({ "index": index, "label": button.label, "kind": action.kind() })
+            let mut entry = json!({ "index": index, "label": button.label, "kind": action.kind() });
+            // A page that is gone leaves its buttons on every page.
+            let page = button.page.as_deref().map(str::trim);
+            if let Some(page) = page.filter(|p| names.contains(p)) {
+                entry["page"] = json!(page);
+            }
+            entry
         })
         .collect();
-    json!({ "buttons": shown })
+    let mut listing = json!({ "buttons": shown });
+    if !names.is_empty() {
+        listing["pages"] = json!(names);
+        if let Some(front) = program.and_then(|p| page_for(&pages, p)) {
+            listing["front"] = json!(front);
+        }
+    }
+    listing
 }
 
 /// The permission a button's action needs, and how its refusal reads.
@@ -265,8 +289,18 @@ impl Plugin for DeckPlugin {
         let config = crate::events::current_config();
         match packet.packet_type.as_str() {
             DECK => {
-                let reply =
-                    NetworkPacket::new(DECK).with_body(listing(config.deck_enabled, &config.deck));
+                // Looked at only for a deck with pages.
+                let program = if config.deck_enabled && !config.deck_pages.is_empty() {
+                    crate::front_program::name().await
+                } else {
+                    None
+                };
+                let reply = NetworkPacket::new(DECK).with_body(listing(
+                    config.deck_enabled,
+                    &config.deck,
+                    &config.deck_pages,
+                    program.as_deref(),
+                ));
                 sender.send_packet(&reply).await?;
             }
             DECK_PRESS => {
@@ -341,7 +375,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let shown = listing(true, &buttons);
+        let shown = listing(true, &buttons, &[], Some("code"));
         assert_eq!(
             shown,
             json!({"buttons": [
@@ -357,7 +391,45 @@ mod tests {
             !shown.to_string().contains("ctrl"),
             "never the keys themselves"
         );
-        assert_eq!(listing(false, &buttons), json!({"buttons": []}));
+        assert_eq!(listing(false, &buttons, &[], None), json!({"buttons": []}));
+    }
+
+    #[test]
+    fn the_listing_names_the_page_in_front_and_never_the_program() {
+        let on = |label: &str, page: &str| DeckButton {
+            page: Some(page.into()),
+            ..keys(label, "ctrl+c")
+        };
+        let buttons = vec![
+            keys("Copy", "ctrl+c"),
+            on("Scene 1", "Streaming"),
+            on("Old", "Gone"),
+        ];
+        let pages = vec![DeckPage {
+            name: "Streaming".into(),
+            app: "secret-app.exe".into(),
+        }];
+        let shown = listing(true, &buttons, &pages, Some("Secret-App.exe"));
+        assert_eq!(
+            shown,
+            json!({
+                "buttons": [
+                    {"index": 0, "label": "Copy", "kind": "keys"},
+                    {"index": 1, "label": "Scene 1", "kind": "keys", "page": "Streaming"},
+                    {"index": 2, "label": "Old", "kind": "keys"},
+                ],
+                "pages": ["Streaming"],
+                "front": "Streaming",
+            })
+        );
+        assert!(!shown.to_string().to_lowercase().contains("secret"));
+        let other = listing(true, &buttons, &pages, Some("something-else"));
+        assert!(other.get("front").is_none(), "a program with no page");
+        assert!(!other.to_string().contains("something-else"));
+        assert_eq!(
+            listing(false, &buttons, &pages, Some("secret-app")),
+            json!({"buttons": []})
+        );
     }
 
     #[test]

@@ -10,7 +10,13 @@ import org.json.JSONObject
  */
 object Deck {
     /** One button: [index] in the computer's list, pressed with [label]. */
-    data class Button(val index: Int, val label: String, val kind: String)
+    data class Button(val index: Int, val label: String, val kind: String, val page: String? = null)
+
+    /**
+     * The computer's answer: its buttons, its [pages] by name (BF5), and the
+     * page of the program in [front] there, if one is tied to it.
+     */
+    data class Listing(val buttons: List<Button>, val pages: List<String>, val front: String?)
 
     /**
      * How a press went: [ok], or the computer's [reason]; [waiting] when it
@@ -57,8 +63,31 @@ object Deck {
         return (0 until array.length()).mapNotNull { i ->
             val entry = array.optJSONObject(i) ?: return@mapNotNull null
             button(entry.optInt("index", -1), entry.optString("label"), entry.optString("kind"))
+                ?.copy(page = entry.optString("page").ifBlank { null })
         }
     }
+
+    /** The computer's whole answer; one from before pages has none. */
+    fun listing(json: String): Listing {
+        val body = JSONObject(json)
+        val names = body.optJSONArray("pages")
+        val pages = (0 until (names?.length() ?: 0)).mapNotNull { names?.optString(it)?.ifBlank { null } }
+        return Listing(parse(json), pages, body.optString("front").takeIf { it in pages })
+    }
+
+    /**
+     * The page to show after an answer (null for all the buttons): the one
+     * of the program that just came to the front, else the one [shown], so a
+     * page picked here stays until another program comes to the front.
+     */
+    fun turn(shown: String?, frontBefore: String?, now: Listing, follow: Boolean): String? = when {
+        follow && now.front != null && now.front != frontBefore -> now.front
+        else -> shown?.takeIf { it in now.pages }
+    }
+
+    /** What page [page] shows: its own buttons and those on every page; all of them with no page. */
+    fun onPage(buttons: List<Button>, page: String?): List<Button> =
+        if (page == null) buttons else buttons.filter { it.page == null || it.page == page }
 
     /** A press's answer as JSON. */
     fun outcome(json: String): Outcome {

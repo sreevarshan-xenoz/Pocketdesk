@@ -4016,3 +4016,12 @@ Changed from the code: compiled and unit-tested, never seen on a screen.
 - [ ] The code scanner: its hint and Cancel read over a bright monitor, clear of the gesture bar; with the camera refused twice, "Allow camera" opens the app's page in Android's settings, and coming back with it allowed shows the camera. (where: here)
 - [ ] Add a computer: port 0 or 99999 and a half-typed MAC are marked with what is wanted; the wake's result shows under its button. A wrong PIN is red, read out by TalkBack, and Pair is off while one is being tried. (where: here)
 - [ ] The paired watch's Forget asks first; the deck shows a spinner while it loads, and TalkBack reads a button's "Done" or refusal. (where: other hardware)
+
+## 290. Deck pages that follow the program (BF5)
+
+Compiled and unit-tested; never run against a real desktop or phone.
+
+- [ ] On Windows, two pages tied to two programs (`notepad.exe`, a browser), a button on each and one on every page: with the deck open on the phone, bringing each program to the front turns the deck to its page within about 2 s, and a program with no page leaves it. A page tapped on the phone stays until another tied program comes to the front. (where: here)
+- [ ] The same on Hyprland, by window class. (where: linux)
+- [ ] The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
+- [ ] A phone up to 0.9.1 shows all the buttons, as before. (where: here)

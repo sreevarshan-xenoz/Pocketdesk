@@ -276,6 +276,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     { Prefs.setGamepadController(context, it) },
                 )
                 DeckColumns()
+                SettingSwitch(
+                    stringResource(R.string.settings_deck_follows),
+                    stringResource(R.string.settings_deck_follows_summary),
+                    Prefs.deckFollows(context),
+                    { Prefs.setDeckFollows(context, it) },
+                )
             }
 
             SettingsGroup(stringResource(R.string.settings_files_links)) {

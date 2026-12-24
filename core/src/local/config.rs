@@ -516,6 +516,9 @@ pub struct Config {
     /// Buttons a phone shows as its deck and presses (`[[deck]]`, F1).
     #[serde(default)]
     pub deck: Vec<super::deck::DeckButton>,
+    /// The deck's pages, each tied to a program (`[[deck_pages]]`, BF5).
+    #[serde(default)]
+    pub deck_pages: Vec<super::deck::DeckPage>,
     /// Phones may list and press the deck's buttons.
     #[serde(default = "default_true")]
     pub deck_enabled: bool,
@@ -983,6 +986,7 @@ impl Default for Config {
             hooks: std::collections::BTreeMap::new(),
             tasks: Vec::new(),
             deck: Vec::new(),
+            deck_pages: Vec::new(),
             deck_enabled: true,
             phone_command: Vec::new(),
             home_assistant: false,
@@ -1290,6 +1294,7 @@ impl Config {
         "hooks",
         "tasks",
         "deck",
+        "deck_pages",
         "deck_enabled",
         "phone_command",
         "home_assistant",
@@ -1470,12 +1475,18 @@ mod tests {
         config.deck.push(crate::local::deck::DeckButton {
             label: "Next".into(),
             media: Some("next".into()),
+            page: Some("Music".into()),
             ..Default::default()
+        });
+        config.deck_pages.push(crate::local::deck::DeckPage {
+            name: "Music".into(),
+            app: "spotify".into(),
         });
         config.deck_enabled = false;
         config.save_to(&path).unwrap();
         let again = Config::load_from(&path).unwrap();
         assert_eq!(again.deck, config.deck);
+        assert_eq!(again.deck_pages, config.deck_pages);
         assert!(!again.deck_enabled);
     }
 

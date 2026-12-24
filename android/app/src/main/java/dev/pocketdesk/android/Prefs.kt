@@ -92,6 +92,7 @@ object Prefs {
     private const val KEY_PEN_CURVE = "pen_curve"
     private const val KEY_GAMEPAD_CONTROLLER = "gamepad_controller"
     private const val KEY_DECK_COLUMNS = "deck_columns"
+    private const val KEY_DECK_FOLLOWS = "deck_follows"
     private const val KEY_CAMERA_ASKS = "camera_asks"
     private const val KEY_WEBCAM = "webcam"
     private const val KEY_CAMERA_CLIPBOARD = "camera_clipboard"
@@ -1076,6 +1077,15 @@ object Prefs {
 
     fun setCameraClipboard(ctx: Context, on: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_CAMERA_CLIPBOARD, on) }
+        bump()
+    }
+
+    /** Whether an open deck turns to the page of the program in front on the computer (BF5). On by default. */
+    fun deckFollows(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_DECK_FOLLOWS, true)
+
+    fun setDeckFollows(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_DECK_FOLLOWS, enabled) }
         bump()
     }
 
