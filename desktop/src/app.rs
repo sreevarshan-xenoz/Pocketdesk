@@ -695,8 +695,7 @@ impl PocketdeskApp {
             ui.label("Starting\u{2026}");
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(500));
-        } else if ui
-            .button(START_SERVER)
+        } else if crate::widgets::primary(ui, START_SERVER)
             .on_hover_text("Once installed, it starts by itself when you sign in.")
             .clicked()
         {
@@ -1864,7 +1863,7 @@ impl PocketdeskApp {
             if !steps_shown {
                 crate::theme::section(ui, YOUR_DEVICES);
                 ui.label("Nothing is paired yet. A phone scans a code from the Pair page.");
-                if ui.button("Pair a phone").clicked() {
+                if crate::widgets::primary(ui, "Pair a phone").clicked() {
                     self.switch_to(Tab::Pair);
                     self.chosen = Tab::Pair;
                 }
@@ -1938,7 +1937,7 @@ impl PocketdeskApp {
                     }
                 });
             }
-            hide = ui.small_button(HIDE_STEPS).clicked();
+            hide = ui.button(HIDE_STEPS).clicked();
         });
         if pair_phone {
             self.switch_to(Tab::Pair);
@@ -2836,7 +2835,7 @@ impl PocketdeskApp {
         ui.horizontal_wrapped(|ui| {
             ui.label(format!("A link for {who}:"));
             let field = ui.add(
-                egui::TextEdit::singleline(text)
+                crate::widgets::field(text)
                     .hint_text("A web link (http or https)")
                     .desired_width(320.0),
             );
@@ -2882,7 +2881,7 @@ impl PocketdeskApp {
                 ui,
                 "No phone is paired yet",
                 "The phone scans a code from the Pair page.",
-                |ui| ui.button("Pair a phone").clicked(),
+                |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
             ) {
                 self.switch_to(Tab::Pair);
             }
@@ -3012,7 +3011,7 @@ impl PocketdeskApp {
                         ui.label("Profile");
                         let name = self.profile_names.entry(device.id.clone()).or_default();
                         ui.add(
-                            egui::TextEdit::singleline(name)
+                            crate::widgets::field(name)
                                 .hint_text("a name, such as Kids")
                                 .desired_width(140.0),
                         );
@@ -3133,7 +3132,7 @@ impl PocketdeskApp {
                             }
                         });
                         ui.add(
-                            egui::TextEdit::singleline(text)
+                            crate::widgets::field(text)
                                 .hint_text(device.name.as_deref().unwrap_or("its own name"))
                                 .desired_width(200.0),
                         );
@@ -3392,7 +3391,7 @@ impl PocketdeskApp {
             // UX 4: what shows here, and how to make it show.
             let none_paired = self.snapshot.devices.is_empty();
             let pair = crate::widgets::empty(ui, SESSIONS_EMPTY, SESSIONS_HOW, |ui| {
-                none_paired && ui.button("Pair a phone").clicked()
+                none_paired && crate::widgets::primary(ui, "Pair a phone").clicked()
             });
             if pair {
                 self.switch_to(Tab::Pair);
@@ -3599,7 +3598,7 @@ impl PocketdeskApp {
         };
         // J2: the rows below are held to the words in the box.
         let search = ui.add(
-            egui::TextEdit::singleline(&mut self.settings_query)
+            crate::widgets::field(&mut self.settings_query)
                 .hint_text("Find a setting")
                 .desired_width(260.0),
         );
@@ -4386,7 +4385,7 @@ impl PocketdeskApp {
                 FILES_NO_TARGET,
                 "A phone takes one in a session, or with \"Files from the computer in the \
                  background\" on in its Pocketdesk Settings; another computer, while linked.",
-                |ui| none_paired && ui.button("Pair a phone").clicked(),
+                |ui| none_paired && crate::widgets::primary(ui, "Pair a phone").clicked(),
             );
             if pair {
                 self.switch_to(Tab::Pair);
@@ -4464,7 +4463,7 @@ impl PocketdeskApp {
         // Wrapped: the box and three buttons are wider than a narrow page.
         ui.horizontal_wrapped(|ui| {
             let path_box = ui.add(
-                egui::TextEdit::singleline(&mut self.send_path)
+                crate::widgets::field(&mut self.send_path)
                     .hint_text("Path to a file or folder")
                     .desired_width(360.0),
             );
@@ -4517,7 +4516,7 @@ impl PocketdeskApp {
         let mut link = None;
         ui.horizontal_wrapped(|ui| {
             let link_box = ui.add(
-                egui::TextEdit::singleline(&mut self.send_link)
+                crate::widgets::field(&mut self.send_link)
                     .hint_text("A web link (http or https)")
                     .desired_width(360.0),
             );

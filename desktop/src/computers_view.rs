@@ -892,7 +892,7 @@ impl ComputersView {
         // it anyway; the box is cleared once Pair is pressed.
         ui.horizontal_wrapped(|ui| {
             ui.add(
-                egui::TextEdit::singleline(&mut self.link)
+                crate::widgets::field(&mut self.link)
                     .hint_text("pocketdesk://pair?...")
                     .font(egui::TextStyle::Monospace)
                     .desired_width(420.0),

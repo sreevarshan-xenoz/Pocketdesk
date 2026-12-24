@@ -2006,7 +2006,13 @@ fn a_stopped_server_is_said_at_the_top_of_every_page() {
             "{page:?}"
         );
         // The bar's Start; never pressed here, as it would start a server.
-        assert!(app.query_by_label("Start server").is_some(), "{page:?}");
+        // Keyboard and mouse's Setup, and a card, may offer it too.
+        assert!(
+            app.query_all_by_label(crate::app::START_SERVER)
+                .next()
+                .is_some(),
+            "{page:?}"
+        );
     }
     go_to(&app, Tab::KeyboardMouse);
     app.run_steps(3);

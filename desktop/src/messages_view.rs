@@ -224,7 +224,7 @@ impl MessagesView {
                             EMPTY_HOW
                         };
                         crate::widgets::empty(ui, EMPTY, how, |ui| {
-                            devices.is_empty() && ui.button("Pair a phone").clicked()
+                            devices.is_empty() && crate::widgets::primary(ui, "Pair a phone").clicked()
                         })
                     })
                     .inner;
@@ -320,7 +320,7 @@ impl MessagesView {
                         });
                     pane.add_space(6.0);
                     let reply_box = pane.add(
-                        egui::TextEdit::multiline(self.drafts.of(&key))
+                        crate::widgets::lines(self.drafts.of(&key))
                             .desired_rows(2)
                             .return_key(Some(crate::keys::NEW_LINE))
                             .hint_text("Reply (Enter sends, Shift+Enter starts a new line)"),
@@ -364,9 +364,9 @@ impl MessagesView {
                                     }
                                 }
                             });
-                        pane.add(egui::TextEdit::singleline(&mut self.new_number).hint_text("Number").desired_width(f32::INFINITY));
+                        pane.add(crate::widgets::field(&mut self.new_number).hint_text("Number").desired_width(f32::INFINITY));
                         pane.add(
-                            egui::TextEdit::multiline(self.drafts.of(&None))
+                            crate::widgets::lines(self.drafts.of(&None))
                                 .desired_rows(2)
                                 .desired_width(f32::INFINITY)
                                 .hint_text("Message"),
@@ -506,7 +506,7 @@ impl MessagesView {
             return;
         };
         pane.add(
-            egui::TextEdit::singleline(&mut self.contacts_query)
+            crate::widgets::field(&mut self.contacts_query)
                 .hint_text("Search contacts")
                 .desired_width(240.0),
         );

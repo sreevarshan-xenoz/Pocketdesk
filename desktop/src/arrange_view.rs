@@ -139,7 +139,7 @@ pub fn checklist(facts: Facts) -> Vec<Step> {
     ]
 }
 
-/// The width of a step's mark, a tick or a dot.
+/// The width of a step's mark, a tick or an empty ring.
 const MARK_WIDTH: f32 = 14.0;
 
 /// The checklist's heading.
@@ -635,20 +635,22 @@ impl ArrangeView {
             ui.horizontal_wrapped(|ui| {
                 // The mark in a box of one width, so the labels line up
                 // (PR #555 review m8).
-                let mark = if step.done {
-                    RichText::new("✔").color(crate::theme::good(ui))
+                let size = [MARK_WIDTH, ui.spacing().interact_size.y];
+                if step.done {
+                    let tick = RichText::new("✔").color(crate::theme::good(ui));
+                    ui.add_sized(size, egui::Label::new(tick.strong()));
                 } else {
-                    RichText::new("•").color(crate::theme::warn(ui))
-                };
-                ui.add_sized(
-                    [MARK_WIDTH, ui.spacing().interact_size.y],
-                    egui::Label::new(mark.strong()),
-                );
+                    // An empty ring, still to fill: a small dot read as a
+                    // list's bullet, and the step as done.
+                    let (mark, _) = ui.allocate_exact_size(size.into(), egui::Sense::hover());
+                    let ring = egui::Stroke::new(1.5, crate::theme::warn(ui));
+                    ui.painter().circle_stroke(mark.center(), 5.0, ring);
+                }
                 ui.label(step.label);
                 if !step.done {
                     ui.label(RichText::new(step.todo).color(muted));
                     if let Some(fix) = step.fix
-                        && ui.small_button(fix.label()).clicked()
+                        && ui.button(fix.label()).clicked()
                     {
                         match fix {
                             Fix::StartServer => {

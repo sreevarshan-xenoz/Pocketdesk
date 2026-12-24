@@ -142,7 +142,7 @@ impl InputOptions {
             ui.label(crate::settings_view::name("shared_input_hotkey"));
             let edit = ui.add_enabled(
                 on,
-                egui::TextEdit::singleline(&mut self.hotkey)
+                crate::widgets::field(&mut self.hotkey)
                     .hint_text("ctrl+alt+right")
                     .desired_width(160.0),
             );
@@ -167,7 +167,7 @@ impl InputOptions {
         ui.label(crate::settings_view::name("shared_input_lock_programs"));
         let edit = ui.add_enabled(
             on,
-            egui::TextEdit::multiline(&mut self.programs)
+            crate::widgets::lines(&mut self.programs)
                 .desired_rows(2)
                 .hint_text("Blender.exe or blender, one a line"),
         );

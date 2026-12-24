@@ -612,7 +612,7 @@ impl AppsPage {
         if phones.is_empty() {
             let status = Status::NoPhone;
             if crate::widgets::empty(ui, "No phone is paired yet", &status.message(""), |ui| {
-                ui.button("Pair a phone").clicked()
+                crate::widgets::primary(ui, "Pair a phone").clicked()
             }) {
                 return Some(Action::Go(crate::app::Tab::Pair));
             }
@@ -722,7 +722,7 @@ impl AppsPage {
             return action.or_else(|| self.raise.take().map(Action::Raise));
         }
         let search = ui.add(
-            egui::TextEdit::singleline(&mut self.query)
+            crate::widgets::field(&mut self.query)
                 .hint_text("Find an app")
                 .desired_width(260.0),
         );
