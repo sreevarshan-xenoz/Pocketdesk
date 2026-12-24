@@ -96,6 +96,10 @@ class TransferService : Service() {
     // last one finishes is never left running out of the foreground.
     private val lock = Any()
     private var queued = 0
+    /** The computer's offers among them, in hand until they end ([OfferHand]). */
+    private val offersQueued = HashSet<String>()
+    /** Destroyed: a job still winding down no longer counts. */
+    private var gone = false
     /** The newest start, a Cancel's included: Android stops the service only for it (C1 review). */
     private var lastStartId = 0
     private var current: Notification? = null
@@ -157,6 +161,15 @@ class TransferService : Service() {
     }
 
     override fun onDestroy() {
+        synchronized(lock) {
+            // The jobs still queued never run: what other parts of the app
+            // read of them must not outlive this service.
+            gone = true
+            jobs.addAndGet(-queued)
+            queued = 0
+            offersQueued.forEach(OfferHand.shared::release)
+            offersQueued.clear()
+        }
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -187,8 +200,18 @@ class TransferService : Service() {
         synchronized(lock) {
             // A started foreground service must enter the foreground even
             // when it has nothing to do; keep what is showing if a job runs.
-            enterForeground(current ?: progressNotification(getString(R.string.channel_transfers), "", 0))
+            val entered = runCatching {
+                enterForeground(current ?: progressNotification(getString(R.string.channel_transfers), "", 0))
+            }
             lastStartId = startId
+            entered.onFailure {
+                // Android 15 refuses it once the day's dataSync time is used
+                // up. The job is left for a later start, not the app ended.
+                Log.w(TAG, "could not go to the foreground: $it")
+                if (job is Job.Receive && job.isOffer) OfferHand.shared.release(job.value)
+                if (queued == 0) stopSelf(startId)
+                return START_NOT_STICKY
+            }
             // An offer fetched here already is not fetched twice: the
             // computer offers it again when the link comes back (S2).
             val twice = job is Job.Receive && job.isOffer &&
@@ -199,7 +222,8 @@ class TransferService : Service() {
                 return START_NOT_STICKY
             }
             queued++
-            jobs.set(queued)
+            jobs.incrementAndGet()
+            if (job is Job.Receive && job.isOffer) offersQueued.add(job.value)
             number = ++enqueued
         }
         worker.execute { run(job ?: return@execute, startId, number) }
@@ -298,7 +322,9 @@ class TransferService : Service() {
                     mapOf("count" to sent, "failed" to failed),
                 )
             }
-            if (job is Job.Receive && job.isOffer) OfferHand.shared.release(job.value)
+            if (job is Job.Receive && job.isOffer) {
+                synchronized(lock) { if (offersQueued.remove(job.value)) OfferHand.shared.release(job.value) }
+            }
             finishJob(startId)
         }
     }
@@ -759,8 +785,13 @@ class TransferService : Service() {
 
     private fun finishJob(startId: Int) {
         synchronized(lock) {
-            queued--
-            jobs.set(queued)
+            if (!gone) {
+                queued--
+                jobs.decrementAndGet()
+            } else if (busy()) {
+                // The next service's jobs have the notification now.
+                return
+            }
             if (queued > 0) return
             if (cancelledAny) notice = getString(R.string.transfer_cancelled)
             // A scheduled run of the kept folders that found nothing new is
