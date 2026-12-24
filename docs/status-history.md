@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-24: **Every event the server writes is a known kind.** `device_removed`, `device_introduced`, `clipboard_too_big` and `deck_pressed` were missing from `events::KINDS`, so Settings said their hooks never run (they did) and Home Assistant's discovery did not declare them. **Checked:** a test holds `docs/local-api.md`'s table to the list.
 - 2026-12-24: **Android 15's data sync limit ends a transfer cleanly.** After the system ended the service (6 hours a day), work still running touched its state, and a new start the limit refuses crashed. The state is let go once, and a refused start gives its offer back. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.
 - 2026-12-24: **A queued text is sent once.** Two flushes at once (the link back, the app opened) could read the same queue; `flush` is one at a time now. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.
 - 2026-12-24: **A codec change in a session frees the surface first.** The H.264 decoder was configured on the surface the HEVC one still held. A codec that fails to open is released too. **Checked:** compiles, unit tests; on a phone, owed in checklist §288.

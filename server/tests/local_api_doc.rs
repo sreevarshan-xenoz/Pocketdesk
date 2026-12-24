@@ -39,3 +39,27 @@ fn every_event_kind_is_in_the_local_api_doc() {
         "event kinds missing from docs/local-api.md: {missing:?}"
     );
 }
+
+/// The other way round: a kind the doc's table names is offered as a hook
+/// and declared to Home Assistant only when [`KINDS`] has it.
+///
+/// [`KINDS`]: pocketdesk_core::local::events::KINDS
+#[test]
+fn every_event_the_doc_lists_is_a_kind() {
+    let doc = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/local-api.md"))
+        .expect("docs/local-api.md");
+    let listed: Vec<&str> = doc
+        .lines()
+        .skip_while(|line| !line.starts_with("| `session_started`"))
+        .take_while(|line| line.starts_with('|'))
+        .filter_map(|line| line.split('|').nth(1))
+        .flat_map(|cell| cell.split(','))
+        .map(|kind| kind.trim().trim_matches('`'))
+        .collect();
+    assert!(listed.len() > 20, "the table was read: {listed:?}");
+    let unknown: Vec<&&str> = listed
+        .iter()
+        .filter(|kind| !pocketdesk_core::local::events::KINDS.contains(*kind))
+        .collect();
+    assert!(unknown.is_empty(), "not in events::KINDS: {unknown:?}");
+}
