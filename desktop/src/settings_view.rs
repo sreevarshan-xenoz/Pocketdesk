@@ -158,6 +158,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Copy the screen through memory",
         Section::Phones,
     ),
+    ("nvenc_through_ffmpeg", "NVIDIA encoder", Section::Phones),
     (
         "laser_pointer",
         "Laser pointer from phones",
@@ -762,6 +763,8 @@ pub(crate) fn drawn_here(key: &str) -> bool {
             cfg!(target_os = "linux")
         }
         "mic_relay_device" => cfg!(windows),
+        // BG8: only the Windows server has NVIDIA's encoder inside it.
+        "nvenc_through_ffmpeg" => cfg!(windows),
         // PC10: the window reads the microphone on Windows and Linux.
         "computer_view_mic_device" => cfg!(any(windows, target_os = "linux")),
         // The shared keyboard and mouse runs on Windows and Linux.
@@ -1692,6 +1695,16 @@ impl SettingsForm {
                          the picture ever misbehaves with your card or driver. Read when the \
                          server starts.",
                     );
+                });
+                row(ui, "nvenc_through_ffmpeg", |ui| {
+                    ui.checkbox(&mut e.nvenc_through_ffmpeg, "run it through ffmpeg.exe")
+                        .on_hover_text(
+                            "With an NVIDIA graphics card the video is encoded inside Pocketdesk: \
+                             a lost picture is replaced at once and the quality changes without \
+                             a pause. Turn this on to run it through ffmpeg.exe as before, if \
+                             the picture ever misbehaves with your driver. Read when the server \
+                             starts.",
+                        );
                 });
                 row(ui, "laser_pointer", |ui| {
                     ui.checkbox(

@@ -496,6 +496,10 @@ pub async fn run(config: Config) -> Result<()> {
     let streaming_config = config.video_quality.to_streaming_config();
     // Read as each session opens its encoder.
     pocketdesk_core::streaming::keyframes::set_smooth(config.smooth_keyframes);
+    // Read as each session opens its encoder (Windows, BG8).
+    pocketdesk_core::streaming::encoder_detect::set_nvenc_through_ffmpeg(
+        config.nvenc_through_ffmpeg,
+    );
     // Read as each capture starts (Linux's wlroots capture; no effect where
     // the capture has no DMA-BUFs).
     #[cfg(target_os = "linux")]

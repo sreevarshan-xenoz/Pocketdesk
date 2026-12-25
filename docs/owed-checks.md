@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1540 open items.
+1545 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 167 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 170 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 49 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 101 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 103 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -362,6 +362,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
 - Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
 - Moving by headings reaches each sheet's title. (where: here)
+
+**302. NVIDIA's encoder inside the Windows server, as a release has it (BG7, BG8)**
+
+- A session from the phone: Diagnostics' stream details say `in-process-nvenc`, no `ffmpeg.exe` runs for the video, and the picture is right in H.264 and, with H.265 allowed, in HEVC. (where: here)
+- The phone's Quality changed twice while a video plays: no pause and no second connection. (where: here)
+- Settings, "NVIDIA encoder" on and the server started again: `ffmpeg.exe` runs for the video, as in 0.9.2. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2617,6 +2623,11 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **289. The 2026-12-24 UI audit, the phone's side**
 
 - The paired watch's Forget asks first; the deck shows a spinner while it loads, and TalkBack reads a button's "Done" or refusal. (where: other hardware)
+
+**302. NVIDIA's encoder inside the Windows server, as a release has it (BG7, BG8)**
+
+- A laptop with an Intel or AMD card driving the screen and an NVIDIA one beside it: the picture comes, with the server's log saying the frames are read back. (where: other hardware)
+- An NVIDIA driver too old for it (before 530): the log says why and the session runs through `ffmpeg.exe`. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 

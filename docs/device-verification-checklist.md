@@ -4131,3 +4131,13 @@ TalkBack on.
 - [ ] Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
 - [ ] Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
 - [ ] Moving by headings reaches each sheet's title. (where: here)
+
+## 302. NVIDIA's encoder inside the Windows server, as a release has it (BG7, BG8)
+
+The setup.exe of a release after 0.9.2, on a Windows computer with an NVIDIA card. The encoder was measured on one in October (§BG8 of the history); what is new is that a release has it, from an FFmpeg of its own.
+
+- [ ] A session from the phone: Diagnostics' stream details say `in-process-nvenc`, no `ffmpeg.exe` runs for the video, and the picture is right in H.264 and, with H.265 allowed, in HEVC. (where: here)
+- [ ] The phone's Quality changed twice while a video plays: no pause and no second connection. (where: here)
+- [ ] Settings, "NVIDIA encoder" on and the server started again: `ffmpeg.exe` runs for the video, as in 0.9.2. (where: here)
+- [ ] A laptop with an Intel or AMD card driving the screen and an NVIDIA one beside it: the picture comes, with the server's log saying the frames are read back. (where: other hardware)
+- [ ] An NVIDIA driver too old for it (before 530): the log says why and the session runs through `ffmpeg.exe`. (where: other hardware)

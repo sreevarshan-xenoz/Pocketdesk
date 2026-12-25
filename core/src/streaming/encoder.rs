@@ -206,7 +206,10 @@ impl VideoEncoder {
         // BG8: NVENC in-process first on Windows (keyframes on request,
         // bitrate in place), then the verified sidecar.
         #[cfg(all(windows, feature = "inproc-windows"))]
-        if matches!(resolved, HardwareEncoder::Nvenc) && fail_by_seam(resolved).is_ok() {
+        if matches!(resolved, HardwareEncoder::Nvenc)
+            && !super::encoder_detect::nvenc_through_ffmpeg()
+            && fail_by_seam(resolved).is_ok()
+        {
             match InProcessEncoder::new_hardware(hw_config.clone()) {
                 Ok(encoder) => {
                     info!("Video encoder: in-process FFmpeg ({resolved:?})");

@@ -61,6 +61,12 @@ pub struct Config {
     /// default. The server reads it at its start.
     #[serde(default)]
     pub capture_copy: bool,
+    /// Run NVIDIA's encoder through `ffmpeg.exe` on Windows, as every release
+    /// up to 0.9.2 did, not inside the server (BG8): a way back if the one
+    /// inside ever misbehaves with a driver. Off by default. The server reads
+    /// it at its start.
+    #[serde(default)]
+    pub nvenc_through_ffmpeg: bool,
     /// Draw a phone's laser dot (G4): the air mouse in Remote moves a red
     /// dot on the screen instead of the pointer. On by default; drawn on
     /// Windows and on wlroots compositors (N10).
@@ -908,6 +914,7 @@ impl Default for Config {
             slow_link_frame_rate: true,
             smooth_keyframes: true,
             capture_copy: false,
+            nvenc_through_ffmpeg: false,
             laser_pointer: true,
             internet_files: true,
             bluetooth_fallback: true,
@@ -1220,6 +1227,7 @@ impl Config {
         "slow_link_frame_rate",
         "smooth_keyframes",
         "capture_copy",
+        "nvenc_through_ffmpeg",
         "laser_pointer",
         "internet_files",
         "bluetooth_fallback",
@@ -2307,6 +2315,18 @@ phone_battery = \"x\"
         config.save_to(&path).unwrap();
         assert!(!Config::load_from(&path).unwrap().smooth_keyframes);
         assert!(Config::KNOWN_KEYS.contains(&"smooth_keyframes"));
+    }
+
+    #[test]
+    fn nvenc_through_ffmpeg_is_off_by_default_and_the_choice_saves() {
+        assert!(!Config::default().nvenc_through_ffmpeg);
+        let path = temp("nvenc-through-ffmpeg");
+        let mut config = Config::load_from(&path).unwrap();
+        assert!(!config.nvenc_through_ffmpeg, "a file without the key");
+        config.nvenc_through_ffmpeg = true;
+        config.save_to(&path).unwrap();
+        assert!(Config::load_from(&path).unwrap().nvenc_through_ffmpeg);
+        assert!(Config::KNOWN_KEYS.contains(&"nvenc_through_ffmpeg"));
     }
 
     #[test]

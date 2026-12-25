@@ -11,4 +11,6 @@ description = "ffmpeg-next for the in-process Windows encoder (BG8), under a nam
 [workspace]
 
 [dependencies]
-ffmpeg-next = "9"
+# Linked into the program (packaging/windows/build-ffmpeg.sh makes the
+# libraries), and only the parts the encoder uses: the libraries have no other.
+ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling", "static"] }

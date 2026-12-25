@@ -46,6 +46,12 @@ video_quality = "balanced"
 # server starts. (POCKETDESK_CAPTURE_COPY=1 does the same for one run.)
 # capture_copy = false
 
+# Run NVIDIA's encoder through ffmpeg.exe on Windows, as every release up to
+# 0.9.2 did, not inside the server. Inside, a lost picture is replaced at once
+# and the bitrate changes without a pause; turn this on if that ever
+# misbehaves with your driver. Default false. Read when the server starts.
+# nvenc_through_ffmpeg = false
+
 # How the screen is captured: "auto" finds what this desktop has and falls back.
 # To pin one: "screencopy" (Sway, Hyprland), "portal", "x11", or on Windows
 # "wgc" or "dxgi" (monitors only, no pointer).

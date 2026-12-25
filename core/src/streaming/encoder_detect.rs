@@ -14,6 +14,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tracing::{debug, info, warn};
@@ -132,6 +133,19 @@ const WINDOWS_ENCODERS: [(HardwareEncoder, &str); 3] = [
     (HardwareEncoder::Qsv, "h264_qsv"),
     (HardwareEncoder::MediaFoundation, "h264_mf"),
 ];
+
+static NVENC_THROUGH_FFMPEG: AtomicBool = AtomicBool::new(false);
+
+/// Set from the owner's `nvenc_through_ffmpeg` when the server starts.
+pub fn set_nvenc_through_ffmpeg(on: bool) {
+    NVENC_THROUGH_FFMPEG.store(on, Ordering::Relaxed);
+}
+
+/// Whether NVENC is to run through the FFmpeg program though this build has
+/// it inside (Windows' `inproc-windows`, BG8).
+pub fn nvenc_through_ffmpeg() -> bool {
+    NVENC_THROUGH_FFMPEG.load(Ordering::Relaxed)
+}
 
 /// Probe the system for available hardware encoders.
 ///
