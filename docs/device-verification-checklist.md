@@ -4053,3 +4053,7 @@ Compiled and unit-tested; no action was ever performed. Save open work first.
 - [ ] Desktop app, Settings in a wide window: the small explanations wrap at a comfortable width. (where: here)
 - [ ] Phone, Settings: with TalkBack, the search box is read as "Find a setting" with text in it too; the label does not cut off in Tamil. (where: here)
 - [ ] Phone, Home: the header, cards and gaps line up with Settings and look right on a small screen. (where: here)
+
+## 295. The decoder told the frame rate
+
+- [ ] A session on Balanced or Sharp, a video playing on the computer: the HUD's decode time (median and p95) is no worse than with 0.9.1's app, and the picture starts and changes size (a window picked, the phone turned) as before. (where: here)

@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1500 open items.
+1501 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 145 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 146 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -319,6 +319,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Desktop app, Settings in a wide window: the small explanations wrap at a comfortable width. (where: here)
 - Phone, Settings: with TalkBack, the search box is read as "Find a setting" with text in it too; the label does not cut off in Tamil. (where: here)
 - Phone, Home: the header, cards and gaps line up with Settings and look right on a small screen. (where: here)
+
+**295. The decoder told the frame rate**
+
+- A session on Balanced or Sharp, a video playing on the computer: the HUD's decode time (median and p95) is no worse than with 0.9.1's app, and the picture starts and changes size (a window picked, the phone turned) as before. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
