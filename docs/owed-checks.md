@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1528 open items.
+1529 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 49 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 276 |
+| A Linux desktop (the Azure VM serves for some) | 277 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -2272,6 +2272,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - A slow link carrying a large keyframe (the chaos proxy or a shaped interface at 2 Mbit/s with delay): the link is not read as quiet while the keyframe arrives; no "link dropped". (where: linux)
 - A lossy link (5 % loss): say whether the 3 s quiet limit drops a live session (three of the 1 s pings or their acknowledgements lost in a row); if it does, the limit or the ping rate needs raising. (where: linux)
+
+**286. Bluetooth when Wi-Fi drops (phase 1: the light features over RFCOMM, Windows and Android)**
+
+- The Linux listener (phase 3, BlueZ over D-Bus; built 2026-11-10, **nothing of it has run on a device**: CI only compiles it): on a Linux computer with Bluetooth and bluetoothd running, a throwaway server from this branch on a test service, the OPPO bonded with that computer in its desktop's Bluetooth settings and connected once at home: the log says "Listening over Bluetooth" and `pocketdesk status` says "Bluetooth: listening" (and "no radio" with the adapter switched off by `bluetoothctl power off`, listening again within 10 s of `power on`, "off" with the switch off, the profiles gone from BlueZ); `sdptool browse local` (or the phone's SDP lookup) shows the three records ("Pocketdesk", "Pocketdesk transfers", "Pocketdesk screen") each on an RFCOMM channel; with Wi-Fi off on the phone the link moves to Bluetooth (`transport="bluetooth"` in the log) and the control link, a transfer link and a screen session each reach their service; an unbonded device is refused or offered pairing by BlueZ, and Pocketdesk refuses it at TLS; `systemctl restart bluetooth` mid-link ends the link and the listener starts again; a ninth connection is refused. Also say whether `RegisterProfile` with no `Channel` and no `ServiceRecord` makes BlueZ allocate a channel and write the record itself, whether an RFCOMM socket fd from `NewConnection` works through tokio's `UnixStream`, and what a clean close (the server done with a connection) does to the phone's side (RFCOMM shutdown ends both directions). (where: linux)
 
 **287. Frames side by side (BG3)**
 
