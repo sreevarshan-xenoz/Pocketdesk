@@ -481,7 +481,11 @@ fn remember_server(id: u32, server: String) {
     let mut given = given_by().lock().unwrap_or_else(|e| e.into_inner());
     if given.len() > 2 * MAX_SHOWN {
         let shown = shown_ids().lock().unwrap_or_else(|e| e.into_inner());
-        given.retain(|id, _| shown.iter().any(|(_, kept)| kept == id));
+        let answerable = answerable_ids().lock().unwrap_or_else(|e| e.into_inner());
+        given.retain(|id, _| {
+            shown.iter().any(|(_, kept)| kept == id)
+                || answerable.iter().any(|(kept, _)| kept == id)
+        });
     }
     let before = given.insert(id, server.clone());
     if before.is_some_and(|before| before != server) {
@@ -2175,6 +2179,19 @@ mod tests {
             remember_shown("t-new-same-id", 910_003);
             assert_eq!(shown_id("t-old-same-id"), None);
             assert_eq!(shown_id("t-new-same-id"), Some(910_003));
+            // One with buttons, no longer among the ids shown, still goes
+            // with the server that gave it.
+            let pressable = Pressable {
+                answers: None,
+                app: "t-buttons".into(),
+            };
+            remember_answerable(920_000, pressable);
+            remember_server(920_000, ":1.30".into());
+            for id in 920_001..=920_002 + 2 * MAX_SHOWN as u32 {
+                remember_server(id, ":1.30".into());
+            }
+            forget_ids_of(&[":1.30".to_string()].into(), None);
+            assert!(answerable_for(920_000).is_none());
         }
     }
 
