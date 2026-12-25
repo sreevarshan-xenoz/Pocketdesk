@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1487 open items.
+1490 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 135 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 138 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -300,6 +300,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On Windows, two pages tied to two programs (`notepad.exe`, a browser), a button on each and one on every page: with the deck open on the phone, bringing each program to the front turns the deck to its page within about 2 s, and a program with no page leaves it. A page tapped on the phone stays until another tied program comes to the front. (where: here)
 - The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
 - A phone up to 0.9.1 shows all the buttons, as before. (where: here)
+
+**292. A received file is in its place before "saved"**
+
+- Send a file from the computer to the phone, into Downloads and into a picked folder: each arrives under its own name, opens from the notification, and the computer's Sent list says it arrived. (where: here)
+- The same into a folder shared as the phone drive, and with a transfer broken and continued. (where: here)
+- Delete the pending part (the picked folder's `.part`) as a large file is arriving: the computer's Sent list does not say it arrived. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

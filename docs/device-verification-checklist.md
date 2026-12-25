@@ -4029,3 +4029,9 @@ Compiled and unit-tested; never run against a real desktop or phone.
 ## 291. Notifications after the notification server restarts
 
 - [ ] On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
+
+## 292. A received file is in its place before "saved"
+
+- [ ] Send a file from the computer to the phone, into Downloads and into a picked folder: each arrives under its own name, opens from the notification, and the computer's Sent list says it arrived. (where: here)
+- [ ] The same into a folder shared as the phone drive, and with a transfer broken and continued. (where: here)
+- [ ] Delete the pending part (the picked folder's `.part`) as a large file is arriving: the computer's Sent list does not say it arrived. (where: here)

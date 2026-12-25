@@ -1000,10 +1000,10 @@ class TransferService : Service() {
                 ?: return refuse(job, "cannot create ${job.name}")
             return try {
                 val saved = withProgress({ job.size }, onProgress) {
-                    RustCore.fetchFile(job.address, job.port, true, job.value, target.descriptor.detachFd(), "", job.name, target.location)
+                    RustCore.fetchFile(job.address, job.port, true, job.value, target.descriptor.detachFd(), "", job.name, target.location, target::publish)
                 }
-                if (saved.isSuccess) {
-                    target.publish()
+                // In its place, it is kept, even if the stop came just after.
+                if (saved.isSuccess || target.published) {
                     Result.success(target.viewUri)
                 } else {
                     target.discard()
@@ -1049,10 +1049,10 @@ class TransferService : Service() {
                     source,
                     job.name,
                     target.location,
+                    target::publish,
                 )
             }
-            if (saved.isSuccess) {
-                target.publish()
+            if (saved.isSuccess || target.published) {
                 // Its date where it came from, where Android lets it be set (K1).
                 FileDates.toKeep(Prefs.keepFileDates(this), job.lastModified, System.currentTimeMillis())
                     ?.let { if (!target.date(it)) Log.i(TAG, "${job.name} keeps its arrival date here") }

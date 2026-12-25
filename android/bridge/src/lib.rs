@@ -1499,8 +1499,9 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTransfe
 /// Download a file from the desktop into `fd`, which the bridge takes over
 /// (F7b): a browsed `value` path, or an offer id when `is_offer`. With a
 /// `source`, a broken download keeps its part at `location` (the place `fd`
-/// opens) for a retry to continue (T6a). `{"ok": bytes}` or
-/// `{"error": "..."}`.
+/// opens) for a retry to continue (T6a). `place` (a `BooleanSupplier`) puts
+/// the whole file where it is kept, before the desktop hears it is saved.
+/// `{"ok": bytes}` or `{"error": "..."}`.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFile(
@@ -1514,6 +1515,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
     source: JString<'_>,
     name: JString<'_>,
     location: JString<'_>,
+    place: JObject<'_>,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let value = jstring_to_string(&mut env, &value);
@@ -1532,6 +1534,15 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
         name,
         location,
     });
+    // The app's own call, on this thread; one that throws did not place it.
+    let place = || {
+        let placed = env.call_method(&place, "getAsBoolean", "()Z", &[]);
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+            return false;
+        }
+        placed.and_then(|v| v.z()).unwrap_or(false)
+    };
     let json = envelope(
         RUNTIME.block_on(cancel::cancellable(download::fetch_file_fd(
             address,
@@ -1539,6 +1550,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
             target,
             fd,
             resume,
+            place,
         ))),
     );
     to_jstring(&mut env, json)

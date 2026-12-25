@@ -191,6 +191,7 @@ object RustCore {
         source: String,
         name: String,
         location: String,
+        place: java.util.function.BooleanSupplier,
     ): String
     private external fun nativePartialLocation(address: String, source: String): String
     private external fun nativeSweepPartials(maxAgeHours: Int): String
@@ -1108,7 +1109,8 @@ object RustCore {
     /**
      * Download into [fd] (opened read-write). With a [source], a broken
      * download keeps its part at [location], the place [fd] opens, and a
-     * retry continues it (T6a).
+     * retry continues it (T6a). [place] puts the whole file where it is kept
+     * and says whether it did: the computer hears "saved" only then.
      */
     fun fetchFile(
         address: String,
@@ -1119,8 +1121,9 @@ object RustCore {
         source: String,
         name: String,
         location: String,
+        place: java.util.function.BooleanSupplier,
     ): Result<Long> =
-        envelope(nativeFetchFile(address, port, isOffer, value, fd, source, name, location))
+        envelope(nativeFetchFile(address, port, isOffer, value, fd, source, name, location, place))
             .mapCatching { it.toLong() }
 
     /** Where an earlier download of [address]'s file [source] kept its part, if it did. */

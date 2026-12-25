@@ -46,24 +46,36 @@ object DownloadTarget {
             runCatching { descriptor.close() }
         }
 
-        fun publish() {
+        /** Whether [publish] took: the file is whole and in its place. */
+        var published = false
+            private set
+
+        /**
+         * Put the whole file in its place, its descriptor closed; whether it
+         * took. A file its folder's app or MediaStore no longer has did not.
+         */
+        fun publish(): Boolean {
+            published = runCatching { place() }.getOrDefault(false)
+            return published
+        }
+
+        private fun place(): Boolean {
             documentUri?.let { document ->
                 // The part takes its name; a provider that cannot rename
                 // leaves the file whole under the part's name.
-                val part = displayName(context, document) ?: return
-                if (!part.endsWith(DownloadPlace.PART_SUFFIX)) return
+                val part = displayName(context, document) ?: return false
+                if (!part.endsWith(DownloadPlace.PART_SUFFIX)) return true
                 // A name taken since the part was made: the next free one.
                 val renamed = DownloadPlace.candidates(DownloadPlace.finishedName(part)).take(20).firstNotNullOfOrNull { name ->
                     runCatching { DocumentsContract.renameDocument(context.contentResolver, document, name) }.getOrNull()
                 }
                 renamed?.let { documentUri = it }
-                return
+                return true
             }
-            val uri = mediaUri ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                context.contentResolver.update(uri, done, null, null)
-            }
+            val uri = mediaUri ?: return legacyFile?.isFile == true
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            return context.contentResolver.update(uri, done, null, null) > 0
         }
 
         /**

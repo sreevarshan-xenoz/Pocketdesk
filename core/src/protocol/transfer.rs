@@ -242,6 +242,16 @@ pub trait Partial: AsyncRead + AsyncWrite + AsyncSeek + Unpin + Send {
     fn sync(&mut self) -> impl Future<Output = io::Result<()>> + Send;
 }
 
+impl<P: Partial> Partial for &mut P {
+    fn truncate(&mut self, len: u64) -> impl Future<Output = io::Result<()>> + Send {
+        (**self).truncate(len)
+    }
+
+    fn sync(&mut self) -> impl Future<Output = io::Result<()>> + Send {
+        (**self).sync()
+    }
+}
+
 /// What the receiver knows of its partial file before the transfer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Have {
