@@ -72,6 +72,7 @@ object RustCore {
         path: String,
     ): String
     private external fun nativeFetchPeek(address: String, port: Int, path: String): String
+    private external fun nativeFetchPeekText(address: String, port: Int, path: String): String
     private external fun nativePollIncomingPackets(): String
     private external fun nativeIsStreamingActive(): Boolean
     private external fun nativeTakesLive(address: String): Boolean
@@ -594,6 +595,10 @@ object RustCore {
      */
     fun fetchPeek(address: String, port: Int, path: String): Result<Long> =
         envelope(nativeFetchPeek(address, port, path)).mapCatching { it.toLong() }
+
+    /** The words on the computer's screen into [path], as text it read itself. Fails as [fetchPeek]. */
+    fun fetchPeekText(address: String, port: Int, path: String): Result<Long> =
+        envelope(nativeFetchPeekText(address, port, path)).mapCatching { it.toLong() }
 
     /** Download the desktop's clipboard image [id] into [path] (N4). */
     fun fetchClipboardImage(address: String, port: Int, id: String, path: String): Result<Long> =

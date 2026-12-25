@@ -82,7 +82,7 @@ Maintainer: Pocketdesk <https://github.com/sreevarshan-xenoz/Pocketdesk/issues>
 Installed-Size: $(du -sk "$pkg" | cut -f1)
 Depends: $depends
 Recommends: ffmpeg, pipewire, xdg-desktop-portal, wl-clipboard | xclip
-Suggests: tailscale, playerctl
+Suggests: tailscale, playerctl, tesseract-ocr
 Section: net
 Priority: optional
 Homepage: https://github.com/sreevarshan-xenoz/Pocketdesk

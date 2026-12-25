@@ -27,7 +27,7 @@ A server for Linux (Wayland-native, Hyprland first) and Windows 10/11, a desktop
 **Your computer on your phone**
 - **The screen at low latency:** hardware H.264/HEVC over QUIC, decoded by the phone's MediaCodec, with the computer's sound.
 - **Control:** touch, a trackpad with gestures, a pen with pressure, a gamepad, an air mouse and a full keyboard.
-- **Peek:** one still of the screen with no session, off until you allow it for each phone. **How it is doing** shows CPU, memory, disks and battery the same way.
+- **Peek:** one still of the screen with no session, off until you allow it for each phone, with any code on it to open and its text to copy. **How it is doing** shows CPU, memory, disks and battery the same way.
 - **A second screen at the phone's shape** on Sway and on Hyprland 0.56 or newer (on Hyprland so far tested by script, not from a real phone).
 - **Several phones at once**, each with its own stream and its own permissions, and picture-in-picture on the phone.
 

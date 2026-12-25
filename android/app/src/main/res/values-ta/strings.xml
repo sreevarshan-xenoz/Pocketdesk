@@ -1055,6 +1055,16 @@
     <string name="peek_no_screen">கணினியால் அதன் திரையின் படத்தை எடுக்க முடியவில்லை.</string>
     <string name="peek_not_allowed">இந்த ஃபோன் கணினியை எட்டிப் பார்க்க அனுமதி இல்லை. கணினியில் உள்ள Pocketdesk இல் (சாதனங்கள்) இதற்கு இந்தத் திரையை எட்டிப் பார் என்பதை இயக்கவும்.</string>
     <string name="peek_failed">எட்டிப் பார்க்க முடியவில்லை: %1$s</string>
+    <string name="peek_get_text">உரையைப் பெறு</string>
+    <string name="peek_reading">கணினி அதன் திரையைப் படிக்கிறது…</string>
+    <string name="peek_words">திரையில் உள்ள உரை</string>
+    <string name="peek_copy_all">அனைத்தையும் நகலெடு</string>
+    <string name="peek_code">திரையில் உள்ள குறியீடு</string>
+    <string name="peek_open_link">இணைப்பைத் திற</string>
+    <string name="peek_no_reader">உரையைப் படிக்கக் கணினியில் எதுவும் இல்லை. Linux இல், tesseract ஐ ஒரு மொழியுடன் நிறுவவும் (Debian, Ubuntu இல் tesseract-ocr); Windows இல், அமைப்புகளில் உரை அறிதல் உள்ள ஒரு மொழியைச் சேர்க்கவும்.</string>
+    <string name="peek_no_text">திரையில் உரை எதுவும் இல்லை.</string>
+    <string name="peek_not_read">கணினியால் அதன் திரையைப் படிக்க முடியவில்லை. மீண்டும் முயலவும்.</string>
+    <string name="peek_old">திரையில் உள்ள உரையைப் பெறக் கணினியில் உள்ள Pocketdesk ஐப் புதுப்பிக்கவும்.</string>
     <string name="settings_peek">கணினியை எட்டிப் பார்</string>
     <string name="settings_peek_summary">முகப்பில் ஒவ்வொரு கணினியின் மெனுவிலும் உள்ள எட்டிப் பார், அமர்வு இல்லாமல் அதன் திரையை ஒரே படமாகக் காட்டும். ஒவ்வொரு கணினியும் இந்த ஃபோனுக்கு முதலில் அனுமதிக்க வேண்டும். படம் ஃபோனில் சேமிக்கப்படாது</string>
     <string name="note_to_computer_label">கணினிக்குக் குறிப்பு</string>

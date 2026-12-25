@@ -90,6 +90,8 @@ pub enum FetchTarget {
     ClipboardImage(String),
     /// One still of the computer's screen (BF2).
     Peek,
+    /// The words on the computer's screen, which it reads itself.
+    PeekText,
 }
 
 impl FetchTarget {
@@ -109,6 +111,12 @@ impl FetchTarget {
                 (CLIPBOARD_IMAGE_FETCH, MAX_CLIPBOARD_IMAGE)
             }
             FetchTarget::Peek => (PEEK, MAX_PEEK),
+            FetchTarget::PeekText => {
+                body["text"] = serde_json::json!(true);
+                // As a still: a computer that does not know the field sends
+                // one, which is then told apart ([`fetch_peek_text`]).
+                (PEEK, MAX_PEEK)
+            }
         }
     }
 }
@@ -168,7 +176,10 @@ async fn fetch_into<P: Partial>(
 ) -> Result<u64, String> {
     // A clipboard image (N4) or a peek (BF2) leaves a file transfer's
     // progress alone.
-    let counted = !matches!(target, FetchTarget::ClipboardImage(_) | FetchTarget::Peek);
+    let counted = !matches!(
+        target,
+        FetchTarget::ClipboardImage(_) | FetchTarget::Peek | FetchTarget::PeekText
+    );
     // An offered file may be empty: one made on this phone's drive on the
     // computer and never written to (N6).
     let empty_ok = matches!(target, FetchTarget::Offer(_));
@@ -233,14 +244,20 @@ pub async fn fetch_clipboard_image(
 }
 
 /// The reasons a computer refuses a peek with (BF2), which the phone words.
-const PEEK_REFUSALS: [&str; 6] = [
+const PEEK_REFUSALS: [&str; 9] = [
     "off",
     "paused",
     "busy",
     "too_soon",
     "no_screen",
     "not_allowed",
+    "no_reader",
+    "no_text",
+    "not_read",
 ];
+
+/// The error for a computer too old to read its own screen.
+const PEEK_TOO_OLD: &str = "old";
 
 /// A peek's error as the phone shows it: one of [`PEEK_REFUSALS`] when the
 /// computer refused with it, else the error as it came.
@@ -259,6 +276,37 @@ fn peek_error(error: String) -> String {
 /// JPEG; a failed peek leaves no file. A refusal is its reason alone (see
 /// [`PEEK_REFUSALS`]).
 pub async fn fetch_peek(address: String, port: u16, path: String) -> Result<u64, String> {
+    fetch_peek_as(FetchTarget::Peek, address, port, path).await
+}
+
+/// The words on the computer's screen into a new file at `path`, as UTF-8.
+/// Fails as [`fetch_peek`] does, and with [`PEEK_TOO_OLD`] when the computer
+/// sent a still, as one before this feature does.
+pub async fn fetch_peek_text(address: String, port: u16, path: String) -> Result<u64, String> {
+    let size = fetch_peek_as(FetchTarget::PeekText, address, port, path.clone()).await?;
+    let read = tokio::fs::read(&path).await;
+    if read.as_deref().is_ok_and(is_words) {
+        return Ok(size);
+    }
+    let _ = tokio::fs::remove_file(&path).await;
+    match read {
+        Ok(_) => Err(PEEK_TOO_OLD.to_string()),
+        Err(e) => Err(format!("Could not read {path}: {e}")),
+    }
+}
+
+/// Whether what a computer sent for its screen's words is words: a JPEG is
+/// not UTF-8 from its first byte on.
+fn is_words(bytes: &[u8]) -> bool {
+    std::str::from_utf8(bytes).is_ok()
+}
+
+async fn fetch_peek_as(
+    target: FetchTarget,
+    address: String,
+    port: u16,
+    path: String,
+) -> Result<u64, String> {
     let mut out = tokio::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -267,7 +315,7 @@ pub async fn fetch_peek(address: String, port: u16, path: String) -> Result<u64,
         .open(&path)
         .await
         .map_err(|e| format!("Could not create {path}: {e}"))?;
-    let got = fetch_into(&address, port, FetchTarget::Peek, &mut out, None, || true).await;
+    let got = fetch_into(&address, port, target, &mut out, None, || true).await;
     drop(out);
     if got.is_err() {
         let _ = tokio::fs::remove_file(&path).await;
@@ -658,6 +706,61 @@ mod tests {
         assert_eq!(packet_type, pocketdesk_core::protocol::peek::PEEK);
         assert_eq!(limit, pocketdesk_core::protocol::peek::MAX_PEEK);
         assert_eq!(body, serde_json::json!({}), "nothing but the key and port");
+    }
+
+    /// The screen's words: the same request with `text`, and a still from a
+    /// computer that does not know it is not taken for words.
+    #[test]
+    fn the_screens_words_are_asked_for_and_a_still_is_not_words() {
+        let mut body = serde_json::json!({});
+        let (packet_type, _) = super::FetchTarget::PeekText.request(&mut body);
+        assert_eq!(packet_type, pocketdesk_core::protocol::peek::PEEK);
+        assert_eq!(body, serde_json::json!({"text": true}));
+        assert!(super::is_words("Einstellungen, அமைப்புகள்".as_bytes()));
+        assert!(!super::is_words(&[0xFF, 0xD8, 0xFF, 0xE0]));
+        let refused = crate::api::refusal_text("download", "no_reader", false);
+        assert_eq!(super::peek_error(refused), "no_reader");
+    }
+
+    /// The whole way against a running computer (a throwaway: `pocketdesk
+    /// start` with its own `POCKETDESK_STATE_DIR` and `_CONFIG_DIR`, and
+    /// `POCKETDESK_PEEK_FILE` standing in for its screen): pair, be let peek,
+    /// then a still and the words on it. The words are printed.
+    #[tokio::test]
+    #[ignore = "needs a throwaway computer: POCKETDESK_LIVE_HOST (an address of this machine, not loopback), _PORT, _PIN (from `pocketdesk pair`) and _TRUST (its trust store)"]
+    async fn a_live_computer_sends_a_still_and_its_words() {
+        let env = |name: &str| std::env::var(format!("POCKETDESK_LIVE_{name}")).expect(name);
+        let port: u16 = env("PORT").parse().unwrap();
+        let here = env("HOST");
+        let dir = std::env::temp_dir().join(format!("pd-live-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::api::set_data_dir(dir.display().to_string());
+        let paired = crate::api::pair_with_pin(here.clone(), port, env("PIN")).await;
+        assert!(matches!(paired, Ok(Some(_))), "{paired:?}");
+        let file = |name: &str| dir.join(name).display().to_string();
+
+        let refused = super::fetch_peek_text(here.clone(), port, file("a")).await;
+        assert_eq!(refused, Err("not_allowed".to_string()));
+        let trust = env("TRUST");
+        let mut store: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&trust).unwrap()).unwrap();
+        let id = store["trusted_device_ids"][0].as_str().unwrap().to_string();
+        store["permissions"][id] = serde_json::json!({ "peek": true });
+        std::fs::write(&trust, store.to_string()).unwrap();
+
+        let still = super::fetch_peek(here.clone(), port, file("still")).await;
+        assert!(still.is_ok(), "{still:?}");
+        let soon = super::fetch_peek_text(here.clone(), port, file("b")).await;
+        assert_eq!(soon, Err("too_soon".to_string()));
+        tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+        let began = std::time::Instant::now();
+        super::fetch_peek_text(here, port, file("words"))
+            .await
+            .unwrap();
+        let words = std::fs::read_to_string(file("words")).unwrap();
+        println!("read in {:?}:\n{words}", began.elapsed());
+        assert!(!words.trim().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     use pocketdesk_core::streaming::transport::CertManager;

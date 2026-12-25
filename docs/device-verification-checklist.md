@@ -4057,3 +4057,12 @@ Compiled and unit-tested; no action was ever performed. Save open work first.
 ## 295. The decoder told the frame rate
 
 - [ ] A session on Balanced or Sharp, a video playing on the computer: the HUD's decode time (median and p95) is no worse than with 0.9.1's app, and the picture starts and changes size (a window picked, the phone turned) as before. (where: here)
+
+## 296. Text and codes from a peek
+
+Peek at this screen on for the phone.
+
+- [ ] Peek with a QR code of a web address on the computer's screen: it shows under the still with its address, Copy puts it on the phone's clipboard and Open link opens the browser. (where: here)
+- [ ] "Get its text" with a document open on Windows: its words come within a few seconds, a part of them can be selected, and Copy all pastes elsewhere. (where: here)
+- [ ] The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux)
+- [ ] By the internet road, and over Bluetooth, "Get its text" comes too. (where: away)

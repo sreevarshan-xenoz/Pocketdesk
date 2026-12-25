@@ -1066,6 +1066,16 @@
     <string name="peek_no_screen">The computer could not take a still of its screen.</string>
     <string name="peek_not_allowed">This phone may not peek at the computer. Turn on Peek at this screen for it in Pocketdesk on the computer (Devices).</string>
     <string name="peek_failed">Could not peek: %1$s</string>
+    <string name="peek_get_text">Get its text</string>
+    <string name="peek_reading">The computer is reading its screen…</string>
+    <string name="peek_words">Text on the screen</string>
+    <string name="peek_copy_all">Copy all</string>
+    <string name="peek_code">Code on the screen</string>
+    <string name="peek_open_link">Open link</string>
+    <string name="peek_no_reader">The computer has nothing to read text with. On Linux, install tesseract with a language (tesseract-ocr on Debian and Ubuntu); on Windows, add a language with text recognition in Settings.</string>
+    <string name="peek_no_text">No text was found on the screen.</string>
+    <string name="peek_not_read">The computer could not read its screen. Try again.</string>
+    <string name="peek_old">Update Pocketdesk on the computer to get the text on its screen.</string>
     <string name="settings_peek">Peek at the computer</string>
     <string name="settings_peek_summary">Peek in each computer menu on Home shows its screen as one still, with no session. Each computer allows it for this phone first. The still is not saved on the phone</string>
     <string name="note_to_computer_label">Note to computer</string>

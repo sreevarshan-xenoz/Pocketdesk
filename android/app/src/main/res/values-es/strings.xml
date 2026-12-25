@@ -1065,6 +1065,16 @@
     <string name="peek_no_screen">El equipo no pudo tomar una imagen de su pantalla.</string>
     <string name="peek_not_allowed">Este teléfono no puede echar un vistazo al equipo. Activa Echar un vistazo a esta pantalla para él en Pocketdesk del equipo (Dispositivos).</string>
     <string name="peek_failed">No se pudo echar un vistazo: %1$s</string>
+    <string name="peek_get_text">Obtener su texto</string>
+    <string name="peek_reading">El equipo está leyendo su pantalla…</string>
+    <string name="peek_words">Texto en la pantalla</string>
+    <string name="peek_copy_all">Copiar todo</string>
+    <string name="peek_code">Código en la pantalla</string>
+    <string name="peek_open_link">Abrir enlace</string>
+    <string name="peek_no_reader">El equipo no tiene con qué leer texto. En Linux, instala tesseract con un idioma (tesseract-ocr en Debian y Ubuntu); en Windows, añade en Configuración un idioma con reconocimiento de texto.</string>
+    <string name="peek_no_text">No se encontró texto en la pantalla.</string>
+    <string name="peek_not_read">El equipo no pudo leer su pantalla. Inténtalo de nuevo.</string>
+    <string name="peek_old">Actualiza Pocketdesk en el equipo para obtener el texto de su pantalla.</string>
     <string name="settings_peek">Echar un vistazo al equipo</string>
     <string name="settings_peek_summary">Echar un vistazo, en el menú de cada equipo en Inicio, muestra su pantalla como una sola imagen, sin sesión. Cada equipo debe permitirlo antes para este teléfono. La imagen no se guarda en el teléfono</string>
     <string name="note_to_computer_label">Nota al equipo</string>

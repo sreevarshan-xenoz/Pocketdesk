@@ -93,6 +93,7 @@ pub mod relay;
 pub mod remote_devices;
 pub mod remote_sound;
 pub mod ring_phone;
+pub mod screen_text;
 pub mod service;
 pub mod session_telemetry;
 pub mod shared_input;

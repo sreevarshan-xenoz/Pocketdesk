@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1501 open items.
+1505 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 146 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 148 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
-| Away from home: another network, or through a router | 48 |
+| Away from home: another network, or through a router | 49 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 271 |
+| A Linux desktop (the Azure VM serves for some) | 272 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -323,6 +323,11 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **295. The decoder told the frame rate**
 
 - A session on Balanced or Sharp, a video playing on the computer: the HUD's decode time (median and p95) is no worse than with 0.9.1's app, and the picture starts and changes size (a window picked, the phone turned) as before. (where: here)
+
+**296. Text and codes from a peek**
+
+- Peek with a QR code of a web address on the computer's screen: it shows under the still with its address, Copy puts it on the phone's clipboard and Open link opens the browser. (where: here)
+- "Get its text" with a document open on Windows: its words come within a few seconds, a part of them can be selected, and Copy all pastes elsewhere. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -1163,6 +1168,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **293. Power and Run a command, from the phone**
 
 - Both from away, by the internet road. (where: away)
+
+**296. Text and codes from a peek**
+
+- By the internet road, and over Bluetooth, "Get its text" comes too. (where: away)
 
 ## A second computer
 
@@ -2245,6 +2254,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **293. Power and Run a command, from the phone**
 
 - The same on Linux under systemd, from the session menu; Hibernate on a computer with no swap for it says the computer cannot. (where: linux)
+
+**296. Text and codes from a peek**
+
+- The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 
