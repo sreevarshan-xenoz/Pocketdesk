@@ -116,7 +116,9 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(SEARCH_CHARS) },
-                placeholder = { Text(stringResource(R.string.settings_find)) },
+                // A label, not a placeholder: it stays, and is read out, once
+                // something is typed.
+                label = { Text(stringResource(R.string.settings_find)) },
                 leadingIcon = { LlIcon(LlIcons.Search, null) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
@@ -282,6 +284,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     Prefs.deckFollows(context),
                     { Prefs.setDeckFollows(context, it) },
                 )
+                SettingSwitch(
+                    stringResource(R.string.settings_terminal),
+                    stringResource(R.string.settings_terminal_summary),
+                    Prefs.terminal(context),
+                    { Prefs.setTerminal(context, it) },
+                )
             }
 
             SettingsGroup(stringResource(R.string.settings_files_links)) {
@@ -319,6 +327,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     { Prefs.setKeepFileDates(context, it) },
                 )
                 SettingSwitch(
+                    stringResource(R.string.settings_recent_files),
+                    stringResource(R.string.settings_recent_files_summary),
+                    Prefs.recentFiles(context),
+                    { Prefs.setRecentFiles(context, it) },
+                )
+                SettingSwitch(
                     stringResource(R.string.settings_internet_files),
                     stringResource(R.string.settings_internet_files_summary),
                     Prefs.internetFiles(context),
@@ -339,6 +353,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     stringResource(R.string.settings_links_from_computer_summary),
                     Prefs.linksFromComputer(context),
                     { Prefs.setLinksFromComputer(context, it) },
+                )
+                SettingSwitch(
+                    stringResource(R.string.settings_windows_from_computer),
+                    stringResource(R.string.settings_windows_from_computer_summary),
+                    Prefs.windowsFromComputer(context),
+                    { Prefs.setWindowsFromComputer(context, it) },
                 )
                 // BF4: "Note to computer" in the share sheet. Held here: the
                 // share sheet's entry is no pref, so nothing else redraws the

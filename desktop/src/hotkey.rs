@@ -16,6 +16,9 @@ pub const STATUS_FILE: &str = "clipboard_hotkey.json";
 /// The typing key's (N9).
 pub const TYPING_STATUS_FILE: &str = "typing_hotkey.json";
 
+/// The status file of the key that shows the window in front on the phone.
+pub const WINDOW_STATUS_FILE: &str = "window_hotkey.json";
+
 /// The key as the tray program last saw it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Status {
@@ -86,6 +89,15 @@ pub fn typing_status_words(text: &str, status: Option<&Status>) -> Option<&'stat
         text,
         status,
         "Registered. The last press found no linked phone this computer may type on.",
+    )
+}
+
+/// The words of the key that shows the window in front.
+pub fn window_status_words(text: &str, status: Option<&Status>) -> Option<&'static str> {
+    status_words_saying(
+        text,
+        status,
+        "Registered. The last press found no linked phone with \"Phone actions\" on.",
     )
 }
 
@@ -177,13 +189,27 @@ pub fn display(text: &str) -> String {
 /// The phone the typing key opens the window for (N9): a linked one this
 /// computer may control, the one in the newest session first.
 pub fn typing_phone<'a>(rows: &'a [PhoneRow<'a>]) -> Option<&'a str> {
+    linked_phone(
+        rows,
+        pocketdesk_core::protocol::permissions::Capability::Cast,
+    )
+}
+
+/// The phone the window in front is shown on: a linked one this computer may
+/// ask things of, the one in the newest session first.
+pub fn window_phone<'a>(rows: &'a [PhoneRow<'a>]) -> Option<&'a str> {
+    linked_phone(
+        rows,
+        pocketdesk_core::protocol::permissions::Capability::PhoneActions,
+    )
+}
+
+fn linked_phone<'a>(
+    rows: &'a [PhoneRow<'a>],
+    needs: pocketdesk_core::protocol::permissions::Capability,
+) -> Option<&'a str> {
     rows.iter()
-        .filter(|r| {
-            r.device.linked
-                && r.device
-                    .permissions
-                    .allows(pocketdesk_core::protocol::permissions::Capability::Cast)
-        })
+        .filter(|r| r.device.linked && r.device.permissions.allows(needs))
         .max_by_key(|r| r.last_session.unwrap_or(0))
         .map(|r| r.device.id.as_str())
 }

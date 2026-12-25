@@ -1465,10 +1465,13 @@ fn phone_of(sender: &dyn DeviceSender) -> String {
     sender.device_id().to_string()
 }
 
+/// The answer to a fetch that gets nothing: `key`'s, with the `reason`.
+pub(crate) fn refusal(key: &str, reason: &str) -> NetworkPacket {
+    NetworkPacket::new(FETCH_REFUSED).with_body(serde_json::json!({ "key": key, "reason": reason }))
+}
+
 pub(crate) async fn refuse(sender: &dyn DeviceSender, key: &str, reason: &str) {
-    let packet = NetworkPacket::new(FETCH_REFUSED)
-        .with_body(serde_json::json!({ "key": key, "reason": reason }));
-    if let Err(e) = sender.send_packet(&packet).await {
+    if let Err(e) = sender.send_packet(&refusal(key, reason)).await {
         tracing::debug!("Could not tell the phone the download was refused: {e}");
     }
 }

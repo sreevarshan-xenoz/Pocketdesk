@@ -952,6 +952,13 @@ async fn run_control(
                     {
                         crate::phone_actions::receive(&pkt.body, &from_peer.0, from_peer.1);
                     }
+                    // A terminal on the computer: its output.
+                    if trimmed.contains("pocketdesk.terminal")
+                        && let Ok(pkt) = NetworkPacket::from_wire(&trimmed)
+                        && pkt.packet_type == pocketdesk_core::protocol::terminal::TERMINAL
+                    {
+                        crate::terminal::receive_and_answer(&pkt.body, &from_peer.0, from_peer.1);
+                    }
                     // What the computer types here (M4), kept
                     // in order with its computer.
                     if trimmed.contains("pocketdesk.type")
@@ -2528,14 +2535,16 @@ pub(crate) async fn presents_key<R: tokio::io::AsyncRead + Unpin>(
 
 /// A folder on the desktop (F7b): the browse reply as the desktop sent it,
 /// `{path, parent, files: [{name, isDirectory, size, modified, path}]}`, or
-/// with `error` when the folder cannot be listed.
+/// with `error` when the folder cannot be listed. With `recent`, the home
+/// folder's reply also has `recent`: the files last worked with there.
 pub async fn list_remote_files(
     address: String,
     port: u16,
     remote_path: String,
+    recent: bool,
 ) -> Result<serde_json::Value, String> {
     let request = NetworkPacket::new("kdeconnect.filebrowse.request")
-        .with_body(serde_json::json!({ "path": remote_path }));
+        .with_body(serde_json::json!({ "path": remote_path, "recent": recent }));
     query_peer(
         &address,
         port,

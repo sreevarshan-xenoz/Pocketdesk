@@ -4046,3 +4046,69 @@ Compiled and unit-tested; no action was ever performed. Save open work first.
 - [ ] Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
 - [ ] Both from away, by the internet road. (where: away)
 - [ ] The new rows in Tamil and Spanish fit the menus at a large font. (where: here)
+
+## 294. Smaller things in the settings and Messages
+
+- [ ] Desktop app, Settings: a port, "Texts kept" and "Hand control back after" are typed in their box and stepped with − and +; a number past the limit goes back within it on leaving the box, and Save writes it. (where: here)
+- [ ] Desktop app, Settings in a wide window: the small explanations wrap at a comfortable width. (where: here)
+- [ ] Phone, Settings: with TalkBack, the search box is read as "Find a setting" with text in it too; the label does not cut off in Tamil. (where: here)
+- [ ] Phone, Home: the header, cards and gaps line up with Settings and look right on a small screen. (where: here)
+
+## 295. The decoder told the frame rate
+
+- [ ] A session on Balanced or Sharp, a video playing on the computer: the HUD's decode time (median and p95) is no worse than with 0.9.1's app, and the picture starts and changes size (a window picked, the phone turned) as before. (where: here)
+
+## 296. Text and codes from a peek
+
+Peek at this screen on for the phone.
+
+- [ ] Peek with a QR code of a web address on the computer's screen: it shows under the still with its address, Copy puts it on the phone's clipboard and Open link opens the browser. (where: here)
+- [ ] "Get its text" with a document open on Windows: its words come within a few seconds, a part of them can be selected, and Copy all pastes elsewhere. (where: here)
+- [ ] The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux)
+- [ ] By the internet road, and over Bluetooth, "Get its text" comes too. (where: away)
+
+## 297. Files sent later
+
+"Send files later" on in the computer's Settings, "Files from the computer in the background" on in the phone's.
+
+- [ ] The phone's Wi-Fi off: the Files page offers it as "…, when it connects", and a file sent there shows "waiting for it to connect". Wi-Fi on: it arrives by itself, and the row says "saved there". (where: here)
+- [ ] The same with the computer's server restarted while the file waits. (where: here)
+- [ ] Cancel on a waiting row: the row says so, and nothing arrives when the phone is back. (where: here)
+- [ ] The phone leaves Wi-Fi in the middle of a large file sent this way, for more than ten minutes: it is sent again when it is back. (where: here)
+
+## 298. A window shown on the phone
+
+A key set under "Show a window on the phone with a key" in the computer's Settings, "Phone actions" on for the phone, "Windows from the computer" on in the phone's Settings.
+
+- [ ] With a browser in front and no session open, the key: a notification with its title comes, and a tap opens a session with that window alone, touches landing where they should. (where: here)
+- [ ] The same with a session open: the tap crops it to the window; "Whole desktop" goes back. (where: here)
+- [ ] The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
+- [ ] Settings says the key is registered; the same key as another one is warned about. (where: here)
+- [ ] On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
+- [ ] On GNOME or KDE Plasma (Wayland), the key itself: the portal registers it and a press offers the window, or says none is known. (where: linux)
+- [ ] A window shown, then the phone's Wi-Fi off and on: the picture comes back with that window, and touches land where they should. (where: here)
+
+## 299. Recent files from the computer
+
+- [ ] On Windows: a document opened and saved, then the phone's session, Files: it is first under "Recent on the computer", with its folder, and downloads. (where: here)
+- [ ] On Linux (GNOME or KDE Plasma): the same. (where: linux)
+- [ ] A file outside the home folder, or since deleted, is not listed. (where: here)
+- [ ] Either side's switch off: the sheet opens with the folders as before. (where: here)
+
+## 300. A terminal on the phone
+
+"Run commands" on for the phone in Devices, "Terminal on the phone" on in the computer's Settings.
+
+- [ ] A computer's menu, "Run a command", "Open a terminal": PowerShell on Windows with its prompt; `dir` answers, the arrows bring back the last line, Tab completes, Ctrl then C stops a `ping -t`. (where: here)
+- [ ] The phone turned, and its keyboard hidden: the text fits the new size. A drag looks back, typing returns to the end. (where: here)
+- [ ] On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
+- [ ] With either switch off it says which. Turned off while one is open, it ends and says so. (where: here)
+- [ ] A Bluetooth keyboard types in it, Ctrl and the arrows with it. TalkBack reads the text. (where: here)
+
+## 301. TalkBack on the phone's sheets
+
+TalkBack on.
+
+- [ ] Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
+- [ ] Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
+- [ ] Moving by headings reaches each sheet's title. (where: here)

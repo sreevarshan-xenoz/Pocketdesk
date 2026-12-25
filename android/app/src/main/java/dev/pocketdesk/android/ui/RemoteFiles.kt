@@ -23,10 +23,18 @@ data class RemoteFolder(
     val error: String?,
     /** The computer listed only the first entries: the folder is too big for one reply. */
     val truncated: Boolean = false,
+    /** With the home folder: the files last worked with on the computer, the newest first. */
+    val recent: List<RemoteEntry> = emptyList(),
 )
 
 /** What the Files sheet shows, kept apart from Android so it is tested. */
 object RemoteFiles {
+    /** The name of the folder [entry] is in, or "" for one at the top of [home]. */
+    fun folderOf(entry: RemoteEntry, home: String): String {
+        val folder = entry.path.dropLast(entry.name.length).trimEnd('/', '\\')
+        return if (folder == home.trimEnd('/', '\\')) "" else title(folder)
+    }
+
     /** Folders first, then by name ignoring case. */
     fun sorted(entries: List<RemoteEntry>): List<RemoteEntry> =
         entries.sortedWith(compareBy<RemoteEntry>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))

@@ -327,3 +327,126 @@ fn two_computers_pair_once_and_keep_a_link_over_the_internet_road() {
         let _ = server.wait();
     }
 }
+
+/// Deliver later: a file and a folder sent to a computer that is away wait,
+/// through this server's own restart, and arrive once it is back; one
+/// cancelled meanwhile never does, and one not asked to wait fails at once.
+/// B is away by being stopped (SIGSTOP), so that it comes back at the same
+/// address: a new process has another, found through a relay only.
+#[cfg(unix)]
+#[test]
+#[ignore = "starts two real servers, which reach iroh's relays"]
+fn files_for_a_computer_that_is_away_wait_and_arrive_when_it_is_back() {
+    let (a_control, b_control) = (18926, 19026);
+    for port in [a_control, b_control] {
+        assert!(
+            std::net::TcpStream::connect(("127.0.0.1", port)).is_err(),
+            "something already listens on {port}"
+        );
+    }
+    let (a_config, a_state) = folders("later", "a", a_control, a_control + 1);
+    let (b_config, b_state) = folders("later", "b", b_control, b_control + 1);
+    let mut run = Cleanup {
+        servers: Vec::new(),
+        folders: vec![
+            a_config.parent().unwrap().to_path_buf(),
+            b_config.parent().unwrap().to_path_buf(),
+        ],
+    };
+    let start =
+        |config: &Path, state: &Path| pocketdesk(config, state).arg("start").spawn().unwrap();
+    let up = |port: u16, state: &Path| {
+        wait_for(60, "the control port and the internet endpoint", || {
+            (std::net::TcpStream::connect(("127.0.0.1", port)).is_ok()
+                && identity::read_endpoint(state).is_some())
+            .then_some(())
+        });
+    };
+    let linked = |state: &Path| {
+        computers::read(state)
+            .computers
+            .first()
+            .is_some_and(|c| c.link == "linked")
+    };
+    run.servers.push(start(&a_config, &a_state));
+    run.servers.push(start(&b_config, &b_state));
+    up(a_control, &a_state);
+    up(b_control, &b_state);
+    let code = pin::mint_value();
+    pin::write(&b_state, &code, pin::now_unix(), None).unwrap();
+    let link = pairing_link(&b_state, b_control, b_control + 1, &code);
+    assert_eq!(pair(&a_state, &link), "paired");
+    wait_for(60, "the link", || linked(&a_state).then_some(()));
+    let b_id = link.device_id.clone();
+
+    // B goes away.
+    let b_pid = run.servers[1].id().to_string();
+    let signal = |name: &str| {
+        let sent = std::process::Command::new("kill")
+            .args([name, &b_pid])
+            .status()
+            .unwrap();
+        assert!(sent.success(), "{name}");
+    };
+    signal("-STOP");
+    wait_for(90, "A to see B gone", || (!linked(&a_state)).then_some(()));
+
+    let base = a_state.parent().unwrap();
+    let file = base.join("report.bin");
+    std::fs::write(&file, vec![7u8; 700_000]).unwrap();
+    let folder = base.join("Trip");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("photo.bin"), vec![9u8; 200_000]).unwrap();
+    let dropped = base.join("dropped.bin");
+    std::fs::write(&dropped, b"never sent").unwrap();
+    let now = pin::now_unix();
+    let ask = |path: &Path| {
+        outbox::request_later(&a_state, &b_id, path.to_str().unwrap(), now)
+            .unwrap()
+            .id
+    };
+    let (one, all, not) = (ask(&file), ask(&folder), ask(&dropped));
+    let plain = outbox::request(&a_state, &b_id, file.to_str().unwrap(), now)
+        .unwrap()
+        .id;
+    let state = |id: &str| {
+        sent::read(&a_state)
+            .into_iter()
+            .find(|f| f.id == id)
+            .map(|f| f.state)
+    };
+    for id in [&one, &all, &not] {
+        wait_for(15, "the send to wait", || {
+            (state(id) == Some(SentState::Waiting)).then_some(())
+        });
+    }
+    wait_for(15, "the plain send to fail", || {
+        matches!(state(&plain), Some(SentState::Failed(_))).then_some(())
+    });
+    pocketdesk_core::local::transfers::request_cancel(&a_state, &not, pin::now_unix()).unwrap();
+    wait_for(15, "the cancel", || {
+        matches!(state(&not), Some(SentState::Failed(_))).then_some(())
+    });
+
+    // A restarts: what waits still waits. Then B is back.
+    run.servers[0].kill().unwrap();
+    run.servers[0].wait().unwrap();
+    run.servers[0] = start(&a_config, &a_state);
+    up(a_control, &a_state);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(state(&one), Some(SentState::Waiting));
+    signal("-CONT");
+    for id in [&one, &all] {
+        wait_for(120, "the waiting send to arrive", || {
+            (state(id) == Some(SentState::Sent)).then_some(())
+        });
+    }
+    let there = downloads(&b_state);
+    assert_eq!(
+        std::fs::read(there.join("report.bin")).unwrap(),
+        std::fs::read(&file).unwrap()
+    );
+    assert!(there.join("Trip").join("photo.bin").exists());
+    assert!(!there.join("dropped.bin").exists());
+    assert_eq!(sent::read(&a_state).len(), 4, "one row a send");
+}

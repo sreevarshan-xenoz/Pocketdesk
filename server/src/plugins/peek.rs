@@ -8,6 +8,11 @@
 //! taken, or not within [`CAPTURE_DEADLINE`]). A phone without the
 //! permission is answered `not_allowed`.
 //!
+//! Asked with `text: true`, it sends the words on the screen instead, read
+//! here from the full-size still ([`crate::screen_text`]); `no_reader`
+//! (nothing here to read with), `no_text` (no words) and `not_read` (the
+//! reader failed or took over [`READ_DEADLINE`]) are its own refusals.
+//!
 //! The still is made in memory and never written here, but on GNOME and KDE
 //! under Wayland the desktop's own screenshot service hands it over as a
 //! temporary file, which is deleted at once.
@@ -21,6 +26,7 @@ use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin}
 use pocketdesk_core::protocol::peek::{LONGEST_SIDE, MAX_PEEK, PEEK, fit};
 
 use crate::plugins::share;
+use crate::screen_text::{self, Unread};
 
 /// A phone's stills, at most one in this long.
 const MIN_GAP: Duration = Duration::from_secs(2);
@@ -30,6 +36,9 @@ const QUALITY: u8 = 70;
 /// it, and a desktop's screenshot portal can ask someone at the screen and
 /// wait forever (BF2 review).
 const CAPTURE_DEADLINE: Duration = Duration::from_secs(8);
+/// How long reading a still's words may take: with the still, inside the
+/// 30 s the phone waits.
+const READ_DEADLINE: Duration = Duration::from_secs(20);
 
 /// When each phone last had a still made.
 static LAST: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
@@ -129,6 +138,71 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     }
 }
 
+/// What a still was taken for.
+enum Made {
+    /// To be shown: a JPEG.
+    Picture(Vec<u8>),
+    /// To be read, at its full size.
+    ToRead(image::RgbaImage),
+}
+
+/// Read `still`'s words and send them to the phone, or why there are none.
+/// Its connection is found again after the reading, and a phone no longer
+/// let in gets nothing; nor does any once Peek is off or this computer paused.
+async fn send_words(
+    still: image::RgbaImage,
+    turn: impl Send + 'static,
+    route: share::Route,
+    key: &str,
+    device: &str,
+    connection: &str,
+) {
+    let read = tokio::time::timeout(READ_DEADLINE, screen_text::read(still, turn))
+        .await
+        .unwrap_or_else(|_| Err(Unread::Failed(format!("not read within {READ_DEADLINE:?}"))));
+    if !super::pair::permits(device, PEEK) {
+        return;
+    }
+    if let Some(reason) = held(crate::events::current_config().peek, crate::paused::now()) {
+        tracing::info!("Peek's words not sent: {reason}");
+        super::tasks::send_to(device, connection, &share::refusal(key, reason)).await;
+        return;
+    }
+    match read {
+        Ok(text) => {
+            let mut reader = text.as_bytes();
+            let size = text.len() as u64;
+            match share::send_reader(route, key, &mut reader, size).await {
+                Ok(_) => tracing::info!("Peek's words sent ({size} bytes)"),
+                Err(e) => tracing::warn!("Peek's words not sent: {e}"),
+            }
+        }
+        Err(why) => {
+            match &why {
+                Unread::NoReader => tracing::info!("Peek: nothing here to read text with"),
+                Unread::NoText => {}
+                Unread::Failed(e) => tracing::warn!("Peek: the screen was not read: {e}"),
+            }
+            let refusal = share::refusal(key, unread_reason(&why));
+            super::tasks::send_to(device, connection, &refusal).await;
+        }
+    }
+}
+
+/// Whether the phone asked for the words on the screen, not the still.
+fn wants_text(packet: &NetworkPacket) -> bool {
+    packet.body.get("text").and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// Why the words of a still did not go to the phone, as it is told.
+fn unread_reason(why: &Unread) -> &'static str {
+    match why {
+        Unread::NoReader => "no_reader",
+        Unread::NoText => "no_text",
+        Unread::Failed(_) => "not_read",
+    }
+}
+
 async fn send_still(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     let Some(key) = transfer_key(packet) else {
         tracing::warn!("Peek refused: no transfer key");
@@ -171,16 +245,34 @@ async fn send_still(packet: &NetworkPacket, sender: &dyn DeviceSender) {
         share::refuse(sender, &key, "too_soon").await;
         return;
     }
+    let text = wants_text(packet);
     let made = tokio::time::timeout(
         CAPTURE_DEADLINE,
         tokio::task::spawn_blocking(move || {
-            let _turn = turn;
-            still().and_then(|s| jpeg(&s))
+            let made = still().and_then(|still| {
+                if text {
+                    Ok(Made::ToRead(still))
+                } else {
+                    jpeg(&still).map(Made::Picture)
+                }
+            });
+            (made, turn)
         }),
     )
-    .await;
+    .await
+    .map(|done| done.map(|(made, turn)| made.map(|made| (made, turn))));
     let bytes = match made {
-        Ok(Ok(Ok(bytes))) => bytes,
+        Ok(Ok(Ok((Made::Picture(bytes), _)))) => bytes,
+        Ok(Ok(Ok((Made::ToRead(still), turn)))) => {
+            let device = sender.device_id().to_string();
+            let connection = sender.connection_id().to_string();
+            // Read beside the phone's link, which this must not hold up.
+            tokio::spawn(async move {
+                let _slot = slot;
+                send_words(still, turn, route, &key, &device, &connection).await;
+            });
+            return;
+        }
         Ok(Ok(Err(e))) => {
             tracing::warn!("Peek: no still of the screen: {e}");
             share::refuse(sender, &key, "no_screen").await;
@@ -252,6 +344,14 @@ mod tests {
         assert_eq!(held(false, true), Some("off"));
         assert_eq!(held(true, true), Some("paused"));
         assert_eq!(held(true, false), None);
+    }
+
+    #[test]
+    fn only_a_phone_that_asks_for_the_words_gets_them() {
+        let ask = |body| wants_text(&NetworkPacket::new(PEEK).with_body(body));
+        assert!(ask(serde_json::json!({ "key": "k", "text": true })));
+        assert!(!ask(serde_json::json!({ "key": "k" })), "an older phone");
+        assert!(!ask(serde_json::json!({ "text": "true" })));
     }
 
     #[test]

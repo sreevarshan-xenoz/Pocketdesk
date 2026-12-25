@@ -167,7 +167,7 @@ fun PairingSheet(
                 Text(
                     stringResource(R.string.pair_title, address),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).titled(),
                 )
                 AnimatedVisibility(
                     visible = success,

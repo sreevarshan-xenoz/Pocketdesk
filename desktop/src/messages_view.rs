@@ -205,14 +205,6 @@ impl MessagesView {
         let muted = crate::theme::muted(ui);
         ui.columns(2, |columns| {
             let list = &mut columns[0];
-            if list
-                .button("New text")
-                .on_hover_text("Write a new text, or find a number in the phone's contacts")
-                .clicked()
-            {
-                self.selected = None;
-            }
-            list.add_space(6.0);
             if conversations.is_empty() {
                 // UX 4: a card, ragged as the rest (AM3); with no phone
                 // paired, the step before.
@@ -259,7 +251,7 @@ impl MessagesView {
                         .iter()
                         .find(|c| c.device_id == device && c.address == address)
                         .and_then(|c| c.name.clone());
-                    pane.horizontal(|ui| {
+                    pane.horizontal_wrapped(|ui| {
                         ui.strong(title(&address, name.as_deref()));
                         // L4: the phone's dialer opens with the number.
                         if pocketdesk_core::protocol::dial::clean_number(&address).is_some()
@@ -291,6 +283,16 @@ impl MessagesView {
                                 })
                                 .map_err(|e| format!("Not asked: {e}"))
                             });
+                        }
+                        // Only here: with none open, the form is already there.
+                        if ui
+                            .button("New text")
+                            .on_hover_text(
+                                "Write a new text, or find a number in the phone's contacts",
+                            )
+                            .clicked()
+                        {
+                            self.selected = None;
                         }
                     });
                     pane.label(

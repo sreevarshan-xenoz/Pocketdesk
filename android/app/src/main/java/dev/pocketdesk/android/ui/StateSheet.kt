@@ -80,11 +80,18 @@ fun StateSheet(address: String, controlPort: Int, computer: String, onDismiss: (
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.state_title, computer), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.state_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             val shown = state
             val of = stringResource(R.string.state_of)
             when {
-                failure != null -> Text(stringResource(R.string.state_failed, failure.orEmpty()))
+                failure != null -> Text(
+                    stringResource(R.string.state_failed, failure.orEmpty()),
+                    modifier = Modifier.announced(),
+                )
                 shown == null -> Text(stringResource(R.string.state_loading))
                 shown.off -> Text(stringResource(R.string.state_not_shared))
                 else -> {
@@ -93,6 +100,7 @@ fun StateSheet(address: String, controlPort: Int, computer: String, onDismiss: (
                             stringResource(R.string.state_stale),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.announced(),
                         )
                     }
                     shown.cpu?.let { cpu ->

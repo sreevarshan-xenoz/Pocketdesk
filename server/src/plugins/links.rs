@@ -204,12 +204,17 @@ pub async fn run_dials() {
     }
 }
 
+/// How long the desktop may take to say which window is in front.
+const FRONT_WITHIN: Duration = Duration::from_secs(5);
+
 /// Send the screenshots and locks asked of phones (O2), each to its own
 /// phone if it is connected within a minute and its Phone actions
 /// permission is on. Runs for the server's life.
 pub async fn run_phone_actions() {
     use pocketdesk_core::local::phone_actions;
-    use pocketdesk_core::protocol::phone_action::{PHONE_ACTION, apps_body, body, open_body};
+    use pocketdesk_core::protocol::phone_action::{
+        PHONE_ACTION, PhoneAction, apps_body, body, open_body,
+    };
     let Ok(dir) = crate::state::state_dir() else {
         return;
     };
@@ -225,7 +230,25 @@ pub async fn run_phone_actions() {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         let now = pocketdesk_core::local::pin::now_unix();
-        waiting.extend(phone_actions::take_all(&dir, now));
+        for mut ask in phone_actions::take_all(&dir, now) {
+            if ask.action() == Some(PhoneAction::Window) {
+                // A desktop that does not answer must not hold up what else
+                // is asked of phones.
+                let front = crate::plugins::windows::front();
+                ask.front = tokio::time::timeout(FRONT_WITHIN, front)
+                    .await
+                    .unwrap_or_default();
+                if ask.front.is_none() {
+                    show_link(
+                        "Pocketdesk: no window to show on the phone",
+                        "None is in front, or this desktop does not say which one is. \
+                         Windows, Hyprland and Sway do.",
+                    );
+                    continue;
+                }
+            }
+            waiting.push(ask);
+        }
         if waiting.is_empty() {
             continue;
         }
@@ -287,6 +310,12 @@ pub async fn run_phone_actions() {
                         continue;
                     };
                     pocketdesk_core::protocol::phone_action::share_body(name, size)
+                }
+                (PhoneAction::Window, _) => {
+                    let Some(front) = &ask.front else {
+                        continue;
+                    };
+                    front.body()
                 }
                 (_, app) => body(action, app),
             };

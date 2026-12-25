@@ -1017,6 +1017,7 @@ struct CloseOnReturn(quinn::Endpoint);
 
 impl Drop for CloseOnReturn {
     fn drop(&mut self) {
+        crate::terminal::end_all();
         pocketdesk_core::streaming::sessions::end_all(STOPPING);
         self.0.close(0u32.into(), STOPPING);
     }
@@ -1361,6 +1362,7 @@ async fn seed_desktop_state(
     }
     // Files offered while its app was gone, offered again (S2).
     crate::offers::offer_again(&**sender).await;
+    crate::offers::wake_waiting();
     // How to wake this computer, for one of the owner's computers linked
     // here that this one lists (PC6: paired both ways): the adapter its
     // link leaves by, or that it reached.

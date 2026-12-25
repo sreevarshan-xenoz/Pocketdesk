@@ -54,15 +54,16 @@ fn main() {
     let portal = {
         let wake = wake.clone();
         pocketdesk_desktop::hotkey_portal::PortalKeys::start(move |id| {
-            let _ = wake.send(if id == pocketdesk_desktop::hotkey_portal::CLIPBOARD {
-                Wake::Clipboard
-            } else {
-                Wake::Typing
+            use pocketdesk_desktop::hotkey_portal::{CLIPBOARD, WINDOW};
+            let _ = wake.send(match id {
+                CLIPBOARD => Wake::Clipboard,
+                WINDOW => Wake::Window,
+                _ => Wake::Typing,
             });
         })
     };
     #[cfg(target_os = "linux")]
-    let mut portal_asked: Option<(Option<String>, Option<String>)> = None;
+    let mut portal_asked: Option<pocketdesk_desktop::hotkey_portal::Keys> = None;
     Tray::wake_on_click(move || {
         let _ = wake.send(Wake::Click);
     });
@@ -83,12 +84,18 @@ fn main() {
         |c| c.typing_hotkey.clone(),
         hotkey::TYPING_STATUS_FILE,
     );
+    // The key that shows the window in front on the phone.
+    let mut window_key = Key::new(
+        WINDOW_HOTKEY_ID,
+        |c| c.window_hotkey.clone(),
+        hotkey::WINDOW_STATUS_FILE,
+    );
     // K7: a phone's player in this computer's media controls.
     // N10: an MPRIS player on Linux.
     #[cfg(any(windows, target_os = "linux"))]
     let mut player = pocketdesk_desktop::phone_player::Watch::default();
     loop {
-        let (pressed, typing_pressed) = wait(&woken, REFRESH);
+        let pressed = wait(&woken, REFRESH);
         if tray.as_ref().is_some_and(Tray::closed) {
             // No icon any more: free the claim, so a tray can start again.
             return;
@@ -98,22 +105,24 @@ fn main() {
                 return;
             }
         }
-        if pressed || typing_pressed || refreshed.is_none_or(|at| at.elapsed() >= REFRESH) {
+        if pressed.any() || refreshed.is_none_or(|at| at.elapsed() >= REFRESH) {
             let now = now_unix();
             let snapshot = model::snapshot(&state_dir, now);
             key.follow(&state_dir);
             typing_key.follow(&state_dir);
-            // R4: both keys in one portal session, bound again on a change.
+            window_key.follow(&state_dir);
+            // R4: the keys in one portal session, bound again on a change.
             #[cfg(target_os = "linux")]
             {
-                let wanted = (key.wanted(), typing_key.wanted());
+                let wanted = [key.wanted(), typing_key.wanted(), window_key.wanted()];
                 if portal_asked.as_ref() != Some(&wanted) {
-                    portal.bind(wanted.0.clone(), wanted.1.clone());
+                    portal.bind(wanted.clone());
                     portal_asked = Some(wanted);
                 }
                 let bound = portal.bound();
                 key.portal_said(&state_dir, bound.clipboard, bound.unsupported);
                 typing_key.portal_said(&state_dir, bound.typing, bound.unsupported);
+                window_key.portal_said(&state_dir, bound.window, bound.unsupported);
             }
             #[cfg(any(windows, target_os = "linux"))]
             {
@@ -146,7 +155,7 @@ fn main() {
             }
             let rows = model::phone_rows(&snapshot, &log.1);
             // A press queued before its key was taken back is not acted on (H3 review).
-            if pressed && key.status.registered {
+            if pressed.clipboard && key.status.registered {
                 let to = hotkey::phone(&rows);
                 // Said where the owner looks: this program has no console (H3 review).
                 key.said_press(&state_dir, to.is_some());
@@ -155,11 +164,19 @@ fn main() {
                 }
             }
             // N9: the typing window, for the phone it may type on.
-            if typing_pressed && typing_key.status.registered {
+            if pressed.typing && typing_key.status.registered {
                 let to = hotkey::typing_phone(&rows);
                 typing_key.said_press(&state_dir, to.is_some());
                 if let Some(id) = to {
                     act(&state_dir, TrayAction::Type(id.to_string()));
+                }
+            }
+            if pressed.window && window_key.status.registered {
+                let to = hotkey::window_phone(&rows);
+                window_key.said_press(&state_dir, to.is_some());
+                if let Some(id) = to {
+                    let window = pocketdesk_core::protocol::phone_action::PhoneAction::Window;
+                    act(&state_dir, TrayAction::PhoneAction(id.to_string(), window));
                 }
             }
             let mut entries = pocketdesk_desktop::tray_menu::with_pause(
@@ -240,6 +257,26 @@ const HOTKEY_ID: i32 = 0x5044;
 
 /// The typing key's (N9).
 const TYPING_HOTKEY_ID: i32 = 0x5045;
+
+/// The id of the key that shows the window in front on the phone.
+const WINDOW_HOTKEY_ID: i32 = 0x5046;
+
+/// Which keys were pressed while the loop waited.
+#[derive(Default, Clone, Copy)]
+struct Pressed {
+    /// Send the clipboard (H3).
+    clipboard: bool,
+    /// Type on the phone (N9).
+    typing: bool,
+    /// Show the window in front on the phone.
+    window: bool,
+}
+
+impl Pressed {
+    fn any(self) -> bool {
+        self.clipboard || self.typing || self.window
+    }
+}
 
 /// A key as registered (H3: send the clipboard; N9: type on the phone),
 /// kept to Settings: read again at each refresh, and registered on this
@@ -366,9 +403,8 @@ impl Key {
 
 /// Wait up to `timeout` for a pick. On Windows the tray's menu works through
 /// this thread's messages, so they are pumped meanwhile (a pick is queued
-/// while its message is handled). Whether the send-the-clipboard key (H3)
-/// and the typing key (N9) were pressed.
-fn wait(woken: &std::sync::mpsc::Receiver<Wake>, timeout: Duration) -> (bool, bool) {
+/// while its message is handled). Which keys were pressed.
+fn wait(woken: &std::sync::mpsc::Receiver<Wake>, timeout: Duration) -> Pressed {
     #[cfg(windows)]
     {
         let _ = woken;
@@ -381,33 +417,37 @@ fn wait(woken: &std::sync::mpsc::Receiver<Wake>, timeout: Duration) -> (bool, bo
             MsgWaitForMultipleObjects(None, false, timeout.as_millis() as u32, QS_ALLINPUT);
         }
         let mut msg = MSG::default();
-        let mut pressed = false;
-        let mut typing = false;
+        let mut pressed = Pressed::default();
         // SAFETY: a valid MSG to fill; each is translated and dispatched.
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
             // The thread's own WM_HOTKEY has no window to go to.
-            if msg.message == WM_HOTKEY && msg.wParam.0 == HOTKEY_ID as usize {
-                pressed = true;
-                continue;
-            }
-            if msg.message == WM_HOTKEY && msg.wParam.0 == TYPING_HOTKEY_ID as usize {
-                typing = true;
-                continue;
+            if msg.message == WM_HOTKEY {
+                let key = match msg.wParam.0 as i32 {
+                    HOTKEY_ID => Some(&mut pressed.clipboard),
+                    TYPING_HOTKEY_ID => Some(&mut pressed.typing),
+                    WINDOW_HOTKEY_ID => Some(&mut pressed.window),
+                    _ => None,
+                };
+                if let Some(key) = key {
+                    *key = true;
+                    continue;
+                }
             }
             unsafe {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }
-        (pressed, typing)
+        pressed
     }
     #[cfg(not(windows))]
     {
         // R4: a key from the portal wakes it as a click does.
-        match woken.recv_timeout(timeout) {
-            Ok(Wake::Clipboard) => (true, false),
-            Ok(Wake::Typing) => (false, true),
-            _ => (false, false),
+        let woke = woken.recv_timeout(timeout).ok();
+        Pressed {
+            clipboard: matches!(woke, Some(Wake::Clipboard)),
+            typing: matches!(woke, Some(Wake::Typing)),
+            window: matches!(woke, Some(Wake::Window)),
         }
     }
 }
@@ -421,6 +461,8 @@ enum Wake {
     Clipboard,
     /// The typing key, through the portal (R4).
     Typing,
+    /// The key that shows the window in front, through the portal.
+    Window,
 }
 
 /// Do what was picked; whether the tray goes on.

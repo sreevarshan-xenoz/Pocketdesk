@@ -115,7 +115,11 @@ fun TasksSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.tasks_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.tasks_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             Text(
                 stringResource(R.string.tasks_hint),
                 style = MaterialTheme.typography.bodySmall,

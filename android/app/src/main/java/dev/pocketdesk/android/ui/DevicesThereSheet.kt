@@ -91,16 +91,20 @@ fun DevicesThereSheet(address: String, controlPort: Int, computer: String, onDis
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.there_title, computer), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.there_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             Text(stringResource(R.string.there_hint), style = MaterialTheme.typography.bodySmall)
             said?.let { (words, name) ->
                 val text = if (name != null) stringResource(words, name) else stringResource(words)
-                Text(text, color = MaterialTheme.colorScheme.primary)
+                Text(text, color = MaterialTheme.colorScheme.primary, modifier = Modifier.announced())
             }
             val shown = devices
             when {
                 failure != null -> {
-                    Text(stringResource(failure ?: R.string.there_no_answer))
+                    Text(stringResource(failure ?: R.string.there_no_answer), modifier = Modifier.announced())
                     TextButton(onClick = { asks++ }) { Text(stringResource(R.string.retry)) }
                 }
                 shown == null -> Text(stringResource(R.string.there_asking))

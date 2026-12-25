@@ -69,6 +69,7 @@ import dev.pocketdesk.android.ComputerName
 import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.PeerVersion
 import dev.pocketdesk.android.R
+import dev.pocketdesk.android.ui.theme.Space
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.discovery.FoundComputer
 import dev.pocketdesk.android.discovery.FoundComputers
@@ -475,7 +476,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(Space.md),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -499,7 +500,7 @@ fun HomeScreen(
                 LlIcon(LlIcons.Settings, stringResource(R.string.settings_title))
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Space.md))
 
         if (hosts.isEmpty() && network.unsaved.isEmpty()) {
             Column(
@@ -531,7 +532,7 @@ fun HomeScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 // The cards and the computers found on the network arrive once
                 // their checks finish, after the list is drawn, and a list keeps
@@ -1009,7 +1010,7 @@ private fun FoundCard(computer: FoundComputer, onConnect: () -> Unit) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LlIcon(LlIcons.Desktop, null, size = 22.dp, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.sm))
                 Text(computer.name, style = MaterialTheme.typography.titleMedium)
             }
             Text(
@@ -1031,7 +1032,7 @@ private fun FirstRunExplainer(centered: Boolean) {
         textAlign = align,
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(Space.sm))
     Text(
         stringResource(R.string.home_explainer),
         style = MaterialTheme.typography.bodyMedium,
@@ -1420,7 +1421,7 @@ private fun HealthCard(
                     stringResource(healthText(problem)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = Space.sm),
                 )
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     // Not now with the last problem's buttons, one row where

@@ -72,6 +72,7 @@ object RustCore {
         path: String,
     ): String
     private external fun nativeFetchPeek(address: String, port: Int, path: String): String
+    private external fun nativeFetchPeekText(address: String, port: Int, path: String): String
     private external fun nativePollIncomingPackets(): String
     private external fun nativeIsStreamingActive(): Boolean
     private external fun nativeTakesLive(address: String): Boolean
@@ -232,7 +233,14 @@ object RustCore {
         monitorIndex: Int,
         codecCaps: Int,
     ): String
-    private external fun nativeListRemoteFiles(address: String, port: Int, remotePath: String): String
+    private external fun nativeTerminalOpen(address: String, port: Int, cols: Int, rows: Int): String
+    private external fun nativeTerminalText(id: String, text: String, paste: Boolean): String
+    private external fun nativeTerminalKey(id: String, name: String, modifiers: Int): String
+    private external fun nativeTerminalResize(id: String, cols: Int, rows: Int): String
+    private external fun nativeTerminalScroll(id: String, lines: Int)
+    private external fun nativeTerminalScreen(id: String, version: Long): String
+    private external fun nativeTerminalClose(id: String)
+    private external fun nativeListRemoteFiles(address: String, port: Int, remotePath: String, recent: Boolean): String
     private external fun nativeGetMonitors(address: String, port: Int): String
     private external fun nativeVirtualScreen(address: String, port: Int, action: String, width: Int, height: Int): String
     private external fun nativeGetBattery(address: String, port: Int): String
@@ -594,6 +602,10 @@ object RustCore {
      */
     fun fetchPeek(address: String, port: Int, path: String): Result<Long> =
         envelope(nativeFetchPeek(address, port, path)).mapCatching { it.toLong() }
+
+    /** The words on the computer's screen into [path], as text it read itself. Fails as [fetchPeek]. */
+    fun fetchPeekText(address: String, port: Int, path: String): Result<Long> =
+        envelope(nativeFetchPeekText(address, port, path)).mapCatching { it.toLong() }
 
     /** Download the desktop's clipboard image [id] into [path] (N4). */
     fun fetchClipboardImage(address: String, port: Int, id: String, path: String): Result<Long> =
@@ -1365,6 +1377,8 @@ object RustCore {
         val size: Long = -1,
         /** Phone apps tier 2: for an open, the app is wanted in a window of its own (and no screen of the phone's). */
         val window: dev.pocketdesk.android.windows.WindowRule.Ask? = null,
+        /** For an offered window of the computer's: its address, with its title in [name]. */
+        val front: String = "",
     )
 
     /** The screenshots and locks waiting (O2), taken. */
@@ -1386,6 +1400,7 @@ object RustCore {
                     a.optString("name"),
                     a.optLong("size", -1),
                     dev.pocketdesk.android.windows.WindowRule.parseAsk(a.optJSONObject("window")),
+                    a.optString("front"),
                 )
             }
         }.getOrDefault(emptyList())
@@ -1403,8 +1418,8 @@ object RustCore {
             }
         }.getOrDefault(emptyList())
 
-    fun listRemoteFiles(address: String, port: Int, remotePath: String): Result<String> =
-        envelope(nativeListRemoteFiles(address, port, remotePath))
+    fun listRemoteFiles(address: String, port: Int, remotePath: String, recent: Boolean = false): Result<String> =
+        envelope(nativeListRemoteFiles(address, port, remotePath, recent))
 
     /** Ask the computer for a screen of this phone's shape (T10j): its answer as JSON, see [dev.pocketdesk.android.ui.PhoneScreen]. */
     fun addScreen(address: String, port: Int, width: Int, height: Int): Result<String> =
@@ -1623,6 +1638,30 @@ object RustCore {
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =
         envelope(nativeExecuteRemoteCommand(address, port, command))
+
+    /** Open a terminal of this size on the computer, on the link that is up: its id. */
+    fun terminalOpen(address: String, port: Int, cols: Int, rows: Int): Result<String> =
+        envelope(nativeTerminalOpen(address, port, cols, rows))
+
+    /** Type [text] into a terminal; a [paste] as the program there wants one. */
+    fun terminalText(id: String, text: String, paste: Boolean): Result<Unit> =
+        envelope(nativeTerminalText(id, text, paste)).map { }
+
+    /** Press the key [name] in a terminal, with 1 Ctrl, 2 Alt, 4 Shift. */
+    fun terminalKey(id: String, name: String, modifiers: Int): Result<Unit> =
+        envelope(nativeTerminalKey(id, name, modifiers)).map { }
+
+    fun terminalResize(id: String, cols: Int, rows: Int): Result<Unit> =
+        envelope(nativeTerminalResize(id, cols, rows)).map { }
+
+    /** Look [lines] further up what a terminal wrote; down, below zero. */
+    fun terminalScroll(id: String, lines: Int) = nativeTerminalScroll(id, lines)
+
+    /** A terminal's screen as JSON; empty when it is still as [version] had it. */
+    fun terminalScreen(id: String, version: Long): String = nativeTerminalScreen(id, version)
+
+    /** End a terminal. Blocks. */
+    fun terminalClose(id: String) = nativeTerminalClose(id)
 
     /**
      * Wake a computer from this phone (N6): the magic packet for [mac] to

@@ -16,6 +16,9 @@ import android.view.inputmethod.InputConnection
 class KeyboardSinkView(context: Context) : View(context) {
     var keyboard: KeyboardController? = null
 
+    /** Each key at once, as typed: no words made up or put right (a terminal). */
+    var asWritten = false
+
     init {
         // Focusable only while the keyboard is open (KeyboardSession), so
         // a hardware keyboard cannot reach the desktop with no bar showing.
@@ -27,7 +30,12 @@ class KeyboardSinkView(context: Context) : View(context) {
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val keyboard = keyboard ?: return null
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            if (asWritten) {
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            } else {
+                0
+            }
         // Remote logins and website passwords are typed through here: the
         // phone keyboard must not learn them.
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or

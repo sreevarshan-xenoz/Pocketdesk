@@ -114,6 +114,7 @@ fun ClipboardHistorySheet(
                     Text(
                         stringResource(R.string.clipboard_history),
                         style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.titled(),
                     )
                     // What a tap does, from Home (E6).
                     if (sendTo != null) {

@@ -59,6 +59,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +94,7 @@ import dev.pocketdesk.android.R
 import dev.pocketdesk.android.automation.PhoneEventBroadcast
 import dev.pocketdesk.android.automation.SessionTell
 import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.control.WindowOffers
 import dev.pocketdesk.android.media.PhoneMediaEffect
 import dev.pocketdesk.android.service.SessionForegroundService
 import dev.pocketdesk.android.status.BatteryEffect
@@ -292,6 +294,13 @@ fun RemoteScreen(
     // window already on screen returns to the whole-desktop (monitor) view —
     // the HUD chip row is horizontally scrollable, so "swipe away" is a
     // re-tap rather than a gesture that would fight the scroll.
+    fun sendCrop(w: DesktopWindow) {
+        scope.launch(Dispatchers.IO) {
+            // The address lets a Hyprland server capture the window
+            // itself; the rect serves every other server.
+            RustCore.sendWindowCrop(w.localAt[0], w.localAt[1], w.size[0], w.size[1], w.address)
+        }
+    }
     val pullWindow: (DesktopWindow, IntArray?) -> Unit = { w, screen ->
         if (cropWindow?.address == w.address) {
             cropWindow = null
@@ -302,11 +311,7 @@ fun RemoteScreen(
             // re-encoded at the window's resolution.
             cropWindow = w
             cropScreen = screen
-            scope.launch(Dispatchers.IO) {
-                // The address lets a Hyprland server capture the window
-                // itself; the rect serves every other server.
-                RustCore.sendWindowCrop(w.localAt[0], w.localAt[1], w.size[0], w.size[1], w.address)
-            }
+            sendCrop(w)
         }
     }
     // R3 Tier-2 #10: which desktop monitor to stream (-1 = server default).
@@ -895,6 +900,39 @@ fun RemoteScreen(
     // each session connects first and sends no picture when its owner says no,
     // so a refused session never stamps its card (review).
     val started = streamStatus is StreamStatus.Up && !awaitingPicture
+    // A window the computer offered, tapped: shown alone once the picture is in.
+    val offered = WindowOffers.wanted
+    val windowGone = stringResource(R.string.window_offer_gone)
+    LaunchedEffect(offered, started) {
+        val window = WindowOffers.of(offered, address, android.os.SystemClock.elapsedRealtime())
+        if (!started || window == null) return@LaunchedEffect
+        // The control link may still be on its way up: asked again a little later.
+        var asked = Result.failure<WindowsListing>(IllegalStateException())
+        for (attempt in 0 until WINDOW_ASKS) {
+            if (attempt > 0) delay(2_000)
+            asked = withContext(Dispatchers.IO) { RustCore.getWindows(address, controlPort) }
+                .mapCatching(::parseWindowsPayload)
+            if (asked.isSuccess) break
+        }
+        val found = asked.getOrNull()?.windows?.firstOrNull { it.address == window }
+        if (found != null && cropWindow != found) pullWindow(found, asked.getOrNull()?.screen)
+        WindowOffers.leave(offered)
+        if (found == null) {
+            val why = asked.exceptionOrNull()?.let { context.plainErrorText(it.message) } ?: windowGone
+            scope.launch { snackbar.showSnackbar(why) }
+        }
+    }
+    // One whose session was left before its picture came is not for the next.
+    val offerSeen = remember(address) { arrayOfNulls<WindowOffers.Wanted>(1) }
+    SideEffect { offerSeen[0] = offered?.takeIf { it.host == address } }
+    DisposableEffect(address) {
+        onDispose { if (activity?.isChangingConfigurations != true) WindowOffers.leave(offerSeen[0]) }
+    }
+    // A stream that comes back starts with the whole screen: the window shown is asked for again.
+    LaunchedEffect(started) {
+        val shown = cropWindow
+        if (started && shown != null) sendCrop(shown)
+    }
     LaunchedEffect(started) {
         if (started) {
             HostStore.markUsed(context, address)
@@ -1177,6 +1215,7 @@ fun RemoteScreen(
                                         stringResource(humanizeError(s.reason)),
                                         style = MaterialTheme.typography.titleMedium,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.announced(),
                                     )
                                     reconnectInS?.let { seconds ->
                                         Text(
@@ -1920,6 +1959,9 @@ internal tailrec fun Context.findActivity(): Activity? =
         is ContextWrapper -> baseContext?.findActivity()
         else -> null
     }
+
+/** How often the computer is asked for its windows, for one it offered. */
+private const val WINDOW_ASKS = 3
 
 /** Below this window height (dp) the keyboard bar uses one row. */
 private const val COMPACT_BAR_BELOW_DP = 500

@@ -19,6 +19,9 @@ pub const KEEP: usize = 50;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", content = "reason", rename_all = "snake_case")]
 pub enum SentState {
+    /// Its device is away, and it goes when that device connects (deliver
+    /// later).
+    Waiting,
     /// The phone was told about it and has not fetched it yet.
     Offered,
     /// The phone saved it.
@@ -43,6 +46,28 @@ pub struct SentFile {
     /// (T6b) left out. Absent in lists written before it existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Asked to go when its device connects: one its device left before
+    /// taking waits for it again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub later: bool,
+}
+
+impl SentFile {
+    /// Whether it can wait again once offered: a folder's files may be there
+    /// in part, and would all go a second time.
+    pub fn waits_again(&self) -> bool {
+        self.later && !self.name.ends_with('/')
+    }
+
+    /// Whether it waits for its device, or would again: it is on its way,
+    /// and its device may yet leave without it.
+    pub fn may_wait(&self) -> bool {
+        match self.state {
+            SentState::Waiting => true,
+            SentState::Offered => self.waits_again(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -59,13 +84,22 @@ pub fn read(state_dir: &Path) -> Vec<SentFile> {
         .unwrap_or_default()
 }
 
-/// Add `file`, dropping the oldest beyond [`KEEP`]. The caller serializes
+/// Add `file`, or put it in the place of its own earlier row (one that
+/// waited and now goes), dropping the oldest beyond [`KEEP`] but never one
+/// that waits or may again: the list is what remembers it. The caller serializes
 /// calls; the file is replaced whole.
 pub fn record(state_dir: &Path, file: SentFile) -> io::Result<()> {
     let mut files = read(state_dir);
-    files.push(file);
-    let excess = files.len().saturating_sub(KEEP);
-    files.drain(..excess);
+    match files.iter_mut().find(|f| f.id == file.id) {
+        Some(row) => *row = file,
+        None => files.push(file),
+    }
+    let mut excess = files.len().saturating_sub(KEEP);
+    files.retain(|f| {
+        let dropped = excess > 0 && !f.may_wait();
+        excess -= usize::from(dropped);
+        !dropped
+    });
     write(state_dir, files)
 }
 
@@ -81,13 +115,18 @@ pub fn update(state_dir: &Path, id: &str, state: SentState) -> io::Result<()> {
 }
 
 /// Fail every send still offered, with `reason`: a server that stopped
-/// held its offers in memory, so none of them can be taken now (BD2).
+/// held its offers in memory, so none of them can be taken now (BD2). One
+/// that was to go when its device connects waits for it again instead.
 /// Returns how many. A list with none is not written.
 pub fn settle_offered(state_dir: &Path, reason: &str) -> io::Result<usize> {
     let mut files = read(state_dir);
     let mut settled = 0;
     for file in files.iter_mut().filter(|f| f.state == SentState::Offered) {
-        file.state = SentState::Failed(reason.to_string());
+        file.state = if file.waits_again() {
+            SentState::Waiting
+        } else {
+            SentState::Failed(reason.to_string())
+        };
         settled += 1;
     }
     if settled > 0 {
@@ -109,6 +148,36 @@ fn write(state_dir: &Path, files: Vec<SentFile>) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    /// One on its way to a device that may yet leave is not dropped from a
+    /// full list: only the list could make it wait again.
+    #[test]
+    fn a_file_that_may_wait_again_is_never_dropped() {
+        let dir = std::env::temp_dir().join(format!("ll-sent-may-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let row = |id: &str, state: SentState, later: bool| SentFile {
+            id: id.to_string(),
+            name: "a.txt".to_string(),
+            path: "/x/a.txt".to_string(),
+            size: 1,
+            device_id: "phone".to_string(),
+            sent_unix: 1,
+            state,
+            note: None,
+            later,
+        };
+        record(&dir, row("going", SentState::Offered, true)).unwrap();
+        record(&dir, row("plain", SentState::Offered, false)).unwrap();
+        for n in 0..KEEP {
+            record(&dir, row(&n.to_string(), SentState::Sent, false)).unwrap();
+        }
+        let kept: Vec<String> = read(&dir).into_iter().map(|f| f.id).collect();
+        assert_eq!(kept.len(), KEEP);
+        assert!(kept.contains(&"going".to_string()));
+        assert!(!kept.contains(&"plain".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("ll-sent-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -126,6 +195,7 @@ mod tests {
             sent_unix: n,
             state: SentState::Offered,
             note: None,
+            later: false,
         }
     }
 
@@ -201,6 +271,48 @@ mod tests {
             settle_offered(&temp_dir("settle-none"), "stopped").unwrap(),
             0
         );
+    }
+
+    /// Deliver later: a row that waits is never the one dropped for room,
+    /// is replaced where it stands when it goes, and waits again after a
+    /// restart (a folder's does not: part of it may be there).
+    #[test]
+    fn a_waiting_send_is_kept_replaced_in_place_and_waits_again() {
+        let dir = temp_dir("waiting");
+        let mut waiting = file(1);
+        waiting.state = SentState::Waiting;
+        waiting.later = true;
+        record(&dir, waiting.clone()).unwrap();
+        for n in 2..(KEEP as u64 + 4) {
+            record(&dir, file(n)).unwrap();
+        }
+        let files = read(&dir);
+        assert_eq!(files.len(), KEEP);
+        assert_eq!(files[0], waiting);
+        assert_eq!(files[1], file(5), "the oldest others made the room");
+
+        waiting.state = SentState::Offered;
+        record(&dir, waiting.clone()).unwrap();
+        assert_eq!(read(&dir)[0], waiting, "in its own place, once");
+        assert_eq!(read(&dir).len(), KEEP);
+
+        let mut folder = waiting.clone();
+        folder.id = "folder".into();
+        folder.name = "Trip/".into();
+        record(&dir, folder).unwrap();
+        settle_offered(&dir, "stopped").unwrap();
+        let files = read(&dir);
+        let state = |id: &str| files.iter().find(|f| f.id == id).map(|f| f.state.clone());
+        let failed = Some(SentState::Failed("stopped".into()));
+        assert_eq!(state("folder"), failed);
+        assert_eq!(state("id-9"), failed);
+        // The list was full with the first already offered: it made room.
+        let mut again = waiting;
+        again.id = "again".into();
+        record(&dir, again).unwrap();
+        settle_offered(&dir, "stopped").unwrap();
+        let files = read(&dir);
+        assert_eq!(files.last().unwrap().state, SentState::Waiting);
     }
 
     #[test]

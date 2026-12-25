@@ -113,4 +113,51 @@ class PhoneActionRuleTest {
         assertEquals(Decision.NO_PERMISSION, contacts(permitted = false))
         assertEquals(Decision.TOO_MANY, contacts(budget = false))
     }
+
+    /** An offered window needs its switch and the phone's own computer; no service, and a locked phone may hear of it. */
+    @Test
+    fun anOfferedWindowNeedsItsSwitchAndTheOwnComputer() {
+        fun decide(on: Boolean, own: Boolean = true, budget: Boolean = true) = PhoneActionRule.decide(
+            action = PhoneActionRule.Action.WINDOW,
+            on = false,
+            own = own,
+            service = false,
+            sdk = 26,
+            locked = true,
+            awake = false,
+            screenshots = false,
+            withinBudget = budget,
+            windowsOn = on,
+        )
+        assertEquals(PhoneActionRule.Decision.DO, decide(on = true))
+        assertEquals(PhoneActionRule.Decision.OFF, decide(on = false))
+        assertEquals(PhoneActionRule.Decision.NOT_OWN, decide(on = true, own = false))
+        assertEquals(PhoneActionRule.Decision.TOO_MANY, decide(on = true, budget = false))
+        assertEquals(PhoneActionRule.Action.WINDOW, PhoneActionRule.Action.parse("window"))
+    }
+
+    /** A tapped offer is for its own computer's session, and only one that starts soon. */
+    @Test
+    fun aTappedWindowIsForTheSessionThatFollows() {
+        val tapped = WindowOffers.Wanted("a", "0x1", at = 1_000)
+        assertEquals("0x1", WindowOffers.of(tapped, "a", 5_000))
+        assertEquals(null, WindowOffers.of(tapped, "b", 5_000))
+        assertEquals(null, WindowOffers.of(tapped, "a", 1_000 + 121_000))
+        assertEquals(null, WindowOffers.of(null, "a", 5_000))
+    }
+
+    /** A session left before it showed its window takes the offer with it, but not one tapped since. */
+    @Test
+    fun anOfferEndsWithItsSession() {
+        val tapped = WindowOffers.Wanted("a", "0x1", at = 1_000)
+        WindowOffers.wanted = tapped
+        WindowOffers.leave(null)
+        assertEquals(tapped, WindowOffers.wanted)
+        val newer = tapped.copy(window = "0x2")
+        WindowOffers.wanted = newer
+        WindowOffers.leave(tapped)
+        assertEquals(newer, WindowOffers.wanted)
+        WindowOffers.leave(newer)
+        assertEquals(null, WindowOffers.wanted)
+    }
 }

@@ -138,6 +138,12 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Connection,
     ),
     ("keep_file_dates", "Keep files' dates", Section::Connection),
+    ("send_later", "Send files later", Section::Connection),
+    (
+        "recent_files",
+        "Recent files on the phone",
+        Section::Connection,
+    ),
     (
         "transfer_keep_hours",
         "Unfinished files",
@@ -195,6 +201,12 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Type on the phone with a key",
         Section::Phones,
     ),
+    (
+        "window_hotkey",
+        "Show a window on the phone with a key",
+        Section::Phones,
+    ),
+    ("phone_terminal", "Terminal on the phone", Section::Phones),
     (
         "phone_media_controls",
         "The phone's music in this computer's media controls",
@@ -731,7 +743,9 @@ pub(crate) fn drawn_here(key: &str) -> bool {
         // O4: a copy names its program on Windows only (Q2 review).
         "clipboard_never_from" => cfg!(windows),
         // R4: the keys on Linux through the GlobalShortcuts portal.
-        "clipboard_hotkey" | "typing_hotkey" => cfg!(any(windows, target_os = "linux")),
+        "clipboard_hotkey" | "typing_hotkey" | "window_hotkey" => {
+            cfg!(any(windows, target_os = "linux"))
+        }
         // R3: the lock on Linux too.
         "away_lock_minutes" => cfg!(any(windows, target_os = "linux")),
         // Approve with my phone: Linux's PAM.
@@ -910,6 +924,8 @@ pub fn applies_live(key: &str) -> bool {
             // Read by the server's Bluetooth listener every second.
             | "bluetooth_fallback"
             | "keep_file_dates"
+            | "send_later"
+            | "recent_files"
             | "toast_answers"
             | "tell_in_use"
             | "clear_on_phone"
@@ -943,6 +959,8 @@ pub fn applies_live(key: &str) -> bool {
             | "received_images_clipboard"
             | "clipboard_hotkey"
             | "typing_hotkey"
+            | "window_hotkey"
+            | "phone_terminal"
             | "phone_media_controls"
             | "phone_drive"
             | "phone_drive_write"
@@ -1431,10 +1449,10 @@ impl SettingsForm {
         match section {
             Section::Connection => {
                 row(ui, "control_port", |ui| {
-                    ui.add(egui::DragValue::new(&mut e.control_port).range(1..=65535));
+                    crate::widgets::number(ui, &mut e.control_port, 1..=65535, "");
                 });
                 row(ui, "streaming_port", |ui| {
-                    ui.add(egui::DragValue::new(&mut e.streaming_port).range(1..=65535));
+                    crate::widgets::number(ui, &mut e.streaming_port, 1..=65535, "");
                 });
                 row(ui, "pairing_required", |ui| {
                     ui.checkbox(&mut e.pairing_required, "only paired phones may connect");
@@ -1534,11 +1552,7 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "direct_link_idle_minutes", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.direct_link_idle_minutes)
-                                .range(1..=120)
-                                .suffix(" min"),
-                        );
+                        crate::widgets::number(ui, &mut e.direct_link_idle_minutes, 1..=120, "min");
                         note(
                             ui,
                             "A direct link turns itself off after this long with no phone using it (a phone has this long to scan and join).",
@@ -1577,6 +1591,26 @@ impl SettingsForm {
                     note(
                         ui,
                         "A photo from June stays dated June here, and a file sent to a phone keeps its date there.",
+                    );
+                });
+                row(ui, "send_later", |ui| {
+                    ui.checkbox(
+                        &mut e.send_later,
+                        "a file for a phone or computer that is away waits for it",
+                    );
+                    note(
+                        ui,
+                        "It goes when the device connects, within a week. Files shows what waits, each with Cancel; turning this off ends them.",
+                    );
+                });
+                row(ui, "recent_files", |ui| {
+                    ui.checkbox(
+                        &mut e.recent_files,
+                        "the phone's Files opens with the files last worked with here",
+                    );
+                    note(
+                        ui,
+                        "At most 8, from this system's own recent list, and only those in your home folder that the phone may open anyway.",
                     );
                 });
                 row(ui, "transfer_keep_hours", |ui| {
@@ -1682,12 +1716,15 @@ impl SettingsForm {
                         });
                 });
                 row(ui, "input_idle_secs", |ui| {
-                    ui.add_enabled(
-                        e.input_control == InputControlMode::One,
-                        egui::DragValue::new(&mut e.input_idle_secs)
-                            .range(3..=120)
-                            .suffix(" s without input"),
-                    );
+                    let one = e.input_control == InputControlMode::One;
+                    ui.add_enabled_ui(one, |ui| {
+                        crate::widgets::number(
+                            ui,
+                            &mut e.input_idle_secs,
+                            3..=120,
+                            "s without input",
+                        );
+                    });
                 });
                 row(ui, "clipboard_push", |ui| {
                     ui.checkbox(
@@ -1756,10 +1793,11 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "clipboard_history", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.clipboard_history)
-                            .range(0..=pocketdesk_core::local::clip_history::MAX_ENTRIES)
-                            .suffix(" texts"),
+                    crate::widgets::number(
+                        ui,
+                        &mut e.clipboard_history,
+                        0..=pocketdesk_core::local::clip_history::MAX_ENTRIES,
+                        "texts",
                     );
                     note(
                         ui,
@@ -1846,6 +1884,62 @@ impl SettingsForm {
                         );
                     });
                 }
+                if drawn_here("window_hotkey") {
+                    row(ui, "window_hotkey", |ui| {
+                        ui.add(
+                            crate::widgets::field(&mut e.window_hotkey)
+                                .hint_text("win+shift+w")
+                                .desired_width(140.0),
+                        );
+                        let text = e.window_hotkey.trim();
+                        let same = |other: &str| text.eq_ignore_ascii_case(other.trim());
+                        if !text.is_empty() && (same(&e.clipboard_hotkey) || same(&e.typing_hotkey))
+                        {
+                            ui.label(
+                                egui::RichText::new(
+                                    "The same key as another one here: give each its own.",
+                                )
+                                .color(crate::theme::bad(ui)),
+                            );
+                        }
+                        let status =
+                            pocketdesk_core::local::paths::state_dir()
+                                .ok()
+                                .and_then(|dir| {
+                                    pocketdesk_desktop::hotkey::read_status_from(
+                                        &dir,
+                                        pocketdesk_desktop::hotkey::WINDOW_STATUS_FILE,
+                                    )
+                                });
+                        if let Some(words) =
+                            pocketdesk_desktop::hotkey::window_status_words(text, status.as_ref())
+                        {
+                            note(ui, words);
+                        }
+                        if !text.is_empty() && pocketdesk_desktop::hotkey::parse(text).is_none() {
+                            ui.label(
+                                egui::RichText::new(
+                                    "Ctrl, Alt or Win, then a letter, a digit, F1 to F12 or an arrow, joined by +.",
+                                )
+                                .color(crate::theme::bad(ui)),
+                            );
+                        }
+                        note(
+                            ui,
+                            "Pressed anywhere, offers the window in front to the phone: a tap on its notification opens a session with that window alone. The phone needs \"Phone actions\" on the Devices page. On Windows, Hyprland and Sway, with the tray program (pocketdesk-tray) running. Empty is off.",
+                        );
+                    });
+                }
+                row(ui, "phone_terminal", |ui| {
+                    ui.checkbox(
+                        &mut e.phone_terminal,
+                        "a phone allowed to run commands may open a terminal here",
+                    );
+                    note(
+                        ui,
+                        "Your own shell, on the phone's screen: it can do whatever you can here. The phone also needs \"Run commands\" on the Devices page, which is off until you turn it on. It ends with the phone's link, and at once when either is turned off.",
+                    );
+                });
                 // Windows, and Linux through MPRIS (N10).
                 if drawn_here("phone_media_controls") {
                     row(ui, "phone_media_controls", |ui| {
@@ -1892,11 +1986,7 @@ impl SettingsForm {
                 // row stayed Windows-only after it).
                 if drawn_here("away_lock_minutes") {
                     row(ui, "away_lock_minutes", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.away_lock_minutes)
-                                .range(2..=60)
-                                .suffix(" min"),
-                        );
+                        crate::widgets::number(ui, &mut e.away_lock_minutes, 2..=60, "min");
                         note(
                             ui,
                             "How long a phone with \"Lock this computer when it leaves\" on (Devices) must be gone, with nobody at the keyboard or mouse, before this computer locks. A sleeping phone can drop its link, so it can lock while you read.",
@@ -1959,11 +2049,7 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "phone_approves_timeout_secs", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.phone_approves_timeout_secs)
-                                .range(5..=60)
-                                .suffix(" s"),
-                        );
+                        crate::widgets::number(ui, &mut e.phone_approves_timeout_secs, 5..=60, "s");
                         note(
                             ui,
                             "How long a request waits for the phone before the password prompt.",
@@ -2136,11 +2222,7 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "kept_folders_cap_gb", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.kept_folders_cap_gb)
-                            .range(0..=100_000)
-                            .suffix(" GB"),
-                    );
+                    crate::widgets::number(ui, &mut e.kept_folders_cap_gb, 0..=100_000, "GB");
                     note(
                         ui,
                         "All kept folders together. A file that would pass it is refused and the Files page says so; 0 means no limit.",
@@ -2385,10 +2467,11 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "notifications_per_minute", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.notifications_per_minute)
-                            .range(1..=600)
-                            .suffix(" a minute"),
+                    crate::widgets::number(
+                        ui,
+                        &mut e.notifications_per_minute,
+                        1..=600,
+                        "a minute",
                     );
                 });
                 // P3: phones' notifications held at times of the owner's.
@@ -2545,11 +2628,7 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "sms_keep", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.sms_keep)
-                            .range(50..=100_000)
-                            .suffix(" texts"),
-                    );
+                    crate::widgets::number(ui, &mut e.sms_keep, 50..=100_000, "texts");
                 });
             }
             Section::Wake => {
@@ -2576,17 +2655,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "wake_port", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.wake_port)
-                            .range(0..=65535)
-                            .custom_formatter(|n, _| {
-                                if n == 0.0 {
-                                    "none".to_string()
-                                } else {
-                                    format!("{n}")
-                                }
-                            }),
-                    );
+                    let unit = if e.wake_port == 0 { "none" } else { "" };
+                    crate::widgets::number(ui, &mut e.wake_port, 0..=65535, unit);
                     note(
                         ui,
                         "To wake it from outside, forward this UDP port on the router to this computer's address. \
@@ -2668,10 +2738,11 @@ impl SettingsForm {
                                     .hint_text("command"),
                             );
                             ui.checkbox(&mut task.ask, "ask first");
-                            ui.add(
-                                egui::DragValue::new(&mut task.deadline_secs)
-                                    .range(1..=MAX_DEADLINE_SECS)
-                                    .suffix(" s"),
+                            crate::widgets::number(
+                                ui,
+                                &mut task.deadline_secs,
+                                1..=MAX_DEADLINE_SECS,
+                                "s",
                             )
                             .on_hover_text("Stopped if still running after this.");
                             if ui.small_button("Remove").clicked() {
@@ -3602,8 +3673,20 @@ fn quiet_problem(config: &Config) -> Option<&'static str> {
 
 /// A row's note, small and quiet.
 pub(crate) fn note(ui: &mut egui::Ui, text: impl Into<String>) {
-    ui.label(RichText::new(text.into()).small().weak());
+    let text = RichText::new(text.into()).small().weak();
+    if ui.layout().is_vertical() {
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(NOTE_WIDTH));
+            ui.label(text);
+        });
+    } else {
+        ui.label(text);
+    }
 }
+
+/// The widest a note's lines run: small text across a whole window is hard to
+/// follow from one line to the next.
+const NOTE_WIDTH: f32 = 520.0;
 
 /// `[hooks]` as the text box shows it.
 fn hooks_text(hooks: &std::collections::BTreeMap<String, String>) -> String {
@@ -3641,6 +3724,18 @@ fn parse_hooks(text: &str) -> (std::collections::BTreeMap<String, String>, Vec<S
 #[cfg(test)]
 mod tests {
     /// J2: a row shows when every word is in its name or its key.
+    /// A note's lines stay short however wide the window is.
+    #[test]
+    fn a_note_wraps_at_its_width_in_a_wide_window() {
+        use egui_kittest::kittest::Queryable;
+        let text = "One long explanation of a setting. ".repeat(12);
+        let harness = egui_kittest::Harness::builder()
+            .with_size([1400.0, 300.0])
+            .build_ui(|ui| note(ui, text.clone()));
+        let width = harness.get_by_label(&text).rect().width();
+        assert!(width > 400.0 && width <= NOTE_WIDTH, "{width}");
+    }
+
     #[test]
     fn a_search_finds_a_row_by_its_name_or_its_key() {
         use super::{matches, row_shown};

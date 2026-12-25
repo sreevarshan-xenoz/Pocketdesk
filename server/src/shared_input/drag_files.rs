@@ -572,6 +572,7 @@ mod tests {
             sent_unix: 0,
             state,
             note: None,
+            later: false,
         }
     }
 

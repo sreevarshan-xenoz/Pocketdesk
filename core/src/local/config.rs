@@ -81,6 +81,21 @@ pub struct Config {
     /// from, and sent files carry theirs (K1). On by default.
     #[serde(default = "default_true")]
     pub keep_file_dates: bool,
+    /// A file sent to a phone or computer that is away waits, up to a week,
+    /// and goes when it connects; off, only one connected can be chosen. On
+    /// by default: a file waits only where the owner chose a device shown
+    /// as away.
+    #[serde(default = "default_true")]
+    pub send_later: bool,
+    /// The phone's Files opens with the files last worked with here, as the
+    /// system lists them, of those it may browse to. On by default: it shows
+    /// nothing the phone could not already open.
+    #[serde(default = "default_true")]
+    pub recent_files: bool,
+    /// A phone allowed to run commands may open a terminal here: a shell of
+    /// the owner's, on the phone's screen. Off by default.
+    #[serde(default)]
+    pub phone_terminal: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -392,6 +407,11 @@ pub struct Config {
     /// M4 part 2), through the tray program on Windows. Empty is off.
     #[serde(default)]
     pub typing_hotkey: String,
+    /// The key that shows the window in front on the phone: it gets a
+    /// notification that opens a session with that window alone. Written as
+    /// `clipboard_hotkey`; empty is off.
+    #[serde(default)]
+    pub window_hotkey: String,
     /// Show a phone's player in this computer's own media controls (K7):
     /// Windows' volume flyout and media keys, or an MPRIS player on Linux
     /// (N10), through the tray program.
@@ -892,6 +912,9 @@ impl Default for Config {
             internet_files: true,
             bluetooth_fallback: true,
             keep_file_dates: true,
+            send_later: true,
+            recent_files: true,
+            phone_terminal: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -954,6 +977,7 @@ impl Default for Config {
             clipboard_never_like: Vec::new(),
             clipboard_hotkey: String::new(),
             typing_hotkey: String::new(),
+            window_hotkey: String::new(),
             phone_media_controls: false,
             phone_drive: false,
             phone_drive_write: true,
@@ -1200,6 +1224,9 @@ impl Config {
         "internet_files",
         "bluetooth_fallback",
         "keep_file_dates",
+        "send_later",
+        "recent_files",
+        "phone_terminal",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",
@@ -1253,6 +1280,7 @@ impl Config {
         "received_images_clipboard",
         "clipboard_hotkey",
         "typing_hotkey",
+        "window_hotkey",
         "phone_media_controls",
         "computer_clipboard",
         "nearby_pairing",
@@ -1516,6 +1544,80 @@ mod tests {
         let config = Config::load_from(std::path::Path::new(example))
             .unwrap_or_else(|e| panic!("config.toml.example does not read: {e}"));
         assert_eq!(config.video_quality, VideoQualityPreset::Balanced);
+    }
+
+    /// Every setting is in config.toml.example, each at its default but the few
+    /// given as an example: someone with no desktop app has no other list.
+    #[test]
+    fn the_example_config_names_every_setting_at_its_default() {
+        let example = include_str!("../../../config.toml.example");
+        // Those left out of a saved file while unset, given a value here.
+        let all = Config {
+            mic_relay_device: Some(String::new()),
+            computer_view_mic_device: Some(String::new()),
+            relay_urls: vec![String::new()],
+            ..Config::default()
+        };
+        let all = toml::Value::try_from(all).unwrap();
+        let (mut settings, mut missing) = (String::new(), Vec::new());
+        for key in all.as_table().unwrap().keys() {
+            let set = format!("{key} = ");
+            let line = example
+                .lines()
+                .map(|line| line.strip_prefix("# ").unwrap_or(line))
+                .find(|line| line.starts_with(&set));
+            let table = [format!("# [{key}]\n"), format!("# [[{key}]]\n")];
+            match line {
+                Some(line) => settings += &format!("{line}\n"),
+                None if table.iter().any(|t| example.contains(t.as_str())) => {}
+                None => missing.push(key),
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "not in config.toml.example: {missing:?}"
+        );
+        let read: Config = toml::from_str(&settings).expect("every line reads");
+        let (read, default) = (
+            toml::Value::try_from(read).unwrap(),
+            toml::Value::try_from(Config::default()).unwrap(),
+        );
+        let mut differ: Vec<&str> = all
+            .as_table()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .filter(|key| read.get(key) != default.get(key))
+            .collect();
+        differ.sort_unstable();
+        assert_eq!(
+            differ,
+            [
+                "computer_view_mic_device",
+                "home_assistant",
+                "mic_relay_device",
+                "mqtt_broker",
+                "mqtt_user",
+                "relay_urls",
+                "shared_input",
+                "shared_input_lock_programs",
+                "shared_input_sound",
+            ],
+            "only the examples are not the default"
+        );
+        // The tables read too, uncommented as they stand.
+        let tables = example.split("# [hooks]").nth(1).unwrap();
+        let tables: String = format!("# [hooks]{tables}")
+            .lines()
+            .map(|line| line.strip_prefix("# ").unwrap_or(line))
+            .filter(|line| line.starts_with('[') || line.contains(" = "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let read: Config = toml::from_str(&tables).expect("the tables read");
+        assert_eq!(read.tasks[0].deadline_secs, 600);
+        assert_eq!((read.deck.len(), read.deck_pages.len()), (1, 1));
+        assert_eq!((read.hooks.len(), read.phone_command.len()), (1, 1));
+        assert!(super::super::events::KINDS.contains(&read.hooks.keys().next().unwrap().as_str()));
     }
 
     #[test]

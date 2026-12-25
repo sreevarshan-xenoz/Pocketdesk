@@ -135,7 +135,7 @@ pub(crate) const PERMISSIONS: [(Capability, &str, &str); 26] = [
     (
         Capability::Exec,
         "Run commands",
-        "Run any command line on this computer. Off unless you turn it on.",
+        "Run any command line on this computer, and open a terminal here with \"Terminal on the phone\" on in Settings. Off unless you turn it on.",
     ),
     (
         Capability::Notifications,
@@ -474,6 +474,8 @@ pub struct PocketdeskApp {
     /// Loaded when the Settings tab opens; an unreadable file is shown, not
     /// overwritten.
     settings: Option<Result<SettingsForm, String>>,
+    /// Save was asked for in the last pass, and is done in this one.
+    settings_save_asked: bool,
     /// What "Find a setting" holds (J2).
     settings_query: String,
     /// A start or restart running off the UI thread.
@@ -608,6 +610,7 @@ impl PocketdeskApp {
             pair: PairView::default(),
             direct_link: Default::default(),
             settings: None,
+            settings_save_asked: false,
             settings_query: String::new(),
             job: None,
             started_at: None,
@@ -920,6 +923,8 @@ impl PocketdeskApp {
 
     fn refresh(&mut self) {
         self.snapshot = model::snapshot(&self.state_dir, now_unix());
+        self.config = Config::load().ok();
+        self.snapshot.send_later = self.config.as_ref().is_some_and(|c| c.send_later);
         let requests = pocketdesk_core::local::tasks::read_requests(&self.state_dir, now_unix());
         self.answered_tasks
             .retain(|id| requests.iter().any(|r| &r.id == id));
@@ -927,7 +932,6 @@ impl PocketdeskApp {
             .into_iter()
             .filter(|r| !self.answered_tasks.contains(&r.id))
             .collect();
-        self.config = Config::load().ok();
         let asked = pocketdesk_core::local::computers::read(&self.state_dir).nearby_in;
         self.nearby_new |= self.nearby_prompt.update(asked);
         if self.tab == Tab::Status {
@@ -2365,6 +2369,7 @@ impl PocketdeskApp {
                         crate::phone_hotspot::asked_words(&who, join.as_deref())
                     }
                     PhoneAction::HotspotOff => format!("Asked {who} to turn its hotspot off."),
+                    PhoneAction::Window => format!("Offered the window in front to {who}."),
                 }),
                 Err(e) => Err(format!("Could not ask {who}: {e}")),
             },
@@ -3754,6 +3759,7 @@ impl PocketdeskApp {
         let Some(Ok(form)) = &mut self.settings else {
             return;
         };
+        let asked = std::mem::take(&mut self.settings_save_asked);
         if !form.shows_save_bar() {
             return;
         }
@@ -3770,7 +3776,14 @@ impl PocketdeskApp {
                 egui::Key::S,
             ))
         });
-        if save {
+        // Saved in the next pass: a number still being typed takes its value
+        // first.
+        if save && !asked {
+            crate::widgets::leave_number(ui.ctx());
+            self.settings_save_asked = true;
+            ui.ctx().request_repaint();
+        }
+        if asked {
             // D3: the history turned off is emptied at once.
             let history_off = form.turns_history_off();
             match Config::path() {
@@ -4170,6 +4183,10 @@ impl PocketdeskApp {
                 return;
             }
         };
+        // Only devices that are away can be asked about: none is there.
+        let away = targets
+            .iter()
+            .all(|id| model::away_target_ids(&self.snapshot).contains(id));
         let mut chosen = None;
         let mut all = false;
         let mut cancel = false;
@@ -4178,12 +4195,12 @@ impl PocketdeskApp {
             ui.strong(format!("Send {} to:", dropped_words(&self.dropped)));
             ui.horizontal_wrapped(|ui| {
                 for id in &targets {
-                    if ui.button(model::target_label(&self.snapshot, id)).clicked() {
+                    if ui.button(model::send_label(&self.snapshot, id)).clicked() {
                         chosen = Some(id.clone());
                     }
                 }
                 // P6: every one of them at once.
-                if targets.len() > 1 && ui.button("All of them").clicked() {
+                if targets.len() > 1 && !away && ui.button("All of them").clicked() {
                     all = true;
                 }
                 // Esc in a text box only leaves the box (J5 review).
@@ -4275,11 +4292,14 @@ impl PocketdeskApp {
     /// session, else the first phone that is.
     fn send_target(&self) -> Option<String> {
         let targets = model::send_target_ids(&self.snapshot);
+        let away = model::away_target_ids(&self.snapshot);
         self.send_to
             .as_ref()
-            .filter(|id| targets.contains(id))
+            .filter(|id| targets.contains(id) || away.contains(id))
             .cloned()
             .or_else(|| targets.first().cloned())
+            // None is there: one that is away can still be sent to later.
+            .or_else(|| away.first().cloned())
     }
 
     /// The phones and computers a send goes to, as chosen (P6): the "To"
@@ -4318,6 +4338,8 @@ impl PocketdeskApp {
             }
         };
         let to = model::targets_words(&self.snapshot, &devices);
+        let away = model::away_target_ids(&self.snapshot);
+        let waits = devices.iter().any(|d| away.contains(d));
         let left = if gone.is_empty() {
             String::new()
         } else {
@@ -4330,7 +4352,7 @@ impl PocketdeskApp {
         let mut failed = Vec::new();
         for device in &devices {
             for path in &paths {
-                match model::queue_send(&self.state_dir, device, path, now_unix()) {
+                match self.queue_for(device, path) {
                     Ok(name) if paths.len() == 1 => what = name,
                     Ok(_) => {}
                     Err(e) if devices.len() == 1 && paths.len() == 1 => {
@@ -4355,7 +4377,11 @@ impl PocketdeskApp {
         }
         let total = devices.len() * paths.len();
         let them = if total == 1 { "it has" } else { "they have" };
-        self.notice = if failed.is_empty() && gone.is_empty() {
+        self.notice = if failed.is_empty() && gone.is_empty() && waits {
+            crate::notice::Notice::done(format!(
+                "Queued {what} for {to}. What is for one that is away waits, and goes when it connects."
+            ))
+        } else if failed.is_empty() && gone.is_empty() {
             crate::notice::Notice::done(format!(
                 "Queued {what} for {to}: the Sent list says when {them} gone."
             ))
@@ -4371,6 +4397,19 @@ impl PocketdeskApp {
             ))
         };
         self.refreshed = None;
+    }
+
+    /// Queue `path` for `device`: to go now, or when it connects if it is
+    /// away and may be sent to later. The file's name, or why not.
+    fn queue_for(&self, device: &str, path: &std::path::Path) -> Result<String, String> {
+        let later = model::away_target_ids(&self.snapshot)
+            .iter()
+            .any(|a| a == device);
+        if later {
+            model::queue_send_later(&self.state_dir, device, path, now_unix())
+        } else {
+            model::queue_send(&self.state_dir, device, path, now_unix())
+        }
     }
 
     fn send_box(&mut self, ui: &mut egui::Ui) {
@@ -4392,9 +4431,15 @@ impl PocketdeskApp {
             }
             return;
         };
-        let targets = model::send_target_ids(&self.snapshot);
+        let here = model::send_target_ids(&self.snapshot);
+        // Those away come last, each saying it is (deliver later).
+        let targets: Vec<String> = here
+            .iter()
+            .cloned()
+            .chain(model::away_target_ids(&self.snapshot))
+            .collect();
         let mut chosen = device.clone();
-        let label = |id: &str| model::target_label(&self.snapshot, id);
+        let label = |id: &str| model::send_label(&self.snapshot, id);
         ui.horizontal(|ui| {
             ui.label("To");
             egui::ComboBox::from_id_salt("send-to")
@@ -4432,13 +4477,20 @@ impl PocketdeskApp {
                     .map(|(_, name)| name.as_str())
                     .collect();
                 let menu = ui.menu_button(title, |ui| {
-                    let mut every = others.iter().all(|(id, _)| also.contains(id));
-                    if ui.checkbox(&mut every, "All of them").changed() {
-                        *also = if every {
-                            others.iter().map(|(id, _)| id.clone()).collect()
-                        } else {
-                            Vec::new()
-                        };
+                    // Those connected: a file waits only for a device
+                    // ticked by itself.
+                    let there: Vec<String> = others
+                        .iter()
+                        .filter(|(id, _)| here.contains(id))
+                        .map(|(id, _)| id.clone())
+                        .collect();
+                    let mut every = there.iter().all(|id| also.contains(id));
+                    if !there.is_empty() && ui.checkbox(&mut every, "All of them").changed() {
+                        // One away that is ticked by itself stays so.
+                        also.retain(|id| !there.contains(id));
+                        if every {
+                            also.extend(there);
+                        }
                     }
                     for (id, name) in &others {
                         let mut on = also.contains(id);
@@ -4526,6 +4578,13 @@ impl PocketdeskApp {
             }
         });
         if let Some(url) = link {
+            // A link is not kept: its phone has to be there.
+            if model::away_target_ids(&self.snapshot).contains(&device) {
+                self.notice = crate::notice::Notice::error(
+                    "Only files wait for a device to connect: send the link once it has.",
+                );
+                return;
+            }
             // A link opens on a phone; another computer or a KDE Connect
             // device takes files (2h, T6).
             if self
@@ -4609,17 +4668,22 @@ impl PocketdeskApp {
                 }
             });
         if let Some((id, name)) = cancel {
-            self.notice = match pocketdesk_core::local::transfers::request_cancel(
-                &self.state_dir,
-                &id,
-                now_unix(),
-            ) {
-                // Short: the row goes once it stops (C1 review).
-                Ok(_) => crate::notice::Notice::done(format!("Cancel asked for {name}.")),
-                Err(e) => crate::notice::Notice::error(format!("Could not cancel {name}: {e}")),
-            };
+            self.cancel_transfer(&id, &name);
         }
         ui.add_space(12.0);
+    }
+
+    /// Ask the server to stop the transfer, or the waiting send, `id`.
+    fn cancel_transfer(&mut self, id: &str, name: &str) {
+        self.notice = match pocketdesk_core::local::transfers::request_cancel(
+            &self.state_dir,
+            id,
+            now_unix(),
+        ) {
+            // Short: the row goes once it stops (C1 review).
+            Ok(_) => crate::notice::Notice::done(format!("Cancel asked for {name}.")),
+            Err(e) => crate::notice::Notice::error(format!("Could not cancel {name}: {e}")),
+        };
     }
 
     fn sent_list(&mut self, ui: &mut egui::Ui) {
@@ -4628,8 +4692,13 @@ impl PocketdeskApp {
         }
         crate::theme::section(ui, "Sent");
         let now = now_unix();
-        let targets = model::send_target_ids(&self.snapshot);
+        // One that is away takes it later.
+        let targets: Vec<String> = model::send_target_ids(&self.snapshot)
+            .into_iter()
+            .chain(model::away_target_ids(&self.snapshot))
+            .collect();
         let mut again = None;
+        let mut cancel = None;
         // A block a row, wrapping at a narrow width (I3), as Devices' are.
         // UX 4: a card each, its dot saying how it went.
         for file in &self.snapshot.sent {
@@ -4639,7 +4708,7 @@ impl PocketdeskApp {
                         ui,
                         match file.state {
                             SentState::Sent => crate::theme::GOOD,
-                            SentState::Offered => crate::theme::MUTED,
+                            SentState::Offered | SentState::Waiting => crate::theme::MUTED,
                             SentState::Failed(_) => crate::theme::BAD,
                         },
                     );
@@ -4660,6 +4729,16 @@ impl PocketdeskApp {
                         .map(|n| format!(" · {n}"))
                         .unwrap_or_default();
                     match &file.state {
+                        SentState::Waiting => {
+                            ui.label("waiting for it to connect");
+                            if ui
+                                .button("Cancel")
+                                .on_hover_text("Do not send it")
+                                .clicked()
+                            {
+                                cancel = Some((file.id.clone(), file.name.clone()));
+                            }
+                        }
                         SentState::Offered => {
                             // U3: the row says to whom; a computer or a KDE
                             // device takes files too.
@@ -4692,14 +4771,12 @@ impl PocketdeskApp {
                 }
             });
         }
+        if let Some((id, name)) = cancel {
+            self.cancel_transfer(&id, &name);
+        }
         if let Some((device, path)) = again {
             self.notice = crate::notice::Notice::outcome(
-                match model::queue_send(
-                    &self.state_dir,
-                    &device,
-                    std::path::Path::new(&path),
-                    now_unix(),
-                ) {
+                match self.queue_for(&device, std::path::Path::new(&path)) {
                     Ok(name) => Ok(format!(
                         "Queued {name} again for {}.",
                         model::target_label(&self.snapshot, &device)

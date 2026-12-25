@@ -37,6 +37,9 @@ object Prefs {
     private const val KEY_TELL_OTHER_APPS = "tell_other_apps"
     private const val KEY_OTHERS_RUN_TASKS = "others_run_tasks"
     private const val KEY_LINKS_FROM_COMPUTER = "links_from_computer"
+    private const val KEY_TERMINAL = "terminal"
+    private const val KEY_RECENT_FILES = "recent_files"
+    private const val KEY_WINDOWS_FROM_COMPUTER = "windows_from_computer"
     private const val KEY_COMPUTER_ALERTS = "computer_alerts"
     private const val KEY_PEEK = "peek_on_home"
     private const val KEY_OFFER_MY_COMPUTERS = "offer_my_computers"
@@ -292,6 +295,37 @@ object Prefs {
 
     fun setLinksFromComputer(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_LINKS_FROM_COMPUTER, enabled) }
+        bump()
+    }
+
+    /**
+     * Whether the computer's window in front, when it offers it, is shown as
+     * a notification that opens a session with that window alone. On by default.
+     */
+    fun windowsFromComputer(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_WINDOWS_FROM_COMPUTER, true)
+
+    fun setWindowsFromComputer(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_WINDOWS_FROM_COMPUTER, enabled) }
+        bump()
+    }
+
+    /** Whether "Files on the computer" opens with the files last worked with there. On by default. */
+    fun recentFiles(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_RECENT_FILES, true)
+
+    fun setRecentFiles(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_RECENT_FILES, enabled) }
+        bump()
+    }
+
+    /**
+     * Whether "Run a command" offers a terminal on the computer. On by
+     * default: the computer has its own two switches, both off.
+     */
+    fun terminal(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_TERMINAL, true)
+
+    fun setTerminal(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_TERMINAL, enabled) }
         bump()
     }
 

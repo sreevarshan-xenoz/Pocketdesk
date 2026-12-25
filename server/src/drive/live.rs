@@ -234,6 +234,7 @@ impl Phones for LivePhones {
                 sent_unix: pocketdesk_core::local::pin::now_unix(),
                 state: pocketdesk_core::local::sent::SentState::Offered,
                 note: None,
+                later: false,
             };
             // Off the runtime: on Windows a replace can wait up to about
             // half a second for another program's handle on the file.

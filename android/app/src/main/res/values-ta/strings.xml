@@ -110,7 +110,6 @@
     <string name="language">மொழி</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN இணைப்பு (iroh)</string>
     <string name="wan_link_direct">WAN · நேரடி</string>
     <string name="wan_link_punching">WAN · துளையிடிறது…</string>
     <string name="wan_link_relayed">WAN · ரிலே வழி — சேமிவுத் தரம் (கீழே மாற்றவும்)</string>
@@ -199,6 +198,10 @@
     <string name="screen_chip">திரை %1$d, %2$d×%3$d</string>
     <string name="files_up">மேலே</string>
     <string name="files_empty">இந்தக் கோப்புறை காலியாக உள்ளது.</string>
+    <string name="files_recent">கணினியில் சமீபத்தியவை</string>
+    <string name="files_all">அனைத்தும்</string>
+    <string name="settings_recent_files">கணினியின் சமீபத்திய கோப்புகள்</string>
+    <string name="settings_recent_files_summary">கணினியில் உள்ள கோப்புகள், நீங்கள் அங்கு கடைசியாக வேலை செய்த கோப்புகளுடன் திறக்கும்</string>
     <string name="files_truncated">இந்தக் கோப்புறையின் முதல் உருப்படிகள் மட்டுமே காட்டப்படுகின்றன; முழுவதும் பட்டியலிட இது மிகப் பெரியது.</string>
     <string name="files_download_title">%1$s ஐப் பதிவிறக்கவா?</string>
     <string name="files_download_text">%1$s, கணினிகளிலிருந்து வரும் கோப்புகள் செல்லும் இடத்தில் சேமிக்கப்படும்.</string>
@@ -579,6 +582,11 @@
     <string name="dial_from_computer_text">%1$s இலிருந்து: டயலரைத் திறக்கத் தட்டவும்</string>
     <string name="settings_links_from_computer">கணினியிலிருந்து இணைப்புகள்</string>
     <string name="settings_links_from_computer_summary">கணினி அனுப்பும் இணைப்பு, அதைத் திறக்கும் அறிவிப்பாகக் காட்டப்படும். அணைத்தால்: அத்தகைய இணைப்புகள் கைவிடப்படும்</string>
+    <string name="settings_windows_from_computer">கணினியிலிருந்து சாளரங்கள்</string>
+    <string name="settings_windows_from_computer_summary">கணினி உங்களுக்குக் காட்டும் சாளரம், அந்தச் சாளரத்தை மட்டும் கொண்ட அமர்வைத் திறக்கும் அறிவிப்பாக வரும். அணைத்தால்: அத்தகைய சாளரங்கள் கைவிடப்படும்</string>
+    <string name="window_offer_untitled">உங்கள் கணினியில் ஒரு சாளரம்</string>
+    <string name="window_offer_text">%1$s இல். இந்தச் சாளரத்தை மட்டும் பார்க்கவும் பயன்படுத்தவும் தட்டவும்</string>
+    <string name="window_offer_gone">அந்தச் சாளரம் இப்போது திறந்திருக்கவில்லை</string>
     <string name="channel_questions">கணினியிலிருந்து கேள்விகள்</string>
     <string name="ask_from_computer">%1$s இடமிருந்து ஒரு கேள்வி</string>
     <string name="ask_waits_until">இது %1$s வரை காத்திருக்கும்.</string>
@@ -860,6 +868,17 @@
     <string name="command_done">முடிந்தது (வெளியேறு குறியீடு %1$d)</string>
     <string name="command_stopped">ஒரு நிமிட வரம்பில் நிறுத்தப்பட்டது</string>
     <string name="command_not_run">இயங்கவில்லை, அல்லது பதில் இல்லை: %1$s</string>
+    <string name="terminal_open">முனையத்தைத் திற</string>
+    <string name="terminal_open_summary">உங்கள் சொந்த ஷெல், முழு மொபைல் திரையிலும். கணினியின் அமைப்புகளிலும் \"Terminal on the phone\" இயக்கத்தில் இருக்க வேண்டும்</string>
+    <string name="terminal_title">%1$s-இல் முனையம்</string>
+    <string name="terminal_paste">ஒட்டு</string>
+    <string name="terminal_keyboard">விசைப்பலகையைக் காட்டு</string>
+    <string name="terminal_close">முனையத்தை மூடு</string>
+    <string name="terminal_again">மீண்டும் திற</string>
+    <string name="terminal_ended">முனையம் முடிந்தது</string>
+    <string name="terminal_link_lost">கணினியுடனான இணைப்பு முடிந்தது, முனையமும் முடிந்தது</string>
+    <string name="settings_terminal">கணினியில் ஒரு முனையம்</string>
+    <string name="settings_terminal_summary">\"கட்டளையை இயக்கு\" அங்குள்ள உங்கள் சொந்த ஷெல்லையும் முழு மொபைல் திரையில் வழங்கும்</string>
     <string name="card_menu_on_computer">கணினியில்</string>
     <string name="card_menu_from_phone">இந்தத் தொலைபேசியிலிருந்து</string>
     <string name="card_menu_manage">நிர்வகி</string>
@@ -1055,6 +1074,16 @@
     <string name="peek_no_screen">கணினியால் அதன் திரையின் படத்தை எடுக்க முடியவில்லை.</string>
     <string name="peek_not_allowed">இந்த ஃபோன் கணினியை எட்டிப் பார்க்க அனுமதி இல்லை. கணினியில் உள்ள Pocketdesk இல் (சாதனங்கள்) இதற்கு இந்தத் திரையை எட்டிப் பார் என்பதை இயக்கவும்.</string>
     <string name="peek_failed">எட்டிப் பார்க்க முடியவில்லை: %1$s</string>
+    <string name="peek_get_text">உரையைப் பெறு</string>
+    <string name="peek_reading">கணினி அதன் திரையைப் படிக்கிறது…</string>
+    <string name="peek_words">திரையில் உள்ள உரை</string>
+    <string name="peek_copy_all">அனைத்தையும் நகலெடு</string>
+    <string name="peek_code">திரையில் உள்ள குறியீடு</string>
+    <string name="peek_open_link">இணைப்பைத் திற</string>
+    <string name="peek_no_reader">உரையைப் படிக்கக் கணினியில் எதுவும் இல்லை. Linux இல், tesseract ஐ ஒரு மொழியுடன் நிறுவவும் (Debian, Ubuntu இல் tesseract-ocr); Windows இல், அமைப்புகளில் உரை அறிதல் உள்ள ஒரு மொழியைச் சேர்க்கவும்.</string>
+    <string name="peek_no_text">திரையில் உரை எதுவும் இல்லை.</string>
+    <string name="peek_not_read">கணினியால் அதன் திரையைப் படிக்க முடியவில்லை. மீண்டும் முயலவும்.</string>
+    <string name="peek_old">திரையில் உள்ள உரையைப் பெறக் கணினியில் உள்ள Pocketdesk ஐப் புதுப்பிக்கவும்.</string>
     <string name="settings_peek">கணினியை எட்டிப் பார்</string>
     <string name="settings_peek_summary">முகப்பில் ஒவ்வொரு கணினியின் மெனுவிலும் உள்ள எட்டிப் பார், அமர்வு இல்லாமல் அதன் திரையை ஒரே படமாகக் காட்டும். ஒவ்வொரு கணினியும் இந்த ஃபோனுக்கு முதலில் அனுமதிக்க வேண்டும். படம் ஃபோனில் சேமிக்கப்படாது</string>
     <string name="note_to_computer_label">கணினிக்குக் குறிப்பு</string>

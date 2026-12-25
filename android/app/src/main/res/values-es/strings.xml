@@ -110,7 +110,6 @@
     <string name="language">Idioma</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN link (iroh)</string>
     <string name="wan_link_direct">WAN · directa</string>
     <string name="wan_link_punching">WAN · perforando…</string>
     <string name="wan_link_relayed">WAN · retransmitida — calidad de bajo ancho de banda (anulación abajo)</string>
@@ -201,6 +200,10 @@
     <string name="screen_chip">Pantalla %1$d, %2$d×%3$d</string>
     <string name="files_up">Subir</string>
     <string name="files_empty">Esta carpeta está vacía.</string>
+    <string name="files_recent">Recientes en el equipo</string>
+    <string name="files_all">Todo</string>
+    <string name="settings_recent_files">Archivos recientes del equipo</string>
+    <string name="settings_recent_files_summary">Los archivos del equipo se abren con los últimos con los que trabajaste allí</string>
     <string name="files_truncated">Solo se muestran los primeros elementos de esta carpeta; es demasiado grande para mostrarla entera.</string>
     <string name="files_download_title">¿Descargar %1$s?</string>
     <string name="files_download_text">%1$s, se guarda donde van los archivos de equipos.</string>
@@ -585,6 +588,11 @@
     <string name="dial_from_computer_text">Desde %1$s: toca para abrir el marcador</string>
     <string name="settings_links_from_computer">Enlaces del equipo</string>
     <string name="settings_links_from_computer_summary">Un enlace que envía el equipo aparece como una notificación que lo abre. Desactivado: esos enlaces se descartan</string>
+    <string name="settings_windows_from_computer">Ventanas del equipo</string>
+    <string name="settings_windows_from_computer_summary">Una ventana que el equipo te muestra llega como una notificación que abre una sesión solo con esa ventana. Desactivado: esas ventanas se descartan</string>
+    <string name="window_offer_untitled">Una ventana de tu equipo</string>
+    <string name="window_offer_text">En %1$s. Toca para ver y usar solo esta ventana</string>
+    <string name="window_offer_gone">Esa ventana ya no está abierta</string>
     <string name="channel_questions">Preguntas del equipo</string>
     <string name="ask_from_computer">Una pregunta de %1$s</string>
     <string name="ask_waits_until">Espera hasta las %1$s.</string>
@@ -866,6 +874,17 @@
     <string name="command_done">Terminó (código de salida %1$d)</string>
     <string name="command_stopped">Detenido al llegar al límite de un minuto</string>
     <string name="command_not_run">No se ejecutó o no hubo respuesta: %1$s</string>
+    <string name="terminal_open">Abrir una terminal</string>
+    <string name="terminal_open_summary">Tu propia consola, en todo el teléfono. El equipo también necesita \"Terminal on the phone\" activado en sus Ajustes</string>
+    <string name="terminal_title">Terminal en %1$s</string>
+    <string name="terminal_paste">Pegar</string>
+    <string name="terminal_keyboard">Mostrar el teclado</string>
+    <string name="terminal_close">Cerrar la terminal</string>
+    <string name="terminal_again">Abrir otra vez</string>
+    <string name="terminal_ended">La terminal terminó</string>
+    <string name="terminal_link_lost">El enlace con el equipo terminó, y la terminal con él</string>
+    <string name="settings_terminal">Una terminal en el equipo</string>
+    <string name="settings_terminal_summary">\"Ejecutar un comando\" ofrece también tu propia consola allí, en todo el teléfono</string>
     <string name="card_menu_on_computer">En el equipo</string>
     <string name="card_menu_from_phone">Desde este teléfono</string>
     <string name="card_menu_manage">Administrar</string>
@@ -1065,6 +1084,16 @@
     <string name="peek_no_screen">El equipo no pudo tomar una imagen de su pantalla.</string>
     <string name="peek_not_allowed">Este teléfono no puede echar un vistazo al equipo. Activa Echar un vistazo a esta pantalla para él en Pocketdesk del equipo (Dispositivos).</string>
     <string name="peek_failed">No se pudo echar un vistazo: %1$s</string>
+    <string name="peek_get_text">Obtener su texto</string>
+    <string name="peek_reading">El equipo está leyendo su pantalla…</string>
+    <string name="peek_words">Texto en la pantalla</string>
+    <string name="peek_copy_all">Copiar todo</string>
+    <string name="peek_code">Código en la pantalla</string>
+    <string name="peek_open_link">Abrir enlace</string>
+    <string name="peek_no_reader">El equipo no tiene con qué leer texto. En Linux, instala tesseract con un idioma (tesseract-ocr en Debian y Ubuntu); en Windows, añade en Configuración un idioma con reconocimiento de texto.</string>
+    <string name="peek_no_text">No se encontró texto en la pantalla.</string>
+    <string name="peek_not_read">El equipo no pudo leer su pantalla. Inténtalo de nuevo.</string>
+    <string name="peek_old">Actualiza Pocketdesk en el equipo para obtener el texto de su pantalla.</string>
     <string name="settings_peek">Echar un vistazo al equipo</string>
     <string name="settings_peek_summary">Echar un vistazo, en el menú de cada equipo en Inicio, muestra su pantalla como una sola imagen, sin sesión. Cada equipo debe permitirlo antes para este teléfono. La imagen no se guarda en el teléfono</string>
     <string name="note_to_computer_label">Nota al equipo</string>

@@ -70,6 +70,9 @@ pub struct Snapshot {
     /// what names a row for one that is away (BD4: its id's first
     /// characters did).
     pub paired_computers: Vec<(String, String)>,
+    /// Settings' "Send files later" (deliver later): a file for a device
+    /// that is away may wait for it.
+    pub send_later: bool,
     /// The KDE Connect devices paired with this computer (T6), by id and
     /// name: a file can go to one connected now.
     pub kde_devices: Vec<(String, String)>,
@@ -178,6 +181,8 @@ pub fn snapshot_with(state_dir: &Path, now_unix: u64, running: bool) -> Snapshot
             pocketdesk_core::local::listening::read(state_dir).filter(|l| l.pid == pid)
         });
     Snapshot {
+        // The settings file's, which the app reads beside this.
+        send_later: false,
         listening,
         running,
         now_unix,
@@ -1187,6 +1192,39 @@ pub fn send_target_ids(snapshot: &Snapshot) -> Vec<String> {
         .collect()
 }
 
+/// The phones that may take files and the other computers that are away now,
+/// by id (deliver later): a file for one waits until it connects. Empty with
+/// Settings' "Send files later" off, or no server to keep it. KDE Connect
+/// devices are not among them: the server alone knows when one is there.
+pub fn away_target_ids(snapshot: &Snapshot) -> Vec<String> {
+    if !snapshot.send_later || !snapshot.running {
+        return Vec::new();
+    }
+    snapshot
+        .devices
+        .iter()
+        .filter(|d| !d.takes_files && !d.computer && d.permissions.allows(Capability::Files))
+        .map(|d| d.id.clone())
+        .chain(
+            snapshot
+                .paired_computers
+                .iter()
+                .filter(|c| !snapshot.linked_computers.contains(c))
+                .map(|(id, _)| id.clone()),
+        )
+        .collect()
+}
+
+/// [`target_label`], saying so of one that is away.
+pub fn send_label(snapshot: &Snapshot, id: &str) -> String {
+    let label = target_label(snapshot, id);
+    if away_target_ids(snapshot).iter().any(|a| a == id) {
+        format!("{label}, when it connects")
+    } else {
+        label
+    }
+}
+
 /// How a send target is named: a computer (linked or away, BD4) or a KDE
 /// Connect device by its name, a phone by its name (U3), else by the first
 /// characters of its id.
@@ -1262,7 +1300,7 @@ pub fn targets_for_send(
     snapshot: &Snapshot,
     chosen: &[String],
 ) -> Result<(Vec<String>, Vec<String>), String> {
-    let targets = send_target_ids(snapshot);
+    let mut targets = send_target_ids(snapshot);
     if chosen.is_empty() {
         return targets
             .first()
@@ -1271,6 +1309,8 @@ pub fn targets_for_send(
                 "No phone or computer is connected where files can reach it.".to_string()
             });
     }
+    // One that is away is sent to when it connects, if the owner allows it.
+    targets.extend(away_target_ids(snapshot));
     let go: Vec<String> = targets
         .iter()
         .filter(|t| chosen.contains(t))
@@ -1323,7 +1363,11 @@ pub fn drop_to(snapshot: &Snapshot) -> DropTo {
         .filter(|id| !snapshot.kde_devices.iter().any(|(k, _)| k == id))
         .collect();
     match targets.len() {
-        0 => DropTo::Nobody,
+        // Nobody is there: whom to send to later is always asked.
+        0 => match away_target_ids(snapshot) {
+            away if away.is_empty() => DropTo::Nobody,
+            away => DropTo::Ask(away),
+        },
         1 => DropTo::Send(targets.remove(0)),
         _ => DropTo::Ask(targets),
     }
@@ -1410,6 +1454,18 @@ pub fn queue_send(
     queue_send_request(state_dir, device_id, path, now_unix).map(|(_, name)| name)
 }
 
+/// [`queue_send`], for a device that is away: the server keeps the file
+/// waiting until it connects (deliver later).
+pub fn queue_send_later(
+    state_dir: &Path,
+    device_id: &str,
+    path: &Path,
+    now_unix: u64,
+) -> Result<String, String> {
+    use pocketdesk_core::local::outbox::request_later;
+    leave_send(state_dir, device_id, path, now_unix, request_later).map(|(_, name)| name)
+}
+
 /// [`queue_send`], with the request's id (the sent list names it), and the
 /// name of what goes (PC3: the screen window follows its drop there).
 pub fn queue_send_request(
@@ -1417,6 +1473,20 @@ pub fn queue_send_request(
     device_id: &str,
     path: &Path,
     now_unix: u64,
+) -> Result<(String, String), String> {
+    use pocketdesk_core::local::outbox::request;
+    leave_send(state_dir, device_id, path, now_unix, request)
+}
+
+type Leave =
+    fn(&Path, &str, &str, u64) -> std::io::Result<pocketdesk_core::local::outbox::SendRequest>;
+
+fn leave_send(
+    state_dir: &Path,
+    device_id: &str,
+    path: &Path,
+    now_unix: u64,
+    leave: Leave,
 ) -> Result<(String, String), String> {
     // A file, or a folder the server sends file by file (T6b).
     if !path.is_file() && !path.is_dir() {
@@ -1429,13 +1499,8 @@ pub fn queue_send_request(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.display().to_string());
-    let request = pocketdesk_core::local::outbox::request(
-        state_dir,
-        device_id,
-        &path.display().to_string(),
-        now_unix,
-    )
-    .map_err(|e| format!("Could not queue {name}: {e}"))?;
+    let request = leave(state_dir, device_id, &path.display().to_string(), now_unix)
+        .map_err(|e| format!("Could not queue {name}: {e}"))?;
     Ok((request.id, name))
 }
 
@@ -2840,6 +2905,21 @@ mod tests {
             "one that left is said, the rest go"
         );
         assert!(targets_for_send(&snap, &ids(&["phone-c"])).is_err());
+        // Deliver later: one that is away is sent to as well, and says so.
+        let later = Snapshot {
+            send_later: true,
+            running: true,
+            ..snap.clone()
+        };
+        assert_eq!(
+            targets_for_send(&later, &ids(&["phone-c", "phone-b"])),
+            Ok((ids(&["phone-b", "phone-c"]), vec![]))
+        );
+        assert!(send_label(&later, "phone-c").ends_with(", when it connects"));
+        assert_eq!(
+            send_label(&later, "phone-b"),
+            target_label(&later, "phone-b")
+        );
         assert!(targets_for_send(&Snapshot::default(), &[]).is_err());
         assert_eq!(targets_words(&snap, &ids(&["desk-d"])), "Desk (computer)");
         assert!(
@@ -2866,6 +2946,28 @@ mod tests {
             ..Snapshot::default()
         };
         assert_eq!(drop_to(&one), DropTo::Send("phone-a".to_string()));
+        // Deliver later: with nobody there, one that is away is asked
+        // about, never sent to unasked; one that is there still takes it.
+        let later = |devices: Vec<Device>| Snapshot {
+            devices,
+            send_later: true,
+            running: true,
+            ..Snapshot::default()
+        };
+        let mut no_files = Device {
+            id: "phone-c".to_string(),
+            ..Default::default()
+        };
+        no_files.permissions.set(Capability::Files, false);
+        let both_away = later(vec![one.devices[1].clone(), no_files]);
+        assert_eq!(
+            drop_to(&both_away),
+            DropTo::Ask(vec!["phone-b".to_string()])
+        );
+        assert_eq!(
+            drop_to(&later(one.devices.clone())),
+            DropTo::Send("phone-a".to_string())
+        );
         let computer = Snapshot {
             linked_computers: vec![("desk-b".to_string(), "Desk".to_string())],
             ..Snapshot::default()
@@ -2943,6 +3045,7 @@ mod tests {
                     sent_unix: n,
                     state: SentState::Sent,
                     note: None,
+                    later: false,
                 },
             )
             .unwrap();

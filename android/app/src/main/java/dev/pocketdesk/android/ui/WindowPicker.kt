@@ -151,7 +151,7 @@ fun WindowPickerSheet(
             Text(
                 stringResource(R.string.stream_window),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).titled(),
             )
             ListItem(
                 headlineContent = {
@@ -168,7 +168,7 @@ fun WindowPickerSheet(
                         error!!,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 12.dp),
+                        modifier = Modifier.padding(vertical = 12.dp).announced(),
                     )
 
                 listing == null ->

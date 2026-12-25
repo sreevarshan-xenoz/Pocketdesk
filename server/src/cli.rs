@@ -74,6 +74,10 @@ pub enum Commands {
         /// Wait up to this many seconds for the phone to save it
         #[arg(long, value_name = "SECONDS")]
         wait: Option<u64>,
+        /// If the phone or computer is away, keep the file until it connects
+        /// (up to a week; Settings, "Send files later")
+        #[arg(long)]
+        later: bool,
         /// Print the local API's JSON (see docs/local-api.md)
         #[arg(long)]
         json: bool,
@@ -98,6 +102,17 @@ pub enum Commands {
         phone: String,
         /// The number: digits, a + only at the start
         number: String,
+        /// Print the local API's JSON (see docs/local-api.md)
+        #[arg(long)]
+        json: bool,
+    },
+    /// Offer the window in front to a linked phone: its notification opens a
+    /// session with that window alone. Bind it to a key. On Windows, Hyprland
+    /// and Sway. Exit codes: 0 asked, 1 failed, 2 bad arguments, 3 no server
+    /// running
+    Window {
+        /// The phone: its device id, or 6 or more of its first characters
+        phone: String,
         /// Print the local API's JSON (see docs/local-api.md)
         #[arg(long)]
         json: bool,

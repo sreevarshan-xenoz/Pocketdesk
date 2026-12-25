@@ -1,6 +1,6 @@
-//! H3's and N9's keys on Linux (R4), through the desktop's GlobalShortcuts
+//! H3's and N9's keys, and the window's, on Linux (R4), through the desktop's GlobalShortcuts
 //! portal (KDE Plasma 6, GNOME 48 and later, Hyprland's portal): one
-//! session binds both, with the keys Settings names as their preferred
+//! session binds them, with the keys Settings names as their preferred
 //! triggers; the desktop asks its owner once, and may give others. A press
 //! comes as the portal's `Activated` signal. A desktop without the portal
 //! takes no key, and Settings says so. Blocking zbus on threads of its own:
@@ -16,6 +16,7 @@ use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 /// The shortcuts' ids with the portal.
 pub const CLIPBOARD: &str = "send-clipboard";
 pub const TYPING: &str = "type-on-phone";
+pub const WINDOW: &str = "show-window-on-phone";
 
 /// The app id the portal knows this program by, and its desktop file's name.
 const APP_ID: &str = "dev.pocketdesk.Pocketdesk";
@@ -28,11 +29,15 @@ const INTERFACE: &str = "org.freedesktop.portal.GlobalShortcuts";
 /// unanswered one had held every later bind).
 const ANSWER_WITHIN: Duration = Duration::from_secs(120);
 
+/// The keys' texts: the clipboard's, the typing one's and the window's.
+pub type Keys = [Option<String>; 3];
+
 /// What the portal took.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Bound {
     pub clipboard: bool,
     pub typing: bool,
+    pub window: bool,
     /// The desktop has no GlobalShortcuts portal, or it stopped passing
     /// presses on.
     pub unsupported: bool,
@@ -40,12 +45,12 @@ pub struct Bound {
 
 /// The portal's keys for the tray program.
 pub struct PortalKeys {
-    asks: mpsc::Sender<(Option<String>, Option<String>)>,
+    asks: mpsc::Sender<Keys>,
     bound: Arc<Mutex<Bound>>,
 }
 
 impl PortalKeys {
-    /// Start, calling `pressed` with [`CLIPBOARD`] or [`TYPING`] on a press.
+    /// Start, calling `pressed` with [`CLIPBOARD`], [`TYPING`] or [`WINDOW`] on a press.
     pub fn start(pressed: impl Fn(&'static str) + Send + Sync + 'static) -> Self {
         let (asks, wanted) = mpsc::channel();
         let bound = Arc::new(Mutex::new(Bound::default()));
@@ -57,8 +62,8 @@ impl PortalKeys {
     }
 
     /// Bind these keys' texts (empty or unread: none), in place of the last.
-    /// Until the portal answers, neither reads as taken (R4 review).
-    pub fn bind(&self, clipboard: Option<String>, typing: Option<String>) {
+    /// Until the portal answers, none reads as taken (R4 review).
+    pub fn bind(&self, keys: Keys) {
         {
             let mut bound = self.bound.lock().unwrap_or_else(|e| e.into_inner());
             *bound = Bound {
@@ -66,7 +71,7 @@ impl PortalKeys {
                 ..Bound::default()
             };
         }
-        let _ = self.asks.send((clipboard, typing));
+        let _ = self.asks.send(keys);
     }
 
     pub fn bound(&self) -> Bound {
@@ -75,7 +80,7 @@ impl PortalKeys {
 }
 
 fn run(
-    wanted: &mpsc::Receiver<(Option<String>, Option<String>)>,
+    wanted: &mpsc::Receiver<Keys>,
     bound: &Arc<Mutex<Bound>>,
     pressed: Arc<dyn Fn(&'static str) + Send + Sync>,
 ) {
@@ -128,10 +133,11 @@ fn run(
         let shortcuts: Vec<(&'static str, String, &'static str)> = [
             (
                 CLIPBOARD,
-                keys.0.as_deref(),
+                keys[0].as_deref(),
                 "Send the clipboard to the phone",
             ),
-            (TYPING, keys.1.as_deref(), "Type on the phone"),
+            (TYPING, keys[1].as_deref(), "Type on the phone"),
+            (WINDOW, keys[2].as_deref(), "Show this window on the phone"),
         ]
         .into_iter()
         .filter_map(|(id, text, what)| {
@@ -149,6 +155,7 @@ fn run(
                 set(Bound {
                     clipboard: taken.iter().any(|id| id == CLIPBOARD),
                     typing: taken.iter().any(|id| id == TYPING),
+                    window: taken.iter().any(|id| id == WINDOW),
                     unsupported: false,
                 });
             }
@@ -184,6 +191,7 @@ fn presses(
         match id.as_str() {
             CLIPBOARD => pressed(CLIPBOARD),
             TYPING => pressed(TYPING),
+            WINDOW => pressed(WINDOW),
             _ => {}
         }
     }

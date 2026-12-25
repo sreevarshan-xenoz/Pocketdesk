@@ -119,7 +119,6 @@
     <string name="language">Language</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN link (iroh)</string>
     <string name="wan_link_direct">WAN · direct</string>
     <string name="wan_link_punching">WAN · punching…</string>
     <string name="wan_link_relayed">WAN · relayed — bandwidth-saving quality (tap below to override)</string>
@@ -208,6 +207,10 @@
     <string name="screen_chip">Screen %1$d, %2$d×%3$d</string>
     <string name="files_up">Up</string>
     <string name="files_empty">This folder is empty.</string>
+    <string name="files_recent">Recent on the computer</string>
+    <string name="files_all">Everything</string>
+    <string name="settings_recent_files">Recent files from the computer</string>
+    <string name="settings_recent_files_summary">Files on the computer opens with the files you last worked with there</string>
     <string name="files_truncated">Only the first items of this folder are shown; it is too big to list in full.</string>
     <string name="files_download_title">Download %1$s?</string>
     <string name="files_download_text">%1$s, saved where files from computers go.</string>
@@ -588,6 +591,11 @@
     <string name="dial_from_computer_text">From %1$s: tap to open the dialer</string>
     <string name="settings_links_from_computer">Links from the computer</string>
     <string name="settings_links_from_computer_summary">A link the computer sends shows as a notification that opens it. Off: such links are dropped</string>
+    <string name="settings_windows_from_computer">Windows from the computer</string>
+    <string name="settings_windows_from_computer_summary">A window the computer shows you comes as a notification that opens a session with that window alone. Off: such windows are dropped</string>
+    <string name="window_offer_untitled">A window on your computer</string>
+    <string name="window_offer_text">On %1$s. Tap to see and use only this window</string>
+    <string name="window_offer_gone">That window is no longer open</string>
     <string name="channel_questions">Questions from the computer</string>
     <string name="ask_from_computer">A question from %1$s</string>
     <string name="ask_waits_until">It waits until %1$s.</string>
@@ -869,6 +877,17 @@
     <string name="command_done">Ended (exit code %1$d)</string>
     <string name="command_stopped">Stopped at the one-minute limit</string>
     <string name="command_not_run">Not run, or no answer: %1$s</string>
+    <string name="terminal_open">Open a terminal</string>
+    <string name="terminal_open_summary">Your own shell, over the whole phone. The computer needs \"Terminal on the phone\" on in its Settings too</string>
+    <string name="terminal_title">Terminal on %1$s</string>
+    <string name="terminal_paste">Paste</string>
+    <string name="terminal_keyboard">Show the keyboard</string>
+    <string name="terminal_close">Close the terminal</string>
+    <string name="terminal_again">Open again</string>
+    <string name="terminal_ended">The terminal has ended</string>
+    <string name="terminal_link_lost">The link to the computer ended, and the terminal with it</string>
+    <string name="settings_terminal">A terminal on the computer</string>
+    <string name="settings_terminal_summary">\"Run a command\" also offers your own shell there, over the whole phone</string>
     <!-- UX2: the card menu's section headings. -->
     <string name="card_menu_on_computer">On the computer</string>
     <string name="card_menu_from_phone">From this phone</string>
@@ -1066,6 +1085,16 @@
     <string name="peek_no_screen">The computer could not take a still of its screen.</string>
     <string name="peek_not_allowed">This phone may not peek at the computer. Turn on Peek at this screen for it in Pocketdesk on the computer (Devices).</string>
     <string name="peek_failed">Could not peek: %1$s</string>
+    <string name="peek_get_text">Get its text</string>
+    <string name="peek_reading">The computer is reading its screen…</string>
+    <string name="peek_words">Text on the screen</string>
+    <string name="peek_copy_all">Copy all</string>
+    <string name="peek_code">Code on the screen</string>
+    <string name="peek_open_link">Open link</string>
+    <string name="peek_no_reader">The computer has nothing to read text with. On Linux, install tesseract with a language (tesseract-ocr on Debian and Ubuntu); on Windows, add a language with text recognition in Settings.</string>
+    <string name="peek_no_text">No text was found on the screen.</string>
+    <string name="peek_not_read">The computer could not read its screen. Try again.</string>
+    <string name="peek_old">Update Pocketdesk on the computer to get the text on its screen.</string>
     <string name="settings_peek">Peek at the computer</string>
     <string name="settings_peek_summary">Peek in each computer menu on Home shows its screen as one still, with no session. Each computer allows it for this phone first. The still is not saved on the phone</string>
     <string name="note_to_computer_label">Note to computer</string>

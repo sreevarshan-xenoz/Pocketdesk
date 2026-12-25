@@ -38,6 +38,7 @@ mod rates;
 mod remote_devices;
 mod session;
 mod tasks;
+mod terminal;
 mod typing;
 mod unpaired;
 mod wake_helper;
@@ -442,6 +443,22 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchPe
     let address = jstring_to_string(&mut env, &address);
     let path = jstring_to_string(&mut env, &path);
     let json = envelope(RUNTIME.block_on(download::fetch_peek(address, port as u16, path)));
+    to_jstring(&mut env, json)
+}
+
+/// The words on the computer's screen into `path`, as UTF-8 text; a refusal
+/// is its reason alone.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchPeekText(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    path: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let path = jstring_to_string(&mut env, &path);
+    let json = envelope(RUNTIME.block_on(download::fetch_peek_text(address, port as u16, path)));
     to_jstring(&mut env, json)
 }
 
@@ -2104,11 +2121,16 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeListRem
     address: JString<'_>,
     port: jint,
     remote_path: JString<'_>,
+    recent: jboolean,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let remote_path = jstring_to_string(&mut env, &remote_path);
-    let json =
-        envelope(RUNTIME.block_on(api::list_remote_files(address, port as u16, remote_path)));
+    let json = envelope(RUNTIME.block_on(api::list_remote_files(
+        address,
+        port as u16,
+        remote_path,
+        recent != 0,
+    )));
     to_jstring(&mut env, json)
 }
 
@@ -2540,6 +2562,107 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPow
     let action = jstring_to_string(&mut env, &action);
     let json = envelope(RUNTIME.block_on(api::send_power_command(address, port as u16, action)));
     to_jstring(&mut env, json)
+}
+
+/// Open a terminal on the computer: its id.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalOpen(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    cols: jint,
+    rows: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(terminal::open(
+        address,
+        port as u16,
+        cols as u16,
+        rows as u16,
+    )));
+    to_jstring(&mut env, json)
+}
+
+/// Type into a terminal, or paste.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalText(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    text: JString<'_>,
+    paste: jboolean,
+) -> jstring {
+    let id = jstring_to_string(&mut env, &id);
+    let text = jstring_to_string(&mut env, &text);
+    let json = envelope(RUNTIME.block_on(terminal::keys(id, text, paste != 0)));
+    to_jstring(&mut env, json)
+}
+
+/// Press a key in a terminal, by its name; `modifiers` is 1 Ctrl, 2 Alt, 4 Shift.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalKey(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    name: JString<'_>,
+    modifiers: jint,
+) -> jstring {
+    let id = jstring_to_string(&mut env, &id);
+    let name = jstring_to_string(&mut env, &name);
+    let held = |bit: jint| modifiers & bit != 0;
+    let json = envelope(RUNTIME.block_on(terminal::key(id, name, held(1), held(2), held(4))));
+    to_jstring(&mut env, json)
+}
+
+/// The size of a terminal's screen on the phone changed.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalResize(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    cols: jint,
+    rows: jint,
+) -> jstring {
+    let id = jstring_to_string(&mut env, &id);
+    let json = envelope(RUNTIME.block_on(terminal::resize(id, cols as u16, rows as u16)));
+    to_jstring(&mut env, json)
+}
+
+/// Look further up, or down, what a terminal wrote.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalScroll(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    lines: jint,
+) {
+    let id = jstring_to_string(&mut env, &id);
+    terminal::scroll(&id, lines);
+}
+
+/// A terminal's screen as JSON; empty when still as at `version`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalScreen(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+    version: jlong,
+) -> jstring {
+    let id = jstring_to_string(&mut env, &id);
+    let json = terminal::screen_json(&id, version as u64);
+    to_jstring(&mut env, json)
+}
+
+/// End a terminal.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalClose(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+) {
+    let id = jstring_to_string(&mut env, &id);
+    RUNTIME.block_on(terminal::close(id));
 }
 
 /// Run a command line on the computer; its answer as `{"ok": {json}}`.

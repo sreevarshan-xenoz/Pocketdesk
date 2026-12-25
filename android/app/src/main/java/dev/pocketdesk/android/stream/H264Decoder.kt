@@ -132,6 +132,8 @@ class H264Decoder(
      *
      * - `KEY_LOW_LATENCY` (API 30+) drops reordering/buffering delay.
      * - `KEY_PRIORITY` real-time requests the fastest scheduling.
+     * - `KEY_FRAME_RATE` says how fast pictures may come, so the decoder's
+     *   clocks are picked for it rather than for a default of its own (BG4).
      * B-frame-free encoder output (R2#1) is what actually keeps `LOW_LATENCY`
      * honored end to end.
      */
@@ -146,6 +148,7 @@ class H264Decoder(
         }
         // 0 = realtime priority class (highest urgency for the codec scheduler).
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+        format.setInteger(MediaFormat.KEY_FRAME_RATE, STREAM_MAX_FPS)
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_SIZE)
         return format
     }
@@ -471,6 +474,9 @@ class H264Decoder(
         private const val MIME_HEVC = "video/hevc"
         private const val MAX_INPUT_SIZE = 4 * 1024 * 1024
         private const val POLL_TIMEOUT_MS = 50
+
+        /** The most frames a second any of the computer's presets sends. */
+        private const val STREAM_MAX_FPS = 60
         private const val INPUT_TIMEOUT_US = 10_000L
 
         /** Waits for an input buffer before a frame is given up (~50 ms). */

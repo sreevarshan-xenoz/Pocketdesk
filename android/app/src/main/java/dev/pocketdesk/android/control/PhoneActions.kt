@@ -97,10 +97,10 @@ object PhoneActions {
     }
 
     /** The channel of "Tap to open", as N3's. */
-    private const val OPEN_CHANNEL = "opens"
+    internal const val OPEN_CHANNEL = "opens"
 
     /** How long "Tap to open" waits, as N3's. */
-    private const val OPEN_OFFER_MS = 10 * 60_000L
+    internal const val OPEN_OFFER_MS = 10 * 60_000L
 
     /** Android's opt-in to start an app from the background, as N3 sends its opens. */
     @Suppress("DEPRECATION")
@@ -201,6 +201,18 @@ object PhoneActions {
     /** How long an open waits for the screen to be shown first. */
     private const val SHOW_WAIT_MS = 30_000L
 
+    /** The channel an offer to open something posts on. */
+    internal fun makeOpenChannel(context: Context, manager: android.app.NotificationManager) {
+        if (manager.getNotificationChannel(OPEN_CHANNEL) != null) return
+        manager.createNotificationChannel(
+            android.app.NotificationChannel(
+                OPEN_CHANNEL,
+                context.getString(dev.pocketdesk.android.R.string.channel_opens),
+                android.app.NotificationManager.IMPORTANCE_HIGH,
+            ),
+        )
+    }
+
     /**
      * Open [pkg]: through N3's road while the control service is bound
      * (Android lets the app start one from the background then, with its
@@ -218,15 +230,7 @@ object PhoneActions {
         if (service && launchFromService(context, pkg) == AppOpenRule.OPENED) return "opened"
         val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return "not offered"
         if (!manager.areNotificationsEnabled()) return "not offered: notifications are off"
-        if (manager.getNotificationChannel(OPEN_CHANNEL) == null) {
-            manager.createNotificationChannel(
-                android.app.NotificationChannel(
-                    OPEN_CHANNEL,
-                    context.getString(dev.pocketdesk.android.R.string.channel_opens),
-                    android.app.NotificationManager.IMPORTANCE_HIGH,
-                ),
-            )
-        }
+        makeOpenChannel(context, manager)
         val label = runCatching {
             context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString()
         }.getOrDefault(pkg)
@@ -457,6 +461,7 @@ object PhoneActions {
                 contactsPermitted = context.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED,
                 listed = ask.app in listed,
+                windowsOn = Prefs.windowsFromComputer(context),
             )
             if (decision == PhoneActionRule.Decision.DO && !budget.take(SystemClock.elapsedRealtime())) {
                 decision = PhoneActionRule.Decision.TOO_MANY
@@ -522,6 +527,10 @@ object PhoneActions {
                         listing.set(false)
                     }
                 }.start()
+                continue
+            }
+            if (action == PhoneActionRule.Action.WINDOW) {
+                if (own != null) WindowOffers.offer(context, own, ask.front, ask.name)
                 continue
             }
             if (action == PhoneActionRule.Action.OPEN) {

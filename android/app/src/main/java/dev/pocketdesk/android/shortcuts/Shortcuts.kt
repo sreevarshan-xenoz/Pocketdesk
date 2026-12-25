@@ -25,6 +25,9 @@ object Shortcuts {
     /** The paired id of the computer an intent was made for (AZ1). */
     const val EXTRA_PAIRED_ID = "dev.pocketdesk.android.extra.PAIRED_ID"
 
+    /** A connect that shows this window of the computer's alone (its address in the window list). */
+    const val EXTRA_WINDOW = "dev.pocketdesk.android.extra.WINDOW"
+
     /**
      * Open the app on [kind] for the computer at [address], and, once paired,
      * only for that computer, wherever it is then (AZ1).

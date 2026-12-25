@@ -72,6 +72,17 @@ pub(crate) fn receive(body: &serde_json::Value, host: &str, port: u16) {
                 }
             }
         }
+        // The computer's window in front, offered: its address and title.
+        (PhoneAction::Window, _) => {
+            let Some(window) =
+                pocketdesk_core::protocol::phone_action::FrontWindow::from_body(body)
+            else {
+                tracing::warn!("An offered window was dropped: none named");
+                return;
+            };
+            ask["front"] = serde_json::Value::from(window.address);
+            ask["name"] = serde_json::Value::from(window.title);
+        }
         // Apps part 1: the icons the computer keeps (id and version), so
         // only the rest are sent.
         (PhoneAction::Apps, _) => {
@@ -242,5 +253,28 @@ mod tests {
         );
         let later = Instant::now() + FRESH + Duration::from_secs(1);
         assert_eq!(take_json_at(later), "[]");
+    }
+
+    /// A window offer names its window; one that names none is dropped.
+    #[tokio::test]
+    async fn an_offered_window_is_kept_with_its_address_and_title() {
+        let _globals = crate::api::TRANSFER_TEST_LOCK.lock().await;
+        forget();
+        receive(
+            &serde_json::json!({ "action": "window", "address": "0x55d1", "title": "Report" }),
+            "192.0.2.7",
+            1716,
+        );
+        receive(
+            &serde_json::json!({ "action": "window", "title": "Report" }),
+            "192.0.2.7",
+            1716,
+        );
+        let asks: serde_json::Value = serde_json::from_str(&take_json()).unwrap();
+        assert_eq!(
+            asks,
+            serde_json::json!([{ "host": "192.0.2.7", "port": 1716, "action": "window",
+                "front": "0x55d1", "name": "Report" }])
+        );
     }
 }

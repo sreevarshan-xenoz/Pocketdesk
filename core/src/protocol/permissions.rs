@@ -192,7 +192,7 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         "kdeconnect.pocketdesk.power"
         | "kdeconnect.pocketdesk.privacy"
         | "kdeconnect.pocketdesk.wol" => Capability::Power,
-        "kdeconnect.pocketdesk.exec" => Capability::Exec,
+        "kdeconnect.pocketdesk.exec" | crate::protocol::terminal::TERMINAL => Capability::Exec,
         "kdeconnect.pocketdesk.tasks" | "kdeconnect.pocketdesk.task_run" => Capability::Tasks,
         "kdeconnect.notification"
         // Answers to the phone's notifications (T10c).
@@ -631,6 +631,7 @@ mod tests {
             ("kdeconnect.pocketdesk.privacy", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),
+            ("kdeconnect.pocketdesk.terminal", Some(Capability::Exec)),
             ("kdeconnect.notification", Some(Capability::Notifications)),
             (
                 "kdeconnect.notification.reply",

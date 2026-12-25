@@ -45,4 +45,15 @@ class RemoteFilesTest {
         assertEquals("2.0 MB", RemoteFiles.humanSize(2_100_000))
         assertEquals("1.5 GB", RemoteFiles.humanSize(1_610_612_736))
     }
+
+    /** A recent file says which folder it is in, on either system, and nothing for home itself. */
+    @Test
+    fun aRecentFileNamesItsFolder() {
+        fun entry(name: String, path: String) = RemoteEntry(name, path, isDirectory = false, size = 1, modified = 0)
+        assertEquals("Documents", RemoteFiles.folderOf(entry("a.txt", "/home/u/Documents/a.txt"), "/home/u"))
+        assertEquals("", RemoteFiles.folderOf(entry("a.txt", "/home/u/a.txt"), "/home/u"))
+        assertEquals("Work", RemoteFiles.folderOf(entry("a.txt", "C:\\Users\\u\\Work\\a.txt"), "C:\\Users\\u"))
+        // A name may end in what separates folders elsewhere.
+        assertEquals("Work", RemoteFiles.folderOf(entry("a\\\\", "/home/u/Work/a\\\\"), "/home/u"))
+    }
 }

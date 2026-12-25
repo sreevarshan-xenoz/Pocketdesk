@@ -1142,6 +1142,38 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// Ctrl+S with a number still being typed saves the value it comes to, not
+/// the one it had.
+#[test]
+fn a_number_being_typed_is_in_what_ctrl_s_saves() {
+    let fixture = Fixture::new();
+    let mut app = fixture.open(Some(Tab::Settings));
+    app.get_all_by_label("More")
+        .next()
+        .expect("the control port's")
+        .click();
+    app.run_steps(3);
+    // The search box, the control port and this one.
+    let node = |app: &Harness<'static, PocketdeskApp>, act: &dyn Fn(egui_kittest::Node<'_>)| {
+        act(app
+            .get_all_by_role(egui::accesskit::Role::TextInput)
+            .nth(2)
+            .expect("the streaming port's box"));
+    };
+    node(&app, &|n| n.focus());
+    app.run_steps(2);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    app.run_steps(2);
+    node(&app, &|n| n.type_text("99999"));
+    app.run_steps(2);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+    app.run_steps(4);
+    assert!(app.query_by_label("Saved.").is_some());
+    let saved = std::fs::read_to_string(fixture.config().join("config.toml")).expect("written");
+    assert!(saved.contains("control_port = 1717"), "{saved}");
+    assert!(saved.contains("streaming_port = 65535"), "{saved}");
+}
+
 /// The Bluetooth fallback's row: "Find a setting" finds it by
 /// "Bluetooth", and turning it off writes the key, saved with nothing
 /// waiting for a restart (the server follows it within seconds).
@@ -1758,6 +1790,17 @@ fn the_messages_page_calls_a_number() {
         .map(|c| (c.device_id, c.number))
         .collect();
     assert_eq!(calls, vec![(PHONE.to_string(), "+15550100100".to_string())]);
+    // A conversation open offers a new text; the form for one is all there is
+    // of it after.
+    app.get_by_role_and_label(egui::accesskit::Role::Button, "New text")
+        .click();
+    app.run_steps(3);
+    assert!(app.query_by_label("Call").is_none(), "the form is open");
+    assert!(
+        app.query_by_role_and_label(egui::accesskit::Role::Button, "New text")
+            .is_none(),
+        "no button beside the form it opens"
+    );
 }
 
 /// D3: the Clipboard page says the history is off, and with it on lists
@@ -2463,6 +2506,8 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
             "report.pdf",
             SentState::Failed("the phone went away".to_string()),
         ),
+        // Deliver later: it waits, with its own Cancel.
+        ("d", "later.pdf", SentState::Waiting),
     ] {
         sent::record(
             fixture.state(),
@@ -2475,6 +2520,7 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
                 sent_unix: 100,
                 state,
                 note: None,
+                later: false,
             },
         )
         .expect("recorded");
@@ -2497,8 +2543,9 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         )
         .expect("recorded");
     }
-    let app = fixture.open(Some(Tab::Files));
+    let mut app = fixture.open(Some(Tab::Files));
     assert!(app.query_by_label("saved there").is_some());
+    assert!(app.query_by_label("waiting for it to connect").is_some());
     assert!(app.query_by_label("waiting to be taken").is_some());
     assert!(
         app.query_by_label("not sent: the phone went away")
@@ -2517,6 +2564,15 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         app.query_by_label(crate::app::FILES_NONE_RECEIVED)
             .is_none()
     );
+    // Nothing is moving, so the one Cancel is the waiting row's.
+    app.get_by_label("Cancel").click();
+    app.run_steps(2);
+    let asked = pocketdesk_core::local::transfers::take_cancels(
+        fixture.state(),
+        pocketdesk_core::local::pin::now_unix(),
+    );
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].transfer, "d");
 }
 
 /// UX 4: at the smallest window (640×440) the phone's code shrinks so its

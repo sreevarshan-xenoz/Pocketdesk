@@ -71,7 +71,11 @@ fun AllowedSheet(address: String, controlPort: Int, computer: String, onDismiss:
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.allowed_title, computer), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.allowed_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             Text(stringResource(R.string.allowed_hint), style = MaterialTheme.typography.bodySmall)
             val shown = rows
             when {
