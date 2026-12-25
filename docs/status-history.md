@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-25: **The Bluetooth fallback's phase 1 plan is removed (in git history).** Its 45 boxes were still open though all nine tasks are in `main`, with every test it names; the design says what is built and that Linux waits in PR #672.
 - 2026-12-25: **The phone's video decoder is told the stream's frame rate (the rest of the BG plan's BG4).** The plan asked for it and only the draining was built. A decoder that is told nothing picks its clocks for a rate of its own, often 30. It is told 60 now, the most any of the computer's presets sends. **Checked:** compiles, unit tests; what it does to the decode times on a phone is owed in checklist §295.
 - 2026-12-25: **Home on the phone is spaced as the other screens.** Its 20, 10 and 6 dp gaps take the app's own steps (`Space`: 16 and 8). **Checked:** compiles, unit tests; on a phone, owed in checklist §294.
 - 2026-12-25: **The phone's Settings search box has a label.** Its words were a hint that went as soon as something was typed, for a screen reader too. **Checked:** compiles, lint; on a phone, owed in checklist §294.
