@@ -4085,6 +4085,8 @@ A key set under "Show a window on the phone with a key" in the computer's Settin
 - [ ] The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
 - [ ] Settings says the key is registered; the same key as another one is warned about. (where: here)
 - [ ] On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
+- [ ] On GNOME or KDE Plasma (Wayland), the key itself: the portal registers it and a press offers the window, or says none is known. (where: linux)
+- [ ] A window shown, then the phone's Wi-Fi off and on: the picture comes back with that window, and touches land where they should. (where: here)
 
 ## 299. Recent files from the computer
 

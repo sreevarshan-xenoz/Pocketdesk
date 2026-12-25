@@ -39,6 +39,11 @@ object WindowOffers {
         wanted = Wanted(host, window, SystemClock.elapsedRealtime())
     }
 
+    /** The session that would have shown [seen] has ended: a later one is opened for something else. A newer tap stays. */
+    fun leave(seen: Wanted?) {
+        if (seen != null && wanted === seen) wanted = null
+    }
+
     /** Offer [window], called [title], of the computer [own]. A newer offer takes the last one's place. */
     fun offer(context: Context, own: HostStore.Host, window: String, title: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

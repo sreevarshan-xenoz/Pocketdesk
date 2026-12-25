@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1518 open items.
+1520 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 159 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 160 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 49 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 274 |
+| A Linux desktop (the Azure VM serves for some) | 275 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -342,6 +342,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The same with a session open: the tap crops it to the window; "Whole desktop" goes back. (where: here)
 - The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
 - Settings says the key is registered; the same key as another one is warned about. (where: here)
+- A window shown, then the phone's Wi-Fi off and on: the picture comes back with that window, and touches land where they should. (where: here)
 
 **299. Recent files from the computer**
 
@@ -2282,6 +2283,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **298. A window shown on the phone**
 
 - On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
+- On GNOME or KDE Plasma (Wayland), the key itself: the portal registers it and a press offers the window, or says none is known. (where: linux)
 
 **299. Recent files from the computer**
 

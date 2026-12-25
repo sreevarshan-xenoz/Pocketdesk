@@ -191,6 +191,7 @@ fn presses(
         match id.as_str() {
             CLIPBOARD => pressed(CLIPBOARD),
             TYPING => pressed(TYPING),
+            WINDOW => pressed(WINDOW),
             _ => {}
         }
     }

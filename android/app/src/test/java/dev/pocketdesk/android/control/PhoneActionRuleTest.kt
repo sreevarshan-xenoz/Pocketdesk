@@ -145,4 +145,19 @@ class PhoneActionRuleTest {
         assertEquals(null, WindowOffers.of(tapped, "a", 1_000 + 121_000))
         assertEquals(null, WindowOffers.of(null, "a", 5_000))
     }
+
+    /** A session left before it showed its window takes the offer with it, but not one tapped since. */
+    @Test
+    fun anOfferEndsWithItsSession() {
+        val tapped = WindowOffers.Wanted("a", "0x1", at = 1_000)
+        WindowOffers.wanted = tapped
+        WindowOffers.leave(null)
+        assertEquals(tapped, WindowOffers.wanted)
+        val newer = tapped.copy(window = "0x2")
+        WindowOffers.wanted = newer
+        WindowOffers.leave(tapped)
+        assertEquals(newer, WindowOffers.wanted)
+        WindowOffers.leave(newer)
+        assertEquals(null, WindowOffers.wanted)
+    }
 }
