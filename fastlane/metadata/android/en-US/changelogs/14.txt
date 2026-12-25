@@ -1,0 +1,6 @@
+* Stays linked over Bluetooth when Wi-Fi drops (Windows computers).
+* Power, Run a command and a terminal on your computer, from the phone.
+* Copy text or a QR code from the computer's screen; show one of its windows alone; its recent files first.
+* A deck page can follow the program in front.
+* Quicker recovery from a lost link. "Saved" now means saved.
+* Updates 0.9.1 in place. The licence is now AGPL-3.0.
