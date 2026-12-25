@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 
 /// The most of a recent-files list that is read: a runaway one is left alone.
+#[cfg(not(windows))]
 const MAX_LIST_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The most files looked at, newest first: many are gone or out of reach.
@@ -20,9 +21,18 @@ pub(crate) fn listed(home: &Path) -> Vec<PathBuf> {
     #[cfg(windows)]
     let mut files = from_shortcuts(&home.join("AppData/Roaming/Microsoft/Windows/Recent"));
     #[cfg(not(windows))]
-    let mut files = from_xbel(&home.join(".local/share/recently-used.xbel"));
+    let mut files = from_xbel(&data_dir(home).join("recently-used.xbel"));
     files.truncate(LOOKED_AT);
     files
+}
+
+/// Where `home`'s programs keep their data: the user's own place for it, which
+/// `XDG_DATA_HOME` may move, only when `home` is the user's.
+#[cfg(not(windows))]
+fn data_dir(home: &Path) -> PathBuf {
+    dirs::data_dir()
+        .filter(|_| dirs::home_dir().as_deref() == Some(home))
+        .unwrap_or_else(|| home.join(".local/share"))
 }
 
 #[cfg(not(windows))]
@@ -39,7 +49,7 @@ fn from_xbel(list: &Path) -> Vec<PathBuf> {
 /// The local files an XBEL list's bookmarks name, the last used first.
 #[cfg_attr(windows, allow(dead_code))]
 fn xbel_files(text: &str) -> Vec<PathBuf> {
-    let mut found: Vec<(String, PathBuf)> = text
+    let mut found: Vec<((String, String), PathBuf)> = text
         .split("<bookmark ")
         .skip(1)
         .filter_map(|rest| {
@@ -49,10 +59,10 @@ fn xbel_files(text: &str) -> Vec<PathBuf> {
                 .filter(|url| url.scheme() == "file")?
                 .to_file_path()
                 .ok()?;
-            // Times are UTC in one form, so they sort as text.
             let used = ["visited", "modified", "added"]
                 .iter()
                 .filter_map(|name| attribute(tag, name))
+                .map(|time| in_order(&time))
                 .max()
                 .unwrap_or_default();
             Some((used, path))
@@ -60,6 +70,15 @@ fn xbel_files(text: &str) -> Vec<PathBuf> {
         .collect();
     found.sort_by(|a, b| b.0.cmp(&a.0));
     found.into_iter().map(|(_, path)| path).collect()
+}
+
+/// A list's time so that it sorts as text: all are UTC in one form, some
+/// with a fraction of the second, which counts apart ("00Z" is before "00.5Z").
+#[cfg_attr(windows, allow(dead_code))]
+fn in_order(time: &str) -> (String, String) {
+    let time = time.trim_end_matches('Z');
+    let (whole, fraction) = time.split_once('.').unwrap_or((time, ""));
+    (whole.to_string(), fraction.to_string())
 }
 
 /// The attribute `name` of a tag's inside, its entities read.
@@ -97,7 +116,7 @@ fn from_shortcuts(folder: &Path) -> Vec<PathBuf> {
                 .then(|| Some((about.modified().ok()?, e.path())))?
         })
         .collect();
-    links.sort_by(|a, b| b.0.cmp(&a.0));
+    links.sort_by_key(|link| std::cmp::Reverse(link.0));
     links.truncate(LOOKED_AT);
     links
         .into_iter()
@@ -142,8 +161,10 @@ fn shortcut_target(bytes: &[u8]) -> Option<PathBuf> {
         let data = info.get(offset..)?;
         if wide {
             let units: Vec<u16> = data
-                .chunks_exact(2)
-                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|unit| u16::from_le_bytes(*unit))
                 .take_while(|u| *u != 0)
                 .collect();
             String::from_utf16(&units).ok()
@@ -171,15 +192,30 @@ mod tests {
   <bookmark href="https://example.org/a" added="2026-03-01T10:00:00Z" visited="2026-03-01T10:00:00Z"/>
   <bookmark href="file:///home/u/Q&amp;A%20%C3%A9.odt" added="2026-01-02T10:00:00Z" modified="2026-02-01T10:00:00.5Z" visited="2026-01-03T10:00:00Z"/>
   <bookmark added="2026-01-02T10:00:00Z"/>
+  <bookmark href="file:///home/u/same-second.txt" visited="2026-02-01T10:00:00Z"/>
 </xbel>"#;
         assert_eq!(
             xbel_files(text),
             [
                 PathBuf::from("/home/u/Q&A é.odt"),
+                PathBuf::from("/home/u/same-second.txt"),
                 PathBuf::from("/home/u/old.txt")
             ]
         );
         assert!(xbel_files("").is_empty());
+    }
+
+    /// Another home's list is its own, wherever the user's is.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_home_that_is_not_the_users_keeps_its_own_list() {
+        let home = std::env::temp_dir().join(format!("ll-recent-{}", std::process::id()));
+        let place = home.join(".local/share");
+        std::fs::create_dir_all(&place).unwrap();
+        let list = r#"<bookmark href="file:///home/u/a.txt" visited="2026-01-01T10:00:00Z"/>"#;
+        std::fs::write(place.join("recently-used.xbel"), list).unwrap();
+        assert_eq!(listed(&home), [PathBuf::from("/home/u/a.txt")]);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     /// A shortcut as Windows writes one, with its base path in both forms.

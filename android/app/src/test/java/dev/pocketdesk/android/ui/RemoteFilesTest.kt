@@ -53,5 +53,7 @@ class RemoteFilesTest {
         assertEquals("Documents", RemoteFiles.folderOf(entry("a.txt", "/home/u/Documents/a.txt"), "/home/u"))
         assertEquals("", RemoteFiles.folderOf(entry("a.txt", "/home/u/a.txt"), "/home/u"))
         assertEquals("Work", RemoteFiles.folderOf(entry("a.txt", "C:\\Users\\u\\Work\\a.txt"), "C:\\Users\\u"))
+        // A name may end in what separates folders elsewhere.
+        assertEquals("Work", RemoteFiles.folderOf(entry("a\\\\", "/home/u/Work/a\\\\"), "/home/u"))
     }
 }

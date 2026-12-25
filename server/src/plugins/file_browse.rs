@@ -281,6 +281,12 @@ fn recent_entries(home: &Path, listed: Vec<PathBuf>) -> Vec<serde_json::Value> {
         .collect()
 }
 
+/// Whether `reply` lists the home folder, however it was asked for: the way
+/// up from a folder names home by its path.
+fn is_home(reply: &serde_json::Value) -> bool {
+    reply["parent"].is_null() && reply["error"].is_null()
+}
+
 /// The most a listing's entries may take, encoded. A control packet is at
 /// most 4 MiB on both ends, and a reply over it would end the phone's
 /// connection, so a huge folder is listed in part (R3 review).
@@ -391,7 +397,7 @@ impl Plugin for FileBrowsePlugin {
                 Some(home) => {
                     let mut body = browse_reply(&home, requested);
                     // Asked for with the home folder by a phone that shows them.
-                    let recent = requested.is_empty()
+                    let recent = is_home(&body)
                         && packet.body.get("recent").and_then(|v| v.as_bool()) == Some(true)
                         && crate::events::current_config().recent_files;
                     if recent {
@@ -472,6 +478,22 @@ mod tests {
             })
             .collect();
         assert_eq!(recent_entries(&home, many).len(), RECENT);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    /// The way up from a folder names home by its path, where recent files
+    /// show as they do at first.
+    #[test]
+    fn home_is_home_however_it_is_asked_for() {
+        let home = std::env::temp_dir().join(format!("ll-is-home-{}", std::process::id()));
+        std::fs::create_dir_all(home.join("Work")).unwrap();
+        let home = home.canonicalize().unwrap();
+        let asked = |path: &Path| is_home(&browse_reply(&home, path.to_str().unwrap()));
+        assert!(asked(Path::new("")));
+        assert!(asked(&home));
+        assert!(!asked(&home.join("Work")));
+        assert!(!asked(&home.join("gone")));
+        assert!(!asked(Path::new("/elsewhere")));
         let _ = std::fs::remove_dir_all(&home);
     }
 

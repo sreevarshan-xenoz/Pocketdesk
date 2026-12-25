@@ -31,7 +31,7 @@ data class RemoteFolder(
 object RemoteFiles {
     /** The name of the folder [entry] is in, or "" for one at the top of [home]. */
     fun folderOf(entry: RemoteEntry, home: String): String {
-        val folder = entry.path.trimEnd('/', '\\').dropLast(entry.name.length).trimEnd('/', '\\')
+        val folder = entry.path.dropLast(entry.name.length).trimEnd('/', '\\')
         return if (folder == home.trimEnd('/', '\\')) "" else title(folder)
     }
 
