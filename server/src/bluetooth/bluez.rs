@@ -87,14 +87,16 @@ fn specs(control: uuid::Uuid, link: uuid::Uuid, screen: uuid::Uuid) -> [ProfileS
 }
 
 /// The options of `RegisterProfile` for a service called `name`: a server
-/// that asks BlueZ for an authenticated, encrypted link (a bonded phone;
-/// TLS with the bound key is what decides after it), needs no per-connection
-/// authorization (bonding is the gate, as on Windows), and is never dialled
-/// out.
+/// on an RFCOMM channel BlueZ picks (0; with no `Channel` it opens none and
+/// says nothing, and the record names no channel to dial), that asks for an
+/// authenticated, encrypted link (a bonded phone; TLS with the bound key is
+/// what decides after it), needs no per-connection authorization (bonding is
+/// the gate, as on Windows), and is never dialled out.
 fn profile_options(name: &'static str) -> HashMap<&'static str, Value<'static>> {
     HashMap::from([
         ("Name", Value::from(name)),
         ("Role", Value::from("server")),
+        ("Channel", Value::from(0u16)),
         ("RequireAuthentication", Value::from(true)),
         ("RequireAuthorization", Value::from(false)),
         ("AutoConnect", Value::from(false)),
@@ -385,8 +387,29 @@ async fn pump(socket: tokio::net::UnixStream, theirs: DuplexStream, end: Cancell
     }
 }
 
+/// A connection to the system bus, or to the one at `bus` (the tests').
+fn system_bus(bus: Option<&str>) -> zbus::Result<zbus::connection::Builder<'_>> {
+    match bus {
+        Some(address) => zbus::connection::Builder::address(address),
+        None => zbus::connection::Builder::system(),
+    }
+}
+
+/// Whether bluetoothd is on the bus. Asked before BlueZ is: a call to it
+/// while it is not would have the bus try to start it, at each look, on a
+/// computer with no Bluetooth.
+async fn running(conn: &Connection) -> zbus::Result<bool> {
+    let name = zbus::names::BusName::try_from(BLUEZ)?;
+    Ok(fdo::DBusProxy::new(conn)
+        .await?
+        .name_has_owner(name)
+        .await?)
+}
+
 /// BlueZ's radio.
 pub(crate) struct BlueZ {
+    /// The bus asked instead of the system's (the tests').
+    bus: Option<String>,
     /// The connection `address` asks on, made on first use and made again
     /// after an error.
     conn: tokio::sync::Mutex<Option<Connection>>,
@@ -394,7 +417,12 @@ pub(crate) struct BlueZ {
 
 impl BlueZ {
     pub(crate) fn new() -> Self {
+        Self::on(None)
+    }
+
+    fn on(bus: Option<String>) -> Self {
         Self {
+            bus,
             conn: tokio::sync::Mutex::new(None),
         }
     }
@@ -402,9 +430,21 @@ impl BlueZ {
     async fn adapter_address(&self) -> Option<[u8; 6]> {
         let mut slot = self.conn.lock().await;
         if slot.is_none() {
-            *slot = Connection::system().await.ok();
+            let bus = system_bus(self.bus.as_deref()).ok()?;
+            *slot = tokio::time::timeout(CALL_WAIT, bus.build())
+                .await
+                .ok()?
+                .ok();
         }
         let conn = slot.clone()?;
+        match tokio::time::timeout(CALL_WAIT, running(&conn)).await {
+            Ok(Ok(true)) => {}
+            Ok(Ok(false)) => return None,
+            _ => {
+                *slot = None;
+                return None;
+            }
+        }
         let asked = conn.call_method(
             Some(BLUEZ),
             "/",
@@ -414,7 +454,7 @@ impl BlueZ {
         );
         let objects = match tokio::time::timeout(CALL_WAIT, asked).await {
             Ok(Ok(reply)) => reply.body().deserialize::<Objects>().ok(),
-            // bluetoothd not running is not an error of the connection.
+            // bluetoothd leaving just now is not an error of the connection.
             Ok(Err(zbus::Error::MethodError(..))) => None,
             _ => {
                 *slot = None;
@@ -440,7 +480,8 @@ impl super::Radio for BlueZ {
     ) -> io::Result<Box<dyn super::Listener>> {
         let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
         let specs = specs(control, link, screen);
-        let listener = runtime.block_on(start(runtime.clone(), specs, accepted))?;
+        let listener =
+            runtime.block_on(start(self.bus.as_deref(), runtime.clone(), specs, accepted))?;
         Ok(Box::new(listener))
     }
 }
@@ -457,6 +498,7 @@ struct BlueZListener {
 /// Export the three profiles on a connection of their own and register them
 /// all, or none.
 async fn start(
+    bus: Option<&str>,
     runtime: tokio::runtime::Handle,
     specs: [ProfileSpec; 3],
     accepted: mpsc::Sender<Incoming>,
@@ -467,7 +509,7 @@ async fn start(
         runtime: runtime.clone(),
         ended: AtomicBool::new(false),
     });
-    let mut builder = zbus::connection::Builder::system().map_err(|e| word(&e))?;
+    let mut builder = system_bus(bus).map_err(|e| word(&e))?;
     for spec in &specs {
         let profile = Profile {
             kind: spec.kind,
@@ -509,6 +551,10 @@ async fn watch(conn: Connection, shared: Arc<Shared>) {
     else {
         return ended();
     };
+    // It may have left before the watch was set.
+    if !running(&conn).await.unwrap_or(false) {
+        return ended();
+    }
     while let Some(change) = changes.next().await {
         if change.args().is_ok_and(|args| args.new_owner().is_none()) {
             break;
@@ -606,10 +652,11 @@ mod tests {
         let options = profile_options("Pocketdesk");
         assert_eq!(options["Name"], Value::from("Pocketdesk"));
         assert_eq!(options["Role"], Value::from("server"));
+        assert_eq!(options["Channel"], Value::from(0u16), "BlueZ picks one");
         assert_eq!(options["RequireAuthentication"], Value::from(true));
         assert_eq!(options["RequireAuthorization"], Value::from(false));
         assert_eq!(options["AutoConnect"], Value::from(false));
-        assert_eq!(options.len(), 5, "nothing else is asked");
+        assert_eq!(options.len(), 6, "nothing else is asked");
     }
 
     #[test]
@@ -724,5 +771,237 @@ mod tests {
         let b = table.take("/dev_b").unwrap();
         stop.cancel();
         assert!(a.token.is_cancelled() && b.token.is_cancelled());
+    }
+
+    /// bluetoothd as this road meets it, on a bus of the test's own. It
+    /// keeps the rules of BlueZ 5.72's `src/profile.c` that matter here: a
+    /// profile listens only on the channel it asks for, 0 being one BlueZ
+    /// picks.
+    struct Bluetoothd {
+        conn: Connection,
+        profiles: Arc<Mutex<Vec<Registered>>>,
+        _bus: Bus,
+    }
+
+    #[derive(Debug, Clone)]
+    struct Registered {
+        owner: String,
+        path: String,
+        uuid: String,
+        /// `None`: it does not listen.
+        channel: Option<u16>,
+    }
+
+    /// A private `dbus-daemon`, ended with the test.
+    struct Bus {
+        daemon: std::process::Child,
+        address: String,
+    }
+
+    impl Drop for Bus {
+        fn drop(&mut self) {
+            let _ = self.daemon.kill();
+            let _ = self.daemon.wait();
+        }
+    }
+
+    impl Bus {
+        /// `None` where there is no `dbus-daemon`.
+        fn start() -> Option<Self> {
+            use std::io::BufRead;
+            let mut daemon = std::process::Command::new("dbus-daemon")
+                .args(["--session", "--nofork", "--print-address"])
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .ok()?;
+            let mut address = String::new();
+            std::io::BufReader::new(daemon.stdout.take().unwrap())
+                .read_line(&mut address)
+                .unwrap();
+            let address = address.trim().to_string();
+            Some(Self { daemon, address })
+        }
+    }
+
+    struct Manager(Arc<Mutex<Vec<Registered>>>);
+
+    #[zbus::interface(name = "org.bluez.ProfileManager1")]
+    impl Manager {
+        fn register_profile(
+            &self,
+            #[zbus(header)] header: zbus::message::Header<'_>,
+            path: ObjectPath<'_>,
+            uuid: String,
+            options: HashMap<String, OwnedValue>,
+        ) {
+            let mut profiles = self.0.lock().unwrap();
+            let picked = profiles.len() as u16 + 1;
+            let channel = options
+                .get("Channel")
+                .and_then(|c| u16::try_from(c).ok())
+                .map(|asked| if asked == 0 { picked } else { asked });
+            profiles.push(Registered {
+                owner: header.sender().unwrap().to_string(),
+                path: path.to_string(),
+                uuid,
+                channel,
+            });
+        }
+
+        fn unregister_profile(&self, path: ObjectPath<'_>) {
+            self.0.lock().unwrap().retain(|p| p.path != path.as_str());
+        }
+    }
+
+    struct Hci0;
+
+    #[zbus::interface(name = "org.bluez.Adapter1")]
+    impl Hci0 {
+        #[zbus(property)]
+        fn address(&self) -> String {
+            "00:00:5E:00:53:01".into()
+        }
+        #[zbus(property)]
+        fn powered(&self) -> bool {
+            true
+        }
+    }
+
+    impl Bluetoothd {
+        async fn start(bus: Bus) -> Self {
+            let profiles = Arc::<Mutex<Vec<Registered>>>::default();
+            let conn = system_bus(Some(&bus.address))
+                .unwrap()
+                .serve_at("/", fdo::ObjectManager)
+                .unwrap()
+                .serve_at("/org/bluez/hci0", Hci0)
+                .unwrap()
+                .serve_at(PROFILE_MANAGER_PATH, Manager(profiles.clone()))
+                .unwrap()
+                .name(BLUEZ)
+                .unwrap()
+                .build()
+                .await
+                .unwrap();
+            Self {
+                conn,
+                profiles,
+                _bus: bus,
+            }
+        }
+
+        /// The phone dials `uuid`: its end of the connection, when the
+        /// service listens.
+        async fn dial(&self, uuid: uuid::Uuid) -> Result<tokio::net::UnixStream, String> {
+            let found = self.profiles.lock().unwrap().clone();
+            let to = found
+                .iter()
+                .find(|p| p.uuid == uuid.to_string())
+                .ok_or("no such service")?;
+            to.channel.ok_or("the service has no channel")?;
+            let (phone, ours) = std::os::unix::net::UnixStream::pair().unwrap();
+            let fd = OwnedFd::from(std::os::fd::OwnedFd::from(ours));
+            let device = ObjectPath::try_from("/org/bluez/hci0/dev_00_00_5E_00_53_02").unwrap();
+            let none = HashMap::<String, Value<'_>>::new();
+            self.conn
+                .call_method(
+                    Some(to.owner.as_str()),
+                    to.path.as_str(),
+                    Some("org.bluez.Profile1"),
+                    "NewConnection",
+                    &(device, fd, none),
+                )
+                .await
+                .map_err(|e| e.to_string())?;
+            phone.set_nonblocking(true).unwrap();
+            Ok(tokio::net::UnixStream::from_std(phone).unwrap())
+        }
+    }
+
+    async fn soon(what: &str, mut is: impl FnMut() -> bool) {
+        for _ in 0..200 {
+            if is() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("not within 5 s: {what}");
+    }
+
+    /// The whole road against [`Bluetoothd`]: the radio is found, each
+    /// service can be dialled and its bytes cross both ways, the profiles go
+    /// with the listener, and bluetoothd leaving ends it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_phone_dials_each_service_through_bluetoothd() {
+        use super::super::Radio;
+        use pocketdesk_core::protocol::bluetooth::{SERVICE_UUID, link_uuid, stream_uuid};
+        let Some(bus) = Bus::start() else {
+            eprintln!("skipped: no dbus-daemon here");
+            return;
+        };
+        let radio = Arc::new(BlueZ::on(Some(bus.address.clone())));
+        let address = |radio: &Arc<BlueZ>| {
+            let radio = radio.clone();
+            tokio::task::spawn_blocking(move || radio.address())
+        };
+        assert_eq!(address(&radio).await.unwrap(), None, "no bluetoothd yet");
+        let bluetoothd = Bluetoothd::start(bus).await;
+        assert_eq!(
+            address(&radio).await.unwrap(),
+            Some([0x00, 0x00, 0x5E, 0x00, 0x53, 0x01])
+        );
+
+        let control = uuid::Uuid::parse_str(SERVICE_UUID).unwrap();
+        let services = [
+            (control, Kind::Control),
+            (link_uuid(control), Kind::Link),
+            (stream_uuid(control), Kind::Screen),
+        ];
+        let (accepted, mut arrivals) = mpsc::channel(8);
+        let listen = || {
+            let (radio, accepted) = (radio.clone(), accepted.clone());
+            tokio::task::spawn_blocking(move || {
+                radio.listen(services[0].0, services[1].0, services[2].0, accepted)
+            })
+        };
+        let listener = listen().await.unwrap().unwrap();
+        for (uuid, kind) in services {
+            let mut phone = bluetoothd.dial(uuid).await.unwrap();
+            let mut server = arrivals.recv().await.unwrap();
+            assert_eq!(server.kind, kind);
+            phone.write_all(b"from the phone").await.unwrap();
+            let mut got = [0u8; 14];
+            server.stream.read_exact(&mut got).await.unwrap();
+            assert_eq!(&got, b"from the phone");
+            // More than the pump holds at once.
+            let long = vec![7u8; 300_000];
+            let (sent, received) = tokio::join!(
+                async {
+                    server.stream.write_all(&long).await.unwrap();
+                    server.stream.shutdown().await.unwrap();
+                },
+                async {
+                    let mut all = Vec::new();
+                    phone.read_to_end(&mut all).await.unwrap();
+                    all
+                }
+            );
+            let () = sent;
+            assert!(received == long, "whole, then its end");
+            server.closed.take().unwrap().await.unwrap_err();
+        }
+
+        drop(listener);
+        let gone = bluetoothd.profiles.clone();
+        soon("the profiles unregistered", || {
+            gone.lock().unwrap().is_empty()
+        })
+        .await;
+
+        let listener = listen().await.unwrap().unwrap();
+        assert!(!listener.ended());
+        assert!(bluetoothd.conn.release_name(BLUEZ).await.unwrap());
+        soon("bluetoothd gone", || listener.ended()).await;
     }
 }

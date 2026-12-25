@@ -76,7 +76,7 @@ The desktop end runs on Linux and Windows; the phone end is the Android app. It 
 | KDE Connect devices (pairing, ping, clipboard, battery, Ring, notifications, files both ways) | yes, but not beside `kdeconnectd` or GSConnect: started after one of them, Pocketdesk's server listens on the next free port (1717 to 1725) and leaves KDE Connect devices to that program | yes, with KDE Connect 1.36 on the A71 |
 | Events, hooks, named tasks, Home Assistant | yes | yes |
 | Approve sudo, polkit and the lock screen on the phone | PAM, through a line you add (off by default) | no |
-| Bluetooth when Wi-Fi drops (0.9.2 on) | no | yes |
+| Bluetooth when Wi-Fi drops (0.9.2 on) | from the release after 0.9.2, through BlueZ | yes |
 | Power, Run a command and a terminal, from the phone (0.9.2 on) | yes: power through logind, the terminal your `$SHELL` | yes, the terminal PowerShell |
 | The words on the screen, in Peek (0.9.2 on; codes are read on the phone) | with `tesseract` installed | Windows' own text recognition, in the languages Windows has it for |
 | Show this window on the phone (0.9.2 on) | Hyprland, Sway | yes |
