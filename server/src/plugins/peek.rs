@@ -148,18 +148,24 @@ enum Made {
 
 /// Read `still`'s words and send them to the phone, or why there are none.
 /// Its connection is found again after the reading, and a phone no longer
-/// let in gets nothing.
+/// let in gets nothing; nor does any once Peek is off or this computer paused.
 async fn send_words(
     still: image::RgbaImage,
+    turn: impl Send + 'static,
     route: share::Route,
     key: &str,
     device: &str,
     connection: &str,
 ) {
-    let read = tokio::time::timeout(READ_DEADLINE, screen_text::read(still))
+    let read = tokio::time::timeout(READ_DEADLINE, screen_text::read(still, turn))
         .await
         .unwrap_or_else(|_| Err(Unread::Failed(format!("not read within {READ_DEADLINE:?}"))));
     if !super::pair::permits(device, PEEK) {
+        return;
+    }
+    if let Some(reason) = held(crate::events::current_config().peek, crate::paused::now()) {
+        tracing::info!("Peek's words not sent: {reason}");
+        super::tasks::send_to(device, connection, &share::refusal(key, reason)).await;
         return;
     }
     match read {
@@ -262,8 +268,8 @@ async fn send_still(packet: &NetworkPacket, sender: &dyn DeviceSender) {
             let connection = sender.connection_id().to_string();
             // Read beside the phone's link, which this must not hold up.
             tokio::spawn(async move {
-                let (_slot, _turn) = (slot, turn);
-                send_words(still, route, &key, &device, &connection).await;
+                let _slot = slot;
+                send_words(still, turn, route, &key, &device, &connection).await;
             });
             return;
         }

@@ -81,16 +81,11 @@ fun PeekSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
         looking = true
         val got = withContext(Dispatchers.IO) {
             if (asks == 0) Peek.leftovers(context.cacheDir.listFiles().orEmpty().toList()).forEach { it.delete() }
-            // Its own file (BF2 review): a peek still running from a sheet
-            // closed and opened again must not delete this one's.
-            val file = File.createTempFile(Peek.FILE_PREFIX, Peek.STILL_SUFFIX, context.cacheDir)
-            try {
+            throughFile(context, Peek.STILL_SUFFIX) { file ->
                 RustCore.fetchPeek(address, controlPort, file.path).mapCatching {
                     val picture = decode(file)
                     picture to codesIn(picture)
                 }
-            } finally {
-                file.delete()
             }
         }
         got.onSuccess { (picture, found) ->
@@ -132,7 +127,7 @@ fun PeekSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !looking, onClickLabel = again) { asks++ },
+                        .clickable(enabled = !looking && !reading, onClickLabel = again) { asks++ },
                 )
                 seenAt?.let { at ->
                     Text(
@@ -236,16 +231,27 @@ private fun codesIn(picture: Bitmap): List<String> = runCatching {
     Peek.codes(reader.read(picture).map { it.text })
 }.getOrDefault(emptyList())
 
-/** The words on the computer's screen, through a file of its own deleted at once. */
+/** The words on the computer's screen. */
 private suspend fun wordsOf(context: Context, address: String, controlPort: Int): Result<String> =
     withContext(Dispatchers.IO) {
-        val file = File.createTempFile(Peek.FILE_PREFIX, Peek.WORDS_SUFFIX, context.cacheDir)
-        try {
+        throughFile(context, Peek.WORDS_SUFFIX) { file ->
             RustCore.fetchPeekText(address, controlPort, file.path).mapCatching { file.readText() }
-        } finally {
-            file.delete()
         }
     }
+
+/**
+ * What [fetch] makes of a file of its own (BF2 review: a peek still running
+ * from a sheet closed and opened again must not delete this one's), deleted
+ * at once; a phone with no room for it is a failure as any other.
+ */
+private fun <T> throughFile(context: Context, suffix: String, fetch: (File) -> Result<T>): Result<T> = runCatching {
+    val file = File.createTempFile(Peek.FILE_PREFIX, suffix, context.cacheDir)
+    try {
+        fetch(file).getOrThrow()
+    } finally {
+        file.delete()
+    }
+}
 
 /** The still in [file], refused when it is larger than a computer sends. */
 private fun decode(file: File): Bitmap {
