@@ -1,7 +1,9 @@
 # Pocketdesk server configuration (read by the `pocketdesk` command)
 # Copy this file to ~/.config/pocketdesk/config.toml and customize.
-# Not every setting is here: the desktop app's Settings page has them all, and
-# writes them to that file.
+# Every setting is here, a commented one at its default unless it says it is an
+# example. The desktop app's Settings page has them too, and writes them to that
+# file. The tables ([hooks], [[tasks]], [[deck]]...) stay at the end: in TOML, a
+# setting written after a table belongs to it.
 
 # Control port (KDE Connect compatible)
 control_port = 1716
@@ -44,9 +46,31 @@ video_quality = "balanced"
 # server starts. (POCKETDESK_CAPTURE_COPY=1 does the same for one run.)
 # capture_copy = false
 
+# How the screen is captured: "auto" finds what this desktop has and falls back.
+# To pin one: "screencopy" (Sway, Hyprland), "portal", "x11", or on Windows
+# "wgc" or "dxgi" (monitors only, no pointer).
+# capture_backend = "auto"
+
+# The air mouse's laser: a red dot on this screen instead of the pointer
+# (Windows, Sway, Hyprland). Off, the phone moves the pointer.
+# laser_pointer = true
+
 # Announce this computer on the local network (mDNS), so the phone app lists
 # it under "On this network". Turn off to stay unlisted, e.g. on public Wi-Fi.
 # lan_discovery = true
+
+# Let computers nearby ask to pair: an ask shows its matching code here, and only
+# your Accept pairs it. Off, every ask is turned away unseen.
+# nearby_pairing = true
+# Let your own devices (a phone paired with this computer's own code, a computer
+# paired both ways) list the devices paired here and remove one from afar. Off,
+# a device is removed only here (`pocketdesk unpair`).
+# remote_revoke = true
+# Let your other computers, paired both ways, add your phones here; each phone
+# still asks you first.
+# computer_introductions = true
+# Work with KDE Connect devices. Off, they are refused.
+# kdeconnect_compat = true
 
 # GNOME and KDE: keep the screen-sharing portal's grant until you revoke it,
 # so after you allow it once, sessions start with no one at this computer
@@ -108,11 +132,75 @@ video_quality = "balanced"
 # and a reply box (Windows toasts; Linux servers with actions, and KDE's
 # inline reply). Off: plain, and the desktop app's Notifications page answers.
 # toast_answers = true
+# One closed on this computer is cleared on the phone too.
+# clear_on_phone = true
+# Show the app's icon, and the picture when the phone sends one.
+# notification_pictures = true
+# A phone's progress bars and timers show as one card that updates in place (the
+# phone sends them only with its own switch on).
+# phone_live_updates = true
+# A phone's ringing alarm or finished timer rings here until answered or stopped.
+# phone_alarms = true
+# Tell phones when this computer is in use, for their "Toast only on the computer
+# I'm using".
+# tell_in_use = true
+
+# Quiet hours: phones' notifications are held between these times, in this
+# computer's time, on the days they start on. quiet_to before quiet_from runs
+# past midnight.
+# quiet_hours = false
+# quiet_from = "22:00"
+# quiet_to = "07:00"
+# quiet_days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+# Windows: hold them while this computer presents or runs something full screen.
+# quiet_presenting = false
+# Hold those with these words, one rule each: "words", or "App: words".
+# hold_words = []
 
 # Where files from phones, computers and KDE Connect devices land: an
 # absolute folder. Empty (the default) is Downloads; a folder that is gone
 # falls back to Downloads.
 # downloads_folder = ""
+# Hours an unfinished file from a phone is kept so that a retry continues it; 0
+# keeps none.
+# transfer_keep_hours = 24
+# An image sent here on its own (PNG or JPEG) also goes onto the clipboard,
+# replacing what was copied.
+# received_images_clipboard = false
+
+# Phones paired with this computer's own code may keep folders here ("Folders
+# kept on my computer" on the phone).
+# kept_folders = true
+# Where they land: an absolute folder; empty is Documents/Pocketdesk phones.
+# kept_folders_root = ""
+# The most they may hold in all, in GiB; 0 is no limit.
+# kept_folders_cap_gb = 50
+# A phone set to mirror deletions may delete its kept copies here.
+# kept_folders_allow_delete = false
+
+# Serve the folders phones share as a drive (WebDAV, on this computer only).
+# phone_drive = false
+# The drive takes files into the folders whose owner allows it on the phone.
+# phone_drive_write = true
+
+# Send what is copied here to connected phones with the Clipboard permission.
+# clipboard_push = true
+# With it, tell them of a copied image too, for them to fetch.
+# clipboard_images = false
+# Share the clipboard with your other paired computers, both ways.
+# computer_clipboard = false
+# Keep the last this many texts that crossed, either way, in a file only you can
+# read; 0 keeps none.
+# clipboard_history = 0
+# Copies that never leave this computer: from these programs, by file name
+# (Windows only: ["KeePassXC.exe"]), or matching these regular expressions.
+# clipboard_never_from = []
+# clipboard_never_like = []
+# Keys that work from anywhere, through the tray program on Windows, such as
+# "win+shift+c": send the clipboard to a phone, and open the window that types on
+# one. Empty is off.
+# clipboard_hotkey = ""
+# typing_hotkey = ""
 
 # The desktop app's window showing a phone's screen controls the phone, once
 # the phone allows it ("Let the computer control this phone" in its Settings).
@@ -146,6 +234,9 @@ video_quality = "balanced"
 # is drawn per app in the window; the mouse aims while the pointer is locked.
 # Off by default: some online games flag injected input.
 # phone_app_keymaps = false
+
+# Show a phone's music player in this computer's own media controls.
+# phone_media_controls = false
 
 # Linux with NetworkManager: after "Use my phone's hotspot" (Overview, for a
 # phone whose "Let my computers turn on my hotspot" is on, which needs Shizuku)
@@ -216,6 +307,13 @@ video_quality = "balanced"
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.
 # open_links = true
+# Links by site, one rule each: "site = browser", "site = show" (a notification
+# only) or "site = <program>".
+# link_rules = []
+
+# Tell a paired phone that asks how this computer is doing: CPU, memory, disks,
+# battery, uptime.
+# share_state = true
 # Let a phone with Input add a screen of its own shape (Sway and Hyprland).
 # virtual_screens = true
 # Let my other computers (paired both ways, with the Input permission) borrow
@@ -262,6 +360,14 @@ video_quality = "balanced"
 # A notification when a phone in a session reports a low battery (15 % or
 # less, not charging).
 # phone_battery_alerts = true
+# Tell me when a phone has charged to this many percent: 80, 90 or 100; 0 is off.
+# charged_alert = 0
+# Tell me once when a phone is running out of room.
+# phone_storage_alerts = true
+
+# Minutes a phone with "Lock this computer when it leaves" on must be gone before
+# this computer locks, 2 to 60.
+# away_lock_minutes = 5
 
 # Approve with my phone (Linux): sudo and administrator prompts approved on a
 # linked phone with its fingerprint or screen lock, through
@@ -289,6 +395,8 @@ video_quality = "balanced"
 # on the router to this computer and give that port here; 0 means none.
 # wake_announce = true
 # wake_port = 0
+# Tell your other paired computers how to wake this one.
+# computer_wake_facts = true
 
 # Several phones at once: "one" lets the first phone to send input drive
 # until it has been quiet for input_idle_secs (the desktop app can hand
@@ -326,6 +434,46 @@ video_quality = "balanced"
 # (only on this network) so this one's Wi-Fi does not doze between keys (a
 # little more battery while it lasts).
 # shared_input_low_latency = true
+# Send a touchpad's scroll to the other computer as finely as it comes. Off, whole
+# notches.
+# smooth_scrolling = true
+
+# Another computer's screen in a window here (desktop app).
+# The quality it starts at: "auto", "quality", "balanced" or "economy".
+# computer_view_quality = "auto"
+# Start view-only, sending that computer nothing until switched.
+# computer_view_only = false
+# Show frames, bitrate, round trip and decode time over the picture.
+# computer_view_stats = false
+# The clipboard follows the window while it controls that computer.
+# computer_view_clipboard = true
+# Windows: full screen, the Windows key, Alt+Tab, Alt+Esc and Ctrl+Esc go to that
+# computer; Ctrl+Alt+Shift takes them back.
+# computer_view_grab_keys = true
+# Decode on the graphics card when it can.
+# computer_view_hw_decode = true
+# Ask for HEVC when both computers can (the other needs its allow_hevc on).
+# computer_view_hevc = true
+# Ask that computer to send nothing while its screen is still.
+# computer_view_no_idle_repeats = true
+# Draw that computer's pointer here, so it moves without waiting for the picture.
+# computer_view_local_cursor = true
+# Lock that computer as its window closes.
+# computer_view_lock_on_close = false
+# Start with "Fit the screen to this window" (that computer on Sway or Hyprland).
+# computer_view_fit = false
+# Start with "Keys by position", for games.
+# computer_view_scancodes = false
+# The microphone "Send my mic" uses: part of its name on Windows, the source's
+# name on Linux. Unset or empty is the system's default.
+# computer_view_mic_device = ""
+
+# The desktop app's windows draw without waiting for the display's refresh: about
+# a frame sooner, and the picture can tear. Nothing changes on Wayland. Read as
+# the app starts.
+# display_no_vsync = false
+# Say what to update when a paired phone or computer runs another release.
+# version_hints = true
 
 # Windows only: the playback device the phone's microphone is played into,
 # matched by (part of) its name. Windows needs a virtual audio cable for a
@@ -339,3 +487,50 @@ video_quality = "balanced"
 # mqtt_broker = "mqtt://homeassistant.local:1883"
 # mqtt_user = "pocketdesk"
 # mqtt_password = ""   # the broker's password, when it asks for one
+
+# Keep the event log other programs read (`pocketdesk events`).
+# events = true
+# "metadata" says who, when and how much; "full" also the content: notifications'
+# and texts' words, file names, links.
+# events_detail = "metadata"
+
+# Phones may list and press the buttons of the deck below.
+# deck_enabled = true
+
+# --- Tables: keep these last. What follows is examples. ---
+
+# A command run for each event of a kind (docs/local-api.md lists them), with the
+# event's JSON on its standard input and in POCKETDESK_EVENT.
+# [hooks]
+# file_received = "notify-send 'A file arrived'"
+
+# A command that a phone with "Start my tasks" may start by its name. ask: hold
+# each start until you allow it here (the default). deadline_secs: stopped after
+# this long, 1 to 3600 (60 by default).
+# [[tasks]]
+# name = "Back up"
+# command = "backup.sh"
+# ask = true
+# deadline_secs = 600
+
+# A button of the deck on the phone: a label and one of keys, task (a name above),
+# media ("playPause", "next" or "previous"), link or text; page puts it on one
+# page, and without it, it is on every one.
+# [[deck]]
+# label = "Mute"
+# keys = "ctrl+shift+m"
+# page = "Calls"
+
+# A page of the deck, turned to as its program comes to the front: its file name
+# on Windows, its window class on Hyprland.
+# [[deck_pages]]
+# name = "Calls"
+# app = "zoom.exe"
+
+# A command for a phone's automation apps, as a button in Home Assistant. phone:
+# its device id (`pocketdesk devices`).
+# [[phone_command]]
+# label = "Bedtime"
+# phone = "<device id>"
+# name = "bedtime"
+# text = ""

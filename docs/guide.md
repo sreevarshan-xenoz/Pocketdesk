@@ -524,7 +524,7 @@ A phone always asks before it acts on a pairing code (a `pocketdesk://pair` link
 
 ### Configuration
 
-Copy the example config and customize:
+Copy the example config and customize. It has every setting, each commented one at its default unless it says it is an example:
 
 ```bash
 mkdir -p ~/.config/pocketdesk

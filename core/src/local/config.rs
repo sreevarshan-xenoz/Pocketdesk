@@ -1518,6 +1518,80 @@ mod tests {
         assert_eq!(config.video_quality, VideoQualityPreset::Balanced);
     }
 
+    /// Every setting is in config.toml.example, each at its default but the few
+    /// given as an example: someone with no desktop app has no other list.
+    #[test]
+    fn the_example_config_names_every_setting_at_its_default() {
+        let example = include_str!("../../../config.toml.example");
+        // Those left out of a saved file while unset, given a value here.
+        let all = Config {
+            mic_relay_device: Some(String::new()),
+            computer_view_mic_device: Some(String::new()),
+            relay_urls: vec![String::new()],
+            ..Config::default()
+        };
+        let all = toml::Value::try_from(all).unwrap();
+        let (mut settings, mut missing) = (String::new(), Vec::new());
+        for key in all.as_table().unwrap().keys() {
+            let set = format!("{key} = ");
+            let line = example
+                .lines()
+                .map(|line| line.strip_prefix("# ").unwrap_or(line))
+                .find(|line| line.starts_with(&set));
+            let table = [format!("# [{key}]\n"), format!("# [[{key}]]\n")];
+            match line {
+                Some(line) => settings += &format!("{line}\n"),
+                None if table.iter().any(|t| example.contains(t.as_str())) => {}
+                None => missing.push(key),
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "not in config.toml.example: {missing:?}"
+        );
+        let read: Config = toml::from_str(&settings).expect("every line reads");
+        let (read, default) = (
+            toml::Value::try_from(read).unwrap(),
+            toml::Value::try_from(Config::default()).unwrap(),
+        );
+        let mut differ: Vec<&str> = all
+            .as_table()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .filter(|key| read.get(key) != default.get(key))
+            .collect();
+        differ.sort_unstable();
+        assert_eq!(
+            differ,
+            [
+                "computer_view_mic_device",
+                "home_assistant",
+                "mic_relay_device",
+                "mqtt_broker",
+                "mqtt_user",
+                "relay_urls",
+                "shared_input",
+                "shared_input_lock_programs",
+                "shared_input_sound",
+            ],
+            "only the examples are not the default"
+        );
+        // The tables read too, uncommented as they stand.
+        let tables = example.split("# [hooks]").nth(1).unwrap();
+        let tables: String = format!("# [hooks]{tables}")
+            .lines()
+            .map(|line| line.strip_prefix("# ").unwrap_or(line))
+            .filter(|line| line.starts_with('[') || line.contains(" = "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let read: Config = toml::from_str(&tables).expect("the tables read");
+        assert_eq!(read.tasks[0].deadline_secs, 600);
+        assert_eq!((read.deck.len(), read.deck_pages.len()), (1, 1));
+        assert_eq!((read.hooks.len(), read.phone_command.len()), (1, 1));
+        assert!(super::super::events::KINDS.contains(&read.hooks.keys().next().unwrap().as_str()));
+    }
+
     #[test]
     fn video_quality_reads_in_either_case_and_saves_in_lowercase() {
         let path = temp("video-quality");
