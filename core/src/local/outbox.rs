@@ -27,6 +27,9 @@ pub struct SendRequest {
     /// The file on this computer.
     pub path: String,
     pub created_unix: u64,
+    /// With its device away, wait for it instead of failing (deliver later).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub later: bool,
 }
 
 /// Ask the server to send `path` to `device_id` (the app's side).
@@ -36,11 +39,33 @@ pub fn request(
     path: &str,
     now_unix: u64,
 ) -> io::Result<SendRequest> {
+    leave(state_dir, device_id, path, now_unix, false)
+}
+
+/// [`request`], for a device that may be away: the server keeps the file
+/// waiting until it connects.
+pub fn request_later(
+    state_dir: &Path,
+    device_id: &str,
+    path: &str,
+    now_unix: u64,
+) -> io::Result<SendRequest> {
+    leave(state_dir, device_id, path, now_unix, true)
+}
+
+fn leave(
+    state_dir: &Path,
+    device_id: &str,
+    path: &str,
+    now_unix: u64,
+    later: bool,
+) -> io::Result<SendRequest> {
     let request = SendRequest {
         id: uuid::Uuid::new_v4().to_string(),
         device_id: device_id.to_string(),
         path: path.to_string(),
         created_unix: now_unix,
+        later,
     };
     let file = request_path(state_dir, &request.id)?;
     std::fs::create_dir_all(state_dir.join(OUTBOX_DIR))?;

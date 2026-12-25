@@ -189,8 +189,8 @@ pub fn landed(batch: &DropBatch, sent: &[SentFile], now: Instant) -> Option<Land
         match sent.iter().find(|f| &f.id == id).map(|f| &f.state) {
             Some(SentState::Sent) => out.sent += 1,
             Some(SentState::Failed(why)) => out.failed.push(why.clone()),
-            Some(SentState::Offered) | None if !timed_out => return None,
-            Some(SentState::Offered) => {
+            Some(SentState::Offered | SentState::Waiting) | None if !timed_out => return None,
+            Some(SentState::Offered | SentState::Waiting) => {
                 out.failed.push("it did not finish in time".to_string());
             }
             None => out
@@ -411,6 +411,7 @@ mod tests {
             sent_unix: 0,
             state,
             note: None,
+            later: false,
         }
     }
 

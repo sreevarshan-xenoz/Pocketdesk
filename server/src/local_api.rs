@@ -263,6 +263,7 @@ pub fn sent_list(state_dir: &Path, count: usize) -> Value {
         .take(count)
         .map(|file| {
             let (state, reason) = match &file.state {
+                SentState::Waiting => ("waiting", None),
                 SentState::Offered => ("offered", None),
                 SentState::Sent => ("sent", None),
                 SentState::Failed(reason) => ("failed", Some(reason.clone())),
@@ -365,7 +366,11 @@ pub fn send_many_in(
     path: &Path,
     running: &dyn Fn() -> bool,
     wait: Option<std::time::Duration>,
+    later: bool,
 ) -> (Value, i32) {
+    let send_in = |state_dir, query: &str, path, running, wait| {
+        send_or_keep_in(state_dir, query, path, running, wait, later)
+    };
     // A name that resolves whole is one, commas and all (P6 review: a
     // computer may be called "Home, office").
     let ids = trust_store(state_dir)
@@ -453,6 +458,19 @@ pub fn send_in(
     running: &dyn Fn() -> bool,
     wait: Option<std::time::Duration>,
 ) -> (Value, i32) {
+    send_or_keep_in(state_dir, query, path, running, wait, false)
+}
+
+/// [`send_in`]; with `later`, a device that is away is no refusal: the
+/// server keeps the file until it connects (deliver later).
+fn send_or_keep_in(
+    state_dir: &Path,
+    query: &str,
+    path: &Path,
+    running: &dyn Fn() -> bool,
+    wait: Option<std::time::Duration>,
+    later: bool,
+) -> (Value, i32) {
     // A refusal is a failure like any other (`error`), and a send's state
     // (`state`, `reason`) too.
     let refused = |code: i32, reason: String| {
@@ -495,13 +513,18 @@ pub fn send_in(
     // server can only fail.
     let now = pocketdesk_core::local::pin::now_unix();
     if let Some(computer) = computers.iter().find(|c| c.device_id == device_id) {
-        if computer.link != "linked" {
+        if computer.link != "linked" && !later {
             return refused(
                 exit::FAILED,
                 format!("{} is not linked now ({})", computer.name, computer.link),
             );
         }
-    } else if !to_kde {
+    } else if to_kde && later {
+        return refused(
+            exit::BAD_ARGUMENTS,
+            "a file does not wait for a KDE Connect device: send it without --later".to_string(),
+        );
+    } else if !to_kde && !later {
         let mirror = live_mirror(state_dir, now, true);
         if !mirror.as_ref().is_some_and(|m| m.files_reach(&device_id)) {
             // Linked, but files cannot reach it: by the internet road with
@@ -531,12 +554,12 @@ pub fn send_in(
             format!("{} is not there", full.display()),
         );
     }
-    let request = match pocketdesk_core::local::outbox::request(
-        state_dir,
-        &device_id,
-        &full.to_string_lossy(),
-        now,
-    ) {
+    let ask = if later {
+        pocketdesk_core::local::outbox::request_later
+    } else {
+        pocketdesk_core::local::outbox::request
+    };
+    let request = match ask(state_dir, &device_id, &full.to_string_lossy(), now) {
         Ok(request) => request,
         Err(e) => return refused(exit::FAILED, format!("could not queue it: {e}")),
     };
@@ -561,7 +584,7 @@ pub fn send_in(
             for key in ["state", "reason", "note"] {
                 out[key] = row[key].clone();
             }
-            if row["state"] != "offered" {
+            if row["state"] != "offered" && row["state"] != "waiting" {
                 let code = if row["state"] == "sent" {
                     exit::DONE
                 } else {
@@ -1392,7 +1415,13 @@ pub fn run_send_menu(remove: bool) -> anyhow::Result<()> {
 }
 
 /// `pocketdesk send`: prints the outcome and returns the exit code.
-pub fn run_send(query: &str, path: &Path, wait_secs: Option<u64>, as_json: bool) -> i32 {
+pub fn run_send(
+    query: &str,
+    path: &Path,
+    wait_secs: Option<u64>,
+    later: bool,
+    as_json: bool,
+) -> i32 {
     let dir = match crate::state::state_dir() {
         Ok(dir) => dir,
         Err(e) => {
@@ -1405,12 +1434,23 @@ pub fn run_send(query: &str, path: &Path, wait_secs: Option<u64>, as_json: bool)
         }
     };
     let running = || pocketdesk_core::local::server::is_running(&dir);
+    let kept = pocketdesk_core::local::config::Config::load().is_ok_and(|c| c.send_later);
+    if later && !kept {
+        let why = "\"Send files later\" is off in Settings";
+        if as_json {
+            print(&error(why));
+        } else {
+            eprintln!("Not sent: {why}.");
+        }
+        return exit::FAILED;
+    }
     let (out, code) = send_many_in(
         &dir,
         query,
         path,
         &running,
         wait_secs.map(std::time::Duration::from_secs),
+        later,
     );
     if as_json {
         print(&out);
@@ -1445,6 +1485,7 @@ fn send_words(out: &Value) -> String {
     let how = match out["state"].as_str() {
         // U3: the words fit a computer or a KDE device as well as a phone.
         Some("queued") => "queued".to_string(),
+        Some("waiting") => "waiting for it to connect".to_string(),
         Some("offered") => "offered, not taken yet".to_string(),
         Some("sent") => "saved there".to_string(),
         Some(state) => format!("{state}: {}", out["reason"].as_str().unwrap_or("")),
@@ -1894,6 +1935,7 @@ mod tests {
                     sent_unix: n as u64,
                     state,
                     note: (n == 1).then(|| "1 left out".to_string()),
+                    later: false,
                 },
             )
             .unwrap();
@@ -2021,7 +2063,7 @@ mod tests {
     #[test]
     fn a_send_to_several_is_one_for_each() {
         let (dir, file) = send_setup("send-many");
-        let (out, code) = send_many_in(&dir, "5f1c9b, ffffff", &file, &|| true, None);
+        let (out, code) = send_many_in(&dir, "5f1c9b, ffffff", &file, &|| true, None, false);
         assert_eq!(code, exit::BAD_ARGUMENTS, "{out}");
         let sends = out["sends"].as_array().unwrap();
         assert_eq!(sends.len(), 2);
@@ -2034,11 +2076,26 @@ mod tests {
             "a failure says so at the top"
         );
         // The same phone twice is one send.
-        let (twice, code) = send_many_in(&dir, "5f1c9b,5f1c9b3d-6e70", &file, &|| true, None);
+        let (twice, code) =
+            send_many_in(&dir, "5f1c9b,5f1c9b3d-6e70", &file, &|| true, None, false);
         assert_eq!(code, exit::DONE);
         assert!(twice.get("sends").is_none(), "{twice}");
+        // Deliver later: a phone that is away is no refusal.
+        let _ = std::fs::remove_file(dir.join(LIVE_FILE));
+        let (away, code) = send_many_in(&dir, "5f1c9b", &file, &|| true, None, false);
+        assert_eq!((code, &away["state"]), (exit::FAILED, &json!("refused")));
+        let (kept, code) = send_many_in(&dir, "5f1c9b", &file, &|| true, None, true);
+        assert_eq!((code, &kept["state"]), (exit::DONE, &json!("queued")));
+        let now = pocketdesk_core::local::pin::now_unix();
+        let queued = pocketdesk_core::local::outbox::take_all(&dir, now);
+        assert_eq!(queued.iter().filter(|r| r.later).count(), 1);
+    }
+
+    #[test]
+    fn one_alone_is_sent_as_before() {
+        let (dir, file) = send_setup("one-alone");
         // One alone is as before: no "sends".
-        let (one, code) = send_many_in(&dir, "5f1c9b", &file, &|| true, None);
+        let (one, code) = send_many_in(&dir, "5f1c9b", &file, &|| true, None, false);
         assert_eq!(code, exit::DONE);
         assert!(
             one.get("sends").is_none() && one["state"] == "queued",
@@ -2324,6 +2381,7 @@ mod tests {
                             sent_unix: 1,
                             state: SentState::Failed("phone not connected".to_string()),
                             note: None,
+                            later: false,
                         },
                     )
                     .unwrap();
@@ -2411,6 +2469,7 @@ mod tests {
                             sent_unix: 1,
                             state,
                             note: None,
+                            later: false,
                         },
                     )
                     .unwrap();

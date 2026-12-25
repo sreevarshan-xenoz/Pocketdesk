@@ -79,7 +79,7 @@ The desktop app's Files tab: the last 20 (`--count N` for another number; the li
                          "received_unix": 1792054100, "from": "0d7c3a52-…", "still_there": true}]}
 ```
 
-A sent row's `state` is `offered` (not taken yet), `sent` (saved there: on the phone, the other computer or the KDE Connect device) or `failed` (with `reason`). A folder's name ends in `/`, and its `note` says what it left out.
+A sent row's `state` is `waiting` (its device is away, and it goes when that connects: `send --later`), `offered` (not taken yet), `sent` (saved there: on the phone, the other computer or the KDE Connect device) or `failed` (with `reason`). A folder's name ends in `/`, and its `note` says what it left out.
 
 ### `pocketdesk sessions --json`, `pocketdesk capabilities --json`, `pocketdesk list --json`, `pocketdesk relay-ids --json`
 
@@ -151,6 +151,8 @@ Sends a file or a folder to a connected phone, exactly as the desktop app's File
 ```
 
 Without `--wait` it ends once the request is written for the server to take (`queued`); a server that stops before taking it drops it after a minute. With `--wait`, it waits up to that many seconds. Once the server has taken the request, `state`, `reason` and `note` are the sent list's (`offered` while the phone has not saved it yet), and the exit code is 0 when the phone saved it, 1 when it failed, 4 when time ran out, and 3 when the server stopped while waiting. A send refused before it was queued has `"state": "refused"`, with the same text in `reason` and `error`.
+
+With `--later`, a phone or computer that is away is no refusal: the file waits here (`waiting`) and goes when it connects, within a week, as "Send files later" does in the Files tab. With that setting off it is refused (exit 1), and a KDE Connect device takes nothing later (exit 2). With `--wait` as well, a file still waiting when the time runs out is exit 4, and goes on waiting.
 
 ```sh
 pocketdesk send 0d7c3a backup.tar --wait 600 --json || notify-send "backup did not reach the phone"

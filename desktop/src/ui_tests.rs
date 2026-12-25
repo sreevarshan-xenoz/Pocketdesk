@@ -2474,6 +2474,8 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
             "report.pdf",
             SentState::Failed("the phone went away".to_string()),
         ),
+        // Deliver later: it waits, with its own Cancel.
+        ("d", "later.pdf", SentState::Waiting),
     ] {
         sent::record(
             fixture.state(),
@@ -2486,6 +2488,7 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
                 sent_unix: 100,
                 state,
                 note: None,
+                later: false,
             },
         )
         .expect("recorded");
@@ -2508,8 +2511,9 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         )
         .expect("recorded");
     }
-    let app = fixture.open(Some(Tab::Files));
+    let mut app = fixture.open(Some(Tab::Files));
     assert!(app.query_by_label("saved there").is_some());
+    assert!(app.query_by_label("waiting for it to connect").is_some());
     assert!(app.query_by_label("waiting to be taken").is_some());
     assert!(
         app.query_by_label("not sent: the phone went away")
@@ -2528,6 +2532,15 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         app.query_by_label(crate::app::FILES_NONE_RECEIVED)
             .is_none()
     );
+    // Nothing is moving, so the one Cancel is the waiting row's.
+    app.get_by_label("Cancel").click();
+    app.run_steps(2);
+    let asked = pocketdesk_core::local::transfers::take_cancels(
+        fixture.state(),
+        pocketdesk_core::local::pin::now_unix(),
+    );
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].transfer, "d");
 }
 
 /// UX 4: at the smallest window (640×440) the phone's code shrinks so its

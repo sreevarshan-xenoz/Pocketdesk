@@ -138,6 +138,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Connection,
     ),
     ("keep_file_dates", "Keep files' dates", Section::Connection),
+    ("send_later", "Send files later", Section::Connection),
     (
         "transfer_keep_hours",
         "Unfinished files",
@@ -910,6 +911,7 @@ pub fn applies_live(key: &str) -> bool {
             // Read by the server's Bluetooth listener every second.
             | "bluetooth_fallback"
             | "keep_file_dates"
+            | "send_later"
             | "toast_answers"
             | "tell_in_use"
             | "clear_on_phone"
@@ -1573,6 +1575,16 @@ impl SettingsForm {
                     note(
                         ui,
                         "A photo from June stays dated June here, and a file sent to a phone keeps its date there.",
+                    );
+                });
+                row(ui, "send_later", |ui| {
+                    ui.checkbox(
+                        &mut e.send_later,
+                        "a file for a phone or computer that is away waits for it",
+                    );
+                    note(
+                        ui,
+                        "It goes when the device connects, within a week. Files shows what waits, each with Cancel; turning this off ends them.",
                     );
                 });
                 row(ui, "transfer_keep_hours", |ui| {

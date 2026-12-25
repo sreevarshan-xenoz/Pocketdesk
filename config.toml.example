@@ -303,6 +303,11 @@ video_quality = "balanced"
 # offer). Read at each transfer.
 # keep_file_dates = true
 
+# A file sent to a phone or computer that is away waits here, up to a week (20
+# at most), and goes when it connects. Files, Sent lists each with Cancel. Off
+# (which also ends those waiting), only a connected one can be chosen.
+# send_later = true
+
 # A link a phone hands over ("Open on computer"): opened in the default
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.

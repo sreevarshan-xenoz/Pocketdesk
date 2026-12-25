@@ -4066,3 +4066,12 @@ Peek at this screen on for the phone.
 - [ ] "Get its text" with a document open on Windows: its words come within a few seconds, a part of them can be selected, and Copy all pastes elsewhere. (where: here)
 - [ ] The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux)
 - [ ] By the internet road, and over Bluetooth, "Get its text" comes too. (where: away)
+
+## 297. Files sent later
+
+"Send files later" on in the computer's Settings, "Files from the computer in the background" on in the phone's.
+
+- [ ] The phone's Wi-Fi off: the Files page offers it as "…, when it connects", and a file sent there shows "waiting for it to connect". Wi-Fi on: it arrives by itself, and the row says "saved there". (where: here)
+- [ ] The same with the computer's server restarted while the file waits. (where: here)
+- [ ] Cancel on a waiting row: the row says so, and nothing arrives when the phone is back. (where: here)
+- [ ] The phone leaves Wi-Fi in the middle of a large file sent this way, for more than ten minutes: it is sent again when it is back. (where: here)

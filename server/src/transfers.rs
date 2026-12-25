@@ -265,6 +265,11 @@ async fn cancel(id: &str, why: &str) {
     // why; an unpair is not (review: the phone, paired again, sends anew).
     let owner = why == OFFER_CANCELLED;
     let Some(key) = cancel_at(&mut lock(), id, Instant::now(), owner) else {
+        // Not moving, but perhaps waiting for its device to connect.
+        if owner && crate::offers::cancel_waiting(id, why) {
+            tracing::info!("Cancelled a file that waited for its device");
+            return;
+        }
         tracing::info!("A cancel for a transfer that has ended or is ending");
         return;
     };

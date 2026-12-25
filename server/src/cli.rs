@@ -74,6 +74,10 @@ pub enum Commands {
         /// Wait up to this many seconds for the phone to save it
         #[arg(long, value_name = "SECONDS")]
         wait: Option<u64>,
+        /// If the phone or computer is away, keep the file until it connects
+        /// (up to a week; Settings, "Send files later")
+        #[arg(long)]
+        later: bool,
         /// Print the local API's JSON (see docs/local-api.md)
         #[arg(long)]
         json: bool,

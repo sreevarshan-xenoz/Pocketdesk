@@ -46,7 +46,7 @@ List the files sent to phones, newest first, and how each went
 .B received [\-\-count \fIN\fR] [\-\-json]
 List the files received from phones, newest first
 .TP
-.B send \fIPHONE\fR \fIPATH\fR [\-\-wait \fISECONDS\fR] [\-\-json]
+.B send \fIPHONE\fR \fIPATH\fR [\-\-wait \fISECONDS\fR] [\-\-later] [\-\-json]
 Send a file or a folder to a connected paired phone (at home, or by the internet path), as the desktop app's
 Files tab does.
 .I PHONE
@@ -55,7 +55,9 @@ is a device id or 6 or more of its first characters, or a paired computer
 while its link is up. Exit codes: 0 done,
 1 failed, 2 bad arguments, 3 no server running, 4 still waiting when
 .B \-\-wait
-ran out.
+ran out. With
+.B \-\-later
+one that is away gets it when it connects, within a week.
 .TP
 .B send\-to\-phone \fIPATH\fR...
 Send files or folders to the connected phone (one in a

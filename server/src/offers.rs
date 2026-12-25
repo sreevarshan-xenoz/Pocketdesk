@@ -22,6 +22,8 @@ use pocketdesk_core::local::sent::{self, SentFile, SentState};
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, TrustStore};
 use pocketdesk_core::protocol::permissions::Capability;
 
+mod later;
+
 /// Pushed to the phone: a file is waiting for it, `{id, name, size}`.
 pub const OFFER: &str = "kdeconnect.pocketdesk.file_offer";
 /// The phone declines an offer it will not fetch: `{id, reason}` (no room,
@@ -683,12 +685,13 @@ fn deliver_to_computer(dir: &Path, request: SendRequest, path: PathBuf) {
         path: request.path.clone(),
         size: size.unwrap_or(0),
         device_id: request.device_id.clone(),
-        sent_unix: now_unix(),
+        sent_unix: sent_at(&request),
         state: match &checked {
             Ok(()) => SentState::Offered,
             Err(reason) => SentState::Failed(reason.to_string()),
         },
         note: None,
+        later: request.later,
     };
     {
         let _guard = sent_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -713,6 +716,9 @@ fn deliver_to_computer(dir: &Path, request: SendRequest, path: PathBuf) {
                     "Sending {} to another computer failed: {reason}",
                     unnamed(&path)
                 );
+                if later::waits_again(&dir, &request.id, &crate::peer_computers::is_linked) {
+                    return;
+                }
                 SentState::Failed(reason)
             }
         };
@@ -781,11 +787,12 @@ fn deliver_folder_to_computer(dir: &Path, request: SendRequest, root: PathBuf) {
                 path: request.path.clone(),
                 size: total,
                 device_id: request.device_id.clone(),
-                sent_unix: now_unix(),
+                sent_unix: sent_at(&request),
                 state: match &checked {
                     Ok(()) => SentState::Offered,
                     Err(reason) => SentState::Failed(reason.clone()),
                 },
+                later: request.later,
                 note: found.as_ref().ok().and_then(|f| {
                     let empties = (empty > 0).then(|| match empty {
                         1 => "1 empty file left out".to_string(),
@@ -874,12 +881,13 @@ fn deliver_to_kde(dir: &Path, request: SendRequest, path: PathBuf) {
         path: request.path.clone(),
         size: size.unwrap_or(0),
         device_id: request.device_id.clone(),
-        sent_unix: now_unix(),
+        sent_unix: sent_at(&request),
         state: match &checked {
             Ok(()) => SentState::Offered,
             Err(reason) => SentState::Failed(reason.to_string()),
         },
         note: None,
+        later: request.later,
     };
     {
         let _guard = sent_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -941,6 +949,23 @@ pub(crate) fn reach(
     Err("phone not connected")
 }
 
+/// Whether a file for `device_id` goes now: a phone files reach, or another
+/// computer whose link is up.
+fn files_reach_now(device_id: &str, clients: &[Arc<dyn DeviceSender>]) -> bool {
+    target_for(device_id, clients).is_some() || crate::peer_computers::is_linked(device_id)
+}
+
+/// A device's link came up: a file waiting for it goes now, not at the
+/// watcher's next look.
+pub(crate) fn wake_waiting() {
+    crate::inbox::nudge(pocketdesk_core::local::paths::OUTBOX_DIR);
+}
+
+/// Stop the send `id` that waits for its device; false when none does.
+pub(crate) fn cancel_waiting(id: &str, why: &str) -> bool {
+    crate::state::state_dir().is_ok_and(|dir| later::cancel_in(&dir, id, why))
+}
+
 /// Daemon task: offer every file the desktop app asks to send.
 pub async fn run_watcher() {
     let Ok(dir) = crate::state::state_dir() else {
@@ -962,14 +987,47 @@ pub async fn run_watcher() {
     loop {
         crate::inbox::wait(pocketdesk_core::local::paths::OUTBOX_DIR, POLL).await;
         for id in sweep_at(Instant::now()) {
+            let clients = crate::state::clone_clients().await;
+            if later::waits_again(&dir, &id, &|device| files_reach_now(device, &clients)) {
+                tracing::info!("Offer {id}: the phone left, so the file waits for it again");
+                continue;
+            }
             tracing::info!("Offer {id} expired before the phone took it");
             end_offer(&dir, &id, Err(EXPIRED.to_string()));
         }
-        for request in outbox::take_all(&dir, now_unix()) {
-            let clients = crate::state::clone_clients().await;
-            let store = crate::state::trust_store_path()
-                .ok()
-                .and_then(|path| TrustStore::load_or_create(path).ok());
+        let asked = outbox::take_all(&dir, now_unix());
+        if asked.is_empty() && !later::any(&dir) {
+            continue;
+        }
+        let clients = crate::state::clone_clients().await;
+        let store = crate::state::trust_store_path()
+            .ok()
+            .and_then(|path| TrustStore::load_or_create(path).ok());
+        let going = {
+            let reaches = |device: &str| files_reach_now(device, &clients);
+            let may_take = |device: &str| {
+                if crate::peer_computers::is_paired(device) {
+                    return Some(true);
+                }
+                store.as_ref().map(|s| {
+                    s.is_trusted(device) && s.permissions(device).allows(Capability::Files)
+                })
+            };
+            let now = later::Now {
+                unix: now_unix(),
+                on: crate::events::current_config().send_later,
+                reaches: &reaches,
+                may_take: &may_take,
+            };
+            let mut going = later::due(&dir, &now);
+            going.extend(
+                asked
+                    .into_iter()
+                    .filter_map(|request| later::hold(&dir, request, &now)),
+            );
+            going
+        };
+        for request in going {
             deliver(&dir, request, &clients, store.as_ref()).await;
         }
     }
@@ -1024,12 +1082,13 @@ async fn deliver(
         path: request.path.clone(),
         size: size.unwrap_or(0),
         device_id: request.device_id.clone(),
-        sent_unix: now_unix(),
+        sent_unix: sent_at(&request),
         state: match &checked {
             Ok(_) => SentState::Offered,
             Err(reason) => SentState::Failed(reason.to_string()),
         },
         note: None,
+        later: request.later,
     };
     {
         let _guard = sent_lock().lock().unwrap_or_else(|e| e.into_inner());
@@ -1069,11 +1128,13 @@ async fn deliver(
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&request.id);
-        update_sent(
-            dir,
-            &request.id,
-            SentState::Failed("phone not connected".to_string()),
-        );
+        // It left as its file went out.
+        let state = if request.later {
+            SentState::Waiting
+        } else {
+            SentState::Failed("phone not connected".to_string())
+        };
+        update_sent(dir, &request.id, state);
         return;
     }
     tracing::info!("Offered {} to {}", path.display(), request.device_id);
@@ -1287,6 +1348,7 @@ pub(crate) async fn offer_folder_to(
         device_id: device_id.to_string(),
         path: root.display().to_string(),
         created_unix: now_unix(),
+        later: false,
     };
     let reply = Reply { asked, to: asker };
     send_folder(dir, &request, root, Ok(asker), Some(reply)).await
@@ -1400,12 +1462,13 @@ async fn offer_folder(
             path: request.path.clone(),
             size: total,
             device_id: request.device_id.clone(),
-            sent_unix: now_unix(),
+            sent_unix: sent_at(request),
             state: match &checked {
                 Ok(_) => SentState::Offered,
                 Err(reason) => SentState::Failed(reason.clone()),
             },
             note: found.as_ref().ok().and_then(left_out_note),
+            later: request.later,
         };
         if let Err(e) = sent::record(dir, row) {
             tracing::warn!("Could not record the sent folder: {e}");
@@ -1559,6 +1622,16 @@ fn phone_for(
             )
         }
         None => Err("phone not connected"),
+    }
+}
+
+/// When the sent list says `request` was sent: one that waited for its
+/// device, when it was asked for.
+fn sent_at(request: &SendRequest) -> u64 {
+    if request.later {
+        request.created_unix
+    } else {
+        now_unix()
     }
 }
 
@@ -1974,6 +2047,7 @@ mod tests {
                 sent_unix: 1,
                 state: SentState::Offered,
                 note: None,
+                later: false,
             },
         )
         .unwrap();
@@ -2096,6 +2170,7 @@ mod tests {
             sent_unix: 1,
             state: SentState::Offered,
             note: None,
+            later: false,
         };
         sent::record(&dir, file("o-decline")).unwrap();
         offer_at("o-decline", PathBuf::from("/a.pdf"), "phone-a", now);

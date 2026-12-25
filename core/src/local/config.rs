@@ -81,6 +81,12 @@ pub struct Config {
     /// from, and sent files carry theirs (K1). On by default.
     #[serde(default = "default_true")]
     pub keep_file_dates: bool,
+    /// A file sent to a phone or computer that is away waits, up to a week,
+    /// and goes when it connects; off, only one connected can be chosen. On
+    /// by default: a file waits only where the owner chose a device shown
+    /// as away.
+    #[serde(default = "default_true")]
+    pub send_later: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -892,6 +898,7 @@ impl Default for Config {
             internet_files: true,
             bluetooth_fallback: true,
             keep_file_dates: true,
+            send_later: true,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -1200,6 +1207,7 @@ impl Config {
         "internet_files",
         "bluetooth_fallback",
         "keep_file_dates",
+        "send_later",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",

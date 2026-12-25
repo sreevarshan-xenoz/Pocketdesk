@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1505 open items.
+1509 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 148 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 152 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -328,6 +328,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - Peek with a QR code of a web address on the computer's screen: it shows under the still with its address, Copy puts it on the phone's clipboard and Open link opens the browser. (where: here)
 - "Get its text" with a document open on Windows: its words come within a few seconds, a part of them can be selected, and Copy all pastes elsewhere. (where: here)
+
+**297. Files sent later**
+
+- The phone's Wi-Fi off: the Files page offers it as "…, when it connects", and a file sent there shows "waiting for it to connect". Wi-Fi on: it arrives by itself, and the row says "saved there". (where: here)
+- The same with the computer's server restarted while the file waits. (where: here)
+- Cancel on a waiting row: the row says so, and nothing arrives when the phone is back. (where: here)
+- The phone leaves Wi-Fi in the middle of a large file sent this way, for more than ten minutes: it is sent again when it is back. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
