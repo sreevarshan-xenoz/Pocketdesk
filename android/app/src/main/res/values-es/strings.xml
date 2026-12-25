@@ -1057,6 +1057,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Enviar desde el historial del portapapeles</string>
     <string name="card_deck">Botonera</string>
+    <string name="deck_dock">Panel de escritorio, para un soporte</string>
+    <string name="dock_close">Cerrar el panel de escritorio</string>
     <string name="row_deck">Botonera</string>
     <string name="deck_title">Botonera de %1$s</string>
     <string name="deck_hint">Botones preparados en los Ajustes de Pocketdesk del equipo. Cada uno se ejecuta allí.</string>

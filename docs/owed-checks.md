@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1572 open items.
+1578 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 187 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 193 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -394,6 +394,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Ten photos and a video of 1 GB or more at once arrive whole. (where: here)
 - Cancelled on the phone half way: nothing is left in the received files. (where: here)
 - The setting off: the computer leaves the phone's list within a few seconds. (where: here)
+
+**307. The phone as a desk panel**
+
+- Home, a computer's menu, Deck, "Desk panel": the time, the computer's line and its deck fill the screen, bars hidden; upright in one column, on its side in two. (where: here)
+- Turning the phone keeps the panel open; Back and the cross close it, and the screen may sleep again. (where: here)
+- Music on the computer shows with its buttons, which work; with none playing the row is gone. (where: here)
+- A deck button does its action and says so. (where: here)
+- The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
+- Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

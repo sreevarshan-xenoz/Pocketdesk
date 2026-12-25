@@ -1047,6 +1047,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">கிளிப்போர்டு வரலாற்றிலிருந்து அனுப்பு</string>
     <string name="card_deck">பொத்தான் பலகை</string>
+    <string name="deck_dock">மேசைப் பலகம் (தாங்கியில் வைக்க)</string>
+    <string name="dock_close">மேசைப் பலகத்தை மூடு</string>
     <string name="row_deck">பொத்தான் பலகை</string>
     <string name="deck_title">%1$s இன் பொத்தான் பலகை</string>
     <string name="deck_hint">கணினியின் Pocketdesk அமைப்புகளில் அமைத்த பொத்தான்கள். ஒவ்வொன்றும் அங்கே இயங்கும்.</string>

@@ -1058,6 +1058,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Send from clipboard history</string>
     <string name="card_deck">Deck</string>
+    <string name="deck_dock">Desk panel, for a stand</string>
+    <string name="dock_close">Close the desk panel</string>
     <string name="row_deck">Deck</string>
     <string name="deck_title">Deck on %1$s</string>
     <string name="deck_hint">Buttons set up in Pocketdesk\'s Settings on the computer. Each runs there.</string>

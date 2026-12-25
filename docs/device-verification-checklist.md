@@ -4184,3 +4184,12 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] Cancelled on the phone half way: nothing is left in the received files. (where: here)
 - [ ] A Samsung phone, and Windows' own Quick Share app, as the sender. (where: other hardware)
 - [ ] The setting off: the computer leaves the phone's list within a few seconds. (where: here)
+
+## 307. The phone as a desk panel
+
+- [ ] Home, a computer's menu, Deck, "Desk panel": the time, the computer's line and its deck fill the screen, bars hidden; upright in one column, on its side in two. (where: here)
+- [ ] Turning the phone keeps the panel open; Back and the cross close it, and the screen may sleep again. (where: here)
+- [ ] Music on the computer shows with its buttons, which work; with none playing the row is gone. (where: here)
+- [ ] A deck button does its action and says so. (where: here)
+- [ ] The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
+- [ ] Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)

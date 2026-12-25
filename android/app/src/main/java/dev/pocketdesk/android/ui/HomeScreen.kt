@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -207,6 +208,8 @@ fun HomeScreen(
     var historyFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var deckFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    // The desk panel comes back after a turn of the phone on its stand.
+    var dockFor by rememberSaveable { mutableStateOf<String?>(null) }
     var powerFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var commandFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var peekFor by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -830,6 +833,16 @@ fun HomeScreen(
         )
     }
 
+    // The phone as a panel beside the computer.
+    hosts.firstOrNull { it.address == dockFor }?.let { host ->
+        DockScreen(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            onDismiss = { dockFor = null },
+        )
+    }
+
     // BF2: one still of its screen, with no session.
     peekFor?.let { host ->
         PeekSheet(
@@ -881,6 +894,10 @@ fun HomeScreen(
             address = host.address,
             controlPort = host.controlPort,
             computer = HostStore.shownName(context, host.address),
+            onDock = {
+                deckFor = null
+                dockFor = host.address
+            },
             onDismiss = { deckFor = null },
         )
     }
