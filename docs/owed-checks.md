@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1486 open items.
+1487 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 47 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 269 |
+| A Linux desktop (the Azure VM serves for some) | 270 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -2206,6 +2206,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **290. Deck pages that follow the program (BF5)**
 
 - The same on Hyprland, by window class. (where: linux)
+
+**291. Notifications after the notification server restarts**
+
+- On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 

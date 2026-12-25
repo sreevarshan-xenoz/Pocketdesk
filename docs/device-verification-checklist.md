@@ -4025,3 +4025,7 @@ Compiled and unit-tested; never run against a real desktop or phone.
 - [ ] The same on Hyprland, by window class. (where: linux)
 - [ ] The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
 - [ ] A phone up to 0.9.1 shows all the buttons, as before. (where: here)
+
+## 291. Notifications after the notification server restarts
+
+- [ ] On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
