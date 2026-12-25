@@ -473,7 +473,9 @@ fn given_by() -> &'static Mutex<std::collections::HashMap<u32, String>> {
     GIVEN.get_or_init(Default::default)
 }
 
-/// `server` gave `id`; the ids no longer kept are let go.
+/// `server` gave `id`; the ids no longer kept are let go. A new server counts
+/// from 1 again: what an older one showed under the same id is forgotten, or
+/// its phone's cancel would close this one.
 #[cfg(target_os = "linux")]
 fn remember_server(id: u32, server: String) {
     let mut given = given_by().lock().unwrap_or_else(|e| e.into_inner());
@@ -481,7 +483,17 @@ fn remember_server(id: u32, server: String) {
         let shown = shown_ids().lock().unwrap_or_else(|e| e.into_inner());
         given.retain(|id, _| shown.iter().any(|(_, kept)| kept == id));
     }
-    given.insert(id, server);
+    let before = given.insert(id, server.clone());
+    if before.is_some_and(|before| before != server) {
+        answerable_ids()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(kept, _)| *kept != id);
+        shown_ids()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(_, kept)| *kept != id);
+    }
 }
 
 /// `ActionInvoked` (a button) and `NotificationReplied` (KDE's inline
@@ -2156,6 +2168,13 @@ mod tests {
             assert_eq!(shown_id("t-new-server"), Some(910_002));
             forget_ids_of(&gave, None);
             assert_eq!(shown_id("t-new-server"), None);
+            // The new server gives an id the old one had given.
+            remember_server(910_003, ":1.10".into());
+            remember_shown("t-old-same-id", 910_003);
+            remember_server(910_003, ":1.20".into());
+            remember_shown("t-new-same-id", 910_003);
+            assert_eq!(shown_id("t-old-same-id"), None);
+            assert_eq!(shown_id("t-new-same-id"), Some(910_003));
         }
     }
 
