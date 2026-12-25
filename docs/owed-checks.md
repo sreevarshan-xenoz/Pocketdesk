@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1496 open items.
+1500 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 141 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 145 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -312,6 +312,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - With "Lock, sleep, privacy and wake others" off for the phone, Power says it is turned off there. (where: here)
 - Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
 - The new rows in Tamil and Spanish fit the menus at a large font. (where: here)
+
+**294. Smaller things in the settings and Messages**
+
+- Desktop app, Settings: a port, "Texts kept" and "Hand control back after" are typed in their box and stepped with − and +; a number past the limit goes back within it on leaving the box, and Save writes it. (where: here)
+- Desktop app, Settings in a wide window: the small explanations wrap at a comfortable width. (where: here)
+- Phone, Settings: with TalkBack, the search box is read as "Find a setting" with text in it too; the label does not cut off in Tamil. (where: here)
+- Phone, Home: the header, cards and gaps line up with Settings and look right on a small screen. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

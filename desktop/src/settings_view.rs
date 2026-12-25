@@ -1431,10 +1431,10 @@ impl SettingsForm {
         match section {
             Section::Connection => {
                 row(ui, "control_port", |ui| {
-                    ui.add(egui::DragValue::new(&mut e.control_port).range(1..=65535));
+                    crate::widgets::number(ui, &mut e.control_port, 1..=65535, "");
                 });
                 row(ui, "streaming_port", |ui| {
-                    ui.add(egui::DragValue::new(&mut e.streaming_port).range(1..=65535));
+                    crate::widgets::number(ui, &mut e.streaming_port, 1..=65535, "");
                 });
                 row(ui, "pairing_required", |ui| {
                     ui.checkbox(&mut e.pairing_required, "only paired phones may connect");
@@ -1534,11 +1534,7 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "direct_link_idle_minutes", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.direct_link_idle_minutes)
-                                .range(1..=120)
-                                .suffix(" min"),
-                        );
+                        crate::widgets::number(ui, &mut e.direct_link_idle_minutes, 1..=120, "min");
                         note(
                             ui,
                             "A direct link turns itself off after this long with no phone using it (a phone has this long to scan and join).",
@@ -1682,12 +1678,15 @@ impl SettingsForm {
                         });
                 });
                 row(ui, "input_idle_secs", |ui| {
-                    ui.add_enabled(
-                        e.input_control == InputControlMode::One,
-                        egui::DragValue::new(&mut e.input_idle_secs)
-                            .range(3..=120)
-                            .suffix(" s without input"),
-                    );
+                    let one = e.input_control == InputControlMode::One;
+                    ui.add_enabled_ui(one, |ui| {
+                        crate::widgets::number(
+                            ui,
+                            &mut e.input_idle_secs,
+                            3..=120,
+                            "s without input",
+                        );
+                    });
                 });
                 row(ui, "clipboard_push", |ui| {
                     ui.checkbox(
@@ -1756,10 +1755,11 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "clipboard_history", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.clipboard_history)
-                            .range(0..=pocketdesk_core::local::clip_history::MAX_ENTRIES)
-                            .suffix(" texts"),
+                    crate::widgets::number(
+                        ui,
+                        &mut e.clipboard_history,
+                        0..=pocketdesk_core::local::clip_history::MAX_ENTRIES,
+                        "texts",
                     );
                     note(
                         ui,
@@ -1892,11 +1892,7 @@ impl SettingsForm {
                 // row stayed Windows-only after it).
                 if drawn_here("away_lock_minutes") {
                     row(ui, "away_lock_minutes", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.away_lock_minutes)
-                                .range(2..=60)
-                                .suffix(" min"),
-                        );
+                        crate::widgets::number(ui, &mut e.away_lock_minutes, 2..=60, "min");
                         note(
                             ui,
                             "How long a phone with \"Lock this computer when it leaves\" on (Devices) must be gone, with nobody at the keyboard or mouse, before this computer locks. A sleeping phone can drop its link, so it can lock while you read.",
@@ -1959,11 +1955,7 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "phone_approves_timeout_secs", |ui| {
-                        ui.add(
-                            egui::DragValue::new(&mut e.phone_approves_timeout_secs)
-                                .range(5..=60)
-                                .suffix(" s"),
-                        );
+                        crate::widgets::number(ui, &mut e.phone_approves_timeout_secs, 5..=60, "s");
                         note(
                             ui,
                             "How long a request waits for the phone before the password prompt.",
@@ -2136,11 +2128,7 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "kept_folders_cap_gb", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.kept_folders_cap_gb)
-                            .range(0..=100_000)
-                            .suffix(" GB"),
-                    );
+                    crate::widgets::number(ui, &mut e.kept_folders_cap_gb, 0..=100_000, "GB");
                     note(
                         ui,
                         "All kept folders together. A file that would pass it is refused and the Files page says so; 0 means no limit.",
@@ -2385,10 +2373,11 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "notifications_per_minute", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.notifications_per_minute)
-                            .range(1..=600)
-                            .suffix(" a minute"),
+                    crate::widgets::number(
+                        ui,
+                        &mut e.notifications_per_minute,
+                        1..=600,
+                        "a minute",
                     );
                 });
                 // P3: phones' notifications held at times of the owner's.
@@ -2545,11 +2534,7 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "sms_keep", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.sms_keep)
-                            .range(50..=100_000)
-                            .suffix(" texts"),
-                    );
+                    crate::widgets::number(ui, &mut e.sms_keep, 50..=100_000, "texts");
                 });
             }
             Section::Wake => {
@@ -2576,17 +2561,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "wake_port", |ui| {
-                    ui.add(
-                        egui::DragValue::new(&mut e.wake_port)
-                            .range(0..=65535)
-                            .custom_formatter(|n, _| {
-                                if n == 0.0 {
-                                    "none".to_string()
-                                } else {
-                                    format!("{n}")
-                                }
-                            }),
-                    );
+                    let unit = if e.wake_port == 0 { "none" } else { "" };
+                    crate::widgets::number(ui, &mut e.wake_port, 0..=65535, unit);
                     note(
                         ui,
                         "To wake it from outside, forward this UDP port on the router to this computer's address. \
@@ -2668,10 +2644,11 @@ impl SettingsForm {
                                     .hint_text("command"),
                             );
                             ui.checkbox(&mut task.ask, "ask first");
-                            ui.add(
-                                egui::DragValue::new(&mut task.deadline_secs)
-                                    .range(1..=MAX_DEADLINE_SECS)
-                                    .suffix(" s"),
+                            crate::widgets::number(
+                                ui,
+                                &mut task.deadline_secs,
+                                1..=MAX_DEADLINE_SECS,
+                                "s",
                             )
                             .on_hover_text("Stopped if still running after this.");
                             if ui.small_button("Remove").clicked() {

@@ -4046,3 +4046,10 @@ Compiled and unit-tested; no action was ever performed. Save open work first.
 - [ ] Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
 - [ ] Both from away, by the internet road. (where: away)
 - [ ] The new rows in Tamil and Spanish fit the menus at a large font. (where: here)
+
+## 294. Smaller things in the settings and Messages
+
+- [ ] Desktop app, Settings: a port, "Texts kept" and "Hand control back after" are typed in their box and stepped with − and +; a number past the limit goes back within it on leaving the box, and Save writes it. (where: here)
+- [ ] Desktop app, Settings in a wide window: the small explanations wrap at a comfortable width. (where: here)
+- [ ] Phone, Settings: with TalkBack, the search box is read as "Find a setting" with text in it too; the label does not cut off in Tamil. (where: here)
+- [ ] Phone, Home: the header, cards and gaps line up with Settings and look right on a small screen. (where: here)
