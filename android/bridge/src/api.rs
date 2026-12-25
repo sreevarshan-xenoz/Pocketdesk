@@ -1737,6 +1737,22 @@ mod reply_tests {
             &json!({"request": "r1", "removed": true})
         ));
         assert!(!super::reply_answers(&ask, &json!({"devices": []})));
+        // Two power requests at once each take their own answer.
+        let sleep = json!({"action": "sleep", "request": "p2"});
+        assert!(!super::reply_answers(
+            &sleep,
+            &json!({"action": "sleep", "request": "p1", "ok": true})
+        ));
+        assert!(super::reply_answers(
+            &sleep,
+            &json!({"action": "sleep", "request": "p2", "ok": false})
+        ));
+        // Asked, then nothing heard; or never asked.
+        assert!(super::lost_after_asking("Connection closed by peer"));
+        assert!(super::lost_after_asking("Read error: reset"));
+        assert!(super::lost_after_asking("Timeout waiting for x response"));
+        assert!(!super::lost_after_asking("Connection failed: refused"));
+        assert!(!super::lost_after_asking("Failed to send x query: gone"));
         // Replies that name no action, and requests that name none, as before.
         assert!(super::reply_answers(&media, &json!({"volume": 40})));
         assert!(super::reply_answers(
@@ -1784,6 +1800,10 @@ pub(crate) async fn refused_request(address: &str, request: &NetworkPacket) -> b
         && oneshot.as_ref().err().map(String::as_str) == Some(crate::unpaired::REFUSED)
 }
 
+/// How [`oneshot_request`] says that its connection went after the request.
+const CLOSED: &str = "Connection closed by peer";
+const READ_ERROR: &str = "Read error: ";
+
 /// [`oneshot_request`], its connection given `dial` to come up.
 async fn oneshot_request_dialing(
     dial: Duration,
@@ -1828,8 +1848,8 @@ async fn oneshot_request_dialing(
                     break packet.body;
                 }
             }
-            Ok(Ok(None)) => return Err("Connection closed by peer".to_string()),
-            Ok(Err(e)) => return Err(format!("Read error: {e}")),
+            Ok(Ok(None)) => return Err(CLOSED.to_string()),
+            Ok(Err(e)) => return Err(format!("{READ_ERROR}{e}")),
             Err(_) => return Err(format!("Timeout waiting for {reply_type} response")),
         }
     };
@@ -4130,7 +4150,9 @@ pub async fn send_power_command(
     action: String,
 ) -> Result<serde_json::Value, String> {
     const POWER: &str = "kdeconnect.pocketdesk.power";
-    let request = NetworkPacket::new(POWER).with_body(serde_json::json!({ "action": action }));
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let request =
+        NetworkPacket::new(POWER).with_body(serde_json::json!({ "action": action, "request": id }));
     let wait = Duration::from_secs(6);
     let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
     let answered = match request_answer(&address, port, &request, POWER, wait, any).await {
@@ -4141,9 +4163,17 @@ pub async fn send_power_command(
     };
     match answered {
         // Asked on a connection of its own, which then said nothing.
-        Err(e) if e.starts_with("Timeout waiting for") => Ok(serde_json::json!({ "silent": true })),
+        Err(e) if lost_after_asking(&e) => Ok(serde_json::json!({ "silent": true })),
         other => other,
     }
+}
+
+/// Whether [`oneshot_request`] failed with its request sent: no answer in
+/// time, or the connection gone, as when the computer went down at once.
+fn lost_after_asking(error: &str) -> bool {
+    ["Timeout waiting for", CLOSED, READ_ERROR]
+        .iter()
+        .any(|after| error.starts_with(after))
 }
 
 /// Longer than the computer lets a command run (60 s), so its word on one it

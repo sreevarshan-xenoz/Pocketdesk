@@ -32,11 +32,17 @@ impl Action {
 }
 
 /// The answer to `request`: whether it is being done, or why not. It echoes
-/// the action, so a late one answers no other request.
+/// the action and the `request` id it named, so a late one answers no other
+/// request.
 fn answer(request: &NetworkPacket, outcome: &std::result::Result<(), String>) -> NetworkPacket {
     let mut body = json!({ "ok": outcome.is_ok() });
     if let Some(action) = request.body.get("action").and_then(Value::as_str) {
         body["action"] = json!(action.chars().take(32).collect::<String>());
+    }
+    if let Some(id) = request.body.get("request").and_then(Value::as_str)
+        && id.len() <= 64
+    {
+        body["request"] = json!(id);
     }
     if let Err(why) = outcome {
         body["error"] = json!(why);
@@ -60,7 +66,7 @@ pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSen
 
 /// Power management plugin: sleep, hibernate, shut down and restart, as a
 /// phone with the Power permission asks (`kdeconnect.pocketdesk.power`).
-/// Answered `{action, ok, error?}`: for one the computer would not do, why.
+/// Answered `{action, request?, ok, error?}`: for one the computer would not do, why.
 pub struct PowerPlugin;
 
 impl Default for PowerPlugin {

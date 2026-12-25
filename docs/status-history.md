@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-25: **Each power request takes its own answer.** Two at once from one phone could both take the first answer, so a refusal of the second was not shown; each names its `request` now. A computer that goes down as it is asked reads as "no answer", not as refused. Checklist §293 no longer files Sleep under the checks for the owner's own computer. **Checked:** unit tests; on a phone, owed in checklist §293.
 - 2026-12-25: **A received file is not said to be saved, or deleted, wrongly.** In a picked folder, one whose rename failed kept its `.part` name and was reported saved. One put in its place just as the service was stopped was deleted after the computer had been told it is saved. **Checked:** compiles, unit tests; on a phone, owed in checklist §292.
 - 2026-12-25: **A stopped command takes what it started with it.** A command or task from a phone past its deadline had only its shell killed: a program the shell was waiting for went on after the phone read "stopped". All of it goes now (a process group on Linux, a job on Windows), except what a command that had ended left in the background on purpose (`obs &`). **Checked:** unit test for both; on Windows, owed in checklist §293.
 - 2026-12-25: **`main` is 0.9.2 (versionCode 14).** It still said 0.9.0 (12) after 0.9.1 was released from its own branch, so a build of `main` read as older than the release. No release is made by this.

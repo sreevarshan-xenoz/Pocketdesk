@@ -4040,7 +4040,7 @@ Compiled and unit-tested; never run against a real desktop or phone.
 
 Compiled and unit-tested; no action was ever performed. Save open work first.
 
-- [ ] On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: here)
+- [ ] On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: power)
 - [ ] The same on Linux under systemd, from the session menu; Hibernate on a computer with no swap for it says the computer cannot. (where: linux)
 - [ ] With "Lock, sleep, privacy and wake others" off for the phone, Power says it is turned off there. (where: here)
 - [ ] Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)

@@ -6,8 +6,8 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 142 |
-| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 141 |
+| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
@@ -309,7 +309,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **293. Power and Run a command, from the phone**
 
-- On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: here)
 - With "Lock, sleep, privacy and wake others" off for the phone, Power says it is turned off there. (where: here)
 - Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
 - The new rows in Tamil and Spanish fit the menus at a large font. (where: here)
@@ -370,6 +369,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **263. Phone apps in windows of their own, several at once (Settings, Separate windows (Shizuku))**
 
 - Lock rules: with a PIN lock on, an open for a window is refused like any open (the page says locked and to unlock or use Extend Unlock) and no display is made; after unlocking and opening a window, lock the phone: the window goes on. (where: OPPO)
+
+**293. Power and Run a command, from the phone**
+
+- On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: power)
 
 ## Needs the owner's OK on this box: input reaching Windows, or its display settings
 
