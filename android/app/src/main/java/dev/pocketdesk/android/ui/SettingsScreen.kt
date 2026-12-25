@@ -116,7 +116,9 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(SEARCH_CHARS) },
-                placeholder = { Text(stringResource(R.string.settings_find)) },
+                // A label, not a placeholder: it stays, and is read out, once
+                // something is typed.
+                label = { Text(stringResource(R.string.settings_find)) },
                 leadingIcon = { LlIcon(LlIcons.Search, null) },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
