@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-25: **The desktop app's small explanations wrap at 520 px**, so their lines are easy to follow in a wide window. **Checked:** UI test; by hand, owed in checklist §294.
 - 2026-12-25: **Numbers in the desktop app are typed, or stepped with − and +.** They looked like buttons and changed by dragging, which nothing said. Each is a box now with a button either side (`widgets::number`), held to its limits as the box is left. **Checked:** UI tests, the pages' pictures; by hand, owed in checklist §294.
 - 2026-12-25: **`config.toml.example` has every setting.** 64 were missing (quiet hours, the clipboard, kept folders, the windows of other computers, and more), and the file sent readers to the desktop app, which a computer without a screen does not have. Each is there with a line on what it does, commented at its default; the tables (`[hooks]`, `[[tasks]]`, `[[deck]]`, `[[phone_command]]`) have an example each. **Checked:** a test holds the file to every setting and its default.
 - 2026-12-25: **A notification's buttons are forgotten with its server, however many came after (Linux).** Which server gave an id was let go after 1,000 others, though its buttons were still kept: after a restart they could answer for a new notification with the same id. **Checked:** unit test.

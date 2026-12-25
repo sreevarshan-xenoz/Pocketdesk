@@ -3579,8 +3579,20 @@ fn quiet_problem(config: &Config) -> Option<&'static str> {
 
 /// A row's note, small and quiet.
 pub(crate) fn note(ui: &mut egui::Ui, text: impl Into<String>) {
-    ui.label(RichText::new(text.into()).small().weak());
+    let text = RichText::new(text.into()).small().weak();
+    if ui.layout().is_vertical() {
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(NOTE_WIDTH));
+            ui.label(text);
+        });
+    } else {
+        ui.label(text);
+    }
 }
+
+/// The widest a note's lines run: small text across a whole window is hard to
+/// follow from one line to the next.
+const NOTE_WIDTH: f32 = 520.0;
 
 /// `[hooks]` as the text box shows it.
 fn hooks_text(hooks: &std::collections::BTreeMap<String, String>) -> String {
@@ -3618,6 +3630,18 @@ fn parse_hooks(text: &str) -> (std::collections::BTreeMap<String, String>, Vec<S
 #[cfg(test)]
 mod tests {
     /// J2: a row shows when every word is in its name or its key.
+    /// A note's lines stay short however wide the window is.
+    #[test]
+    fn a_note_wraps_at_its_width_in_a_wide_window() {
+        use egui_kittest::kittest::Queryable;
+        let text = "One long explanation of a setting. ".repeat(12);
+        let harness = egui_kittest::Harness::builder()
+            .with_size([1400.0, 300.0])
+            .build_ui(|ui| note(ui, text.clone()));
+        let width = harness.get_by_label(&text).rect().width();
+        assert!(width > 400.0 && width <= NOTE_WIDTH, "{width}");
+    }
+
     #[test]
     fn a_search_finds_a_row_by_its_name_or_its_key() {
         use super::{matches, row_shown};
