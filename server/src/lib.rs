@@ -102,6 +102,7 @@ pub(crate) mod stream_session;
 pub mod sway_tree;
 pub mod system_state;
 pub mod tel_handler;
+pub mod terminal;
 pub mod toast_answers;
 pub mod transfers;
 pub mod v2_multiplexer;

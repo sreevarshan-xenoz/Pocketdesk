@@ -135,7 +135,7 @@ pub(crate) const PERMISSIONS: [(Capability, &str, &str); 26] = [
     (
         Capability::Exec,
         "Run commands",
-        "Run any command line on this computer. Off unless you turn it on.",
+        "Run any command line on this computer, and open a terminal here with \"Terminal on the phone\" on in Settings. Off unless you turn it on.",
     ),
     (
         Capability::Notifications,

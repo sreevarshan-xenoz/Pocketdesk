@@ -875,6 +875,17 @@
     <string name="command_done">Terminó (código de salida %1$d)</string>
     <string name="command_stopped">Detenido al llegar al límite de un minuto</string>
     <string name="command_not_run">No se ejecutó o no hubo respuesta: %1$s</string>
+    <string name="terminal_open">Abrir una terminal</string>
+    <string name="terminal_open_summary">Tu propia consola, en todo el teléfono. El equipo también necesita \"Terminal on the phone\" activado en sus Ajustes</string>
+    <string name="terminal_title">Terminal en %1$s</string>
+    <string name="terminal_paste">Pegar</string>
+    <string name="terminal_keyboard">Mostrar el teclado</string>
+    <string name="terminal_close">Cerrar la terminal</string>
+    <string name="terminal_again">Abrir otra vez</string>
+    <string name="terminal_ended">La terminal terminó</string>
+    <string name="terminal_link_lost">El enlace con el equipo terminó, y la terminal con él</string>
+    <string name="settings_terminal">Una terminal en el equipo</string>
+    <string name="settings_terminal_summary">\"Ejecutar un comando\" ofrece también tu propia consola allí, en todo el teléfono</string>
     <string name="card_menu_on_computer">En el equipo</string>
     <string name="card_menu_from_phone">Desde este teléfono</string>
     <string name="card_menu_manage">Administrar</string>

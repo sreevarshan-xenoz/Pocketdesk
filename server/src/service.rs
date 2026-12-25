@@ -1017,6 +1017,7 @@ struct CloseOnReturn(quinn::Endpoint);
 
 impl Drop for CloseOnReturn {
     fn drop(&mut self) {
+        crate::terminal::end_all();
         pocketdesk_core::streaming::sessions::end_all(STOPPING);
         self.0.close(0u32.into(), STOPPING);
     }

@@ -318,6 +318,11 @@ video_quality = "balanced"
 # the home folder that the phone may browse to anyway.
 # recent_files = true
 
+# A phone with "Run commands" on (the Devices page, off by default) may open a
+# terminal here: your own shell, on the phone's screen. It ends with the
+# phone's link. Off by default.
+# phone_terminal = false
+
 # A link a phone hands over ("Open on computer"): opened in the default
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.

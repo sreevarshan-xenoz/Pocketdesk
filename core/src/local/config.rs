@@ -92,6 +92,10 @@ pub struct Config {
     /// nothing the phone could not already open.
     #[serde(default = "default_true")]
     pub recent_files: bool,
+    /// A phone allowed to run commands may open a terminal here: a shell of
+    /// the owner's, on the phone's screen. Off by default.
+    #[serde(default)]
+    pub phone_terminal: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -910,6 +914,7 @@ impl Default for Config {
             keep_file_dates: true,
             send_later: true,
             recent_files: true,
+            phone_terminal: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -1221,6 +1226,7 @@ impl Config {
         "keep_file_dates",
         "send_later",
         "recent_files",
+        "phone_terminal",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",

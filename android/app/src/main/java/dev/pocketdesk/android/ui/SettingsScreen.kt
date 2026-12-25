@@ -284,6 +284,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     Prefs.deckFollows(context),
                     { Prefs.setDeckFollows(context, it) },
                 )
+                SettingSwitch(
+                    stringResource(R.string.settings_terminal),
+                    stringResource(R.string.settings_terminal_summary),
+                    Prefs.terminal(context),
+                    { Prefs.setTerminal(context, it) },
+                )
             }
 
             SettingsGroup(stringResource(R.string.settings_files_links)) {

@@ -4094,3 +4094,13 @@ A key set under "Show a window on the phone with a key" in the computer's Settin
 - [ ] On Linux (GNOME or KDE Plasma): the same. (where: linux)
 - [ ] A file outside the home folder, or since deleted, is not listed. (where: here)
 - [ ] Either side's switch off: the sheet opens with the folders as before. (where: here)
+
+## 300. A terminal on the phone
+
+"Run commands" on for the phone in Devices, "Terminal on the phone" on in the computer's Settings.
+
+- [ ] A computer's menu, "Run a command", "Open a terminal": PowerShell on Windows with its prompt; `dir` answers, the arrows bring back the last line, Tab completes, Ctrl then C stops a `ping -t`. (where: here)
+- [ ] The phone turned, and its keyboard hidden: the text fits the new size. A drag looks back, typing returns to the end. (where: here)
+- [ ] On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
+- [ ] With either switch off it says which. Turned off while one is open, it ends and says so. (where: here)
+- [ ] A Bluetooth keyboard types in it, Ctrl and the arrows with it. TalkBack reads the text. (where: here)

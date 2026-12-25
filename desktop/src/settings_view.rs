@@ -206,6 +206,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Show a window on the phone with a key",
         Section::Phones,
     ),
+    ("phone_terminal", "Terminal on the phone", Section::Phones),
     (
         "phone_media_controls",
         "The phone's music in this computer's media controls",
@@ -959,6 +960,7 @@ pub fn applies_live(key: &str) -> bool {
             | "clipboard_hotkey"
             | "typing_hotkey"
             | "window_hotkey"
+            | "phone_terminal"
             | "phone_media_controls"
             | "phone_drive"
             | "phone_drive_write"
@@ -1928,6 +1930,16 @@ impl SettingsForm {
                         );
                     });
                 }
+                row(ui, "phone_terminal", |ui| {
+                    ui.checkbox(
+                        &mut e.phone_terminal,
+                        "a phone allowed to run commands may open a terminal here",
+                    );
+                    note(
+                        ui,
+                        "Your own shell, on the phone's screen: it can do whatever you can here. The phone also needs \"Run commands\" on the Devices page, which is off until you turn it on. It ends with the phone's link, and at once when either is turned off.",
+                    );
+                });
                 // Windows, and Linux through MPRIS (N10).
                 if drawn_here("phone_media_controls") {
                     row(ui, "phone_media_controls", |ui| {

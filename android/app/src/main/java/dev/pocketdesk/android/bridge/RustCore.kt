@@ -233,6 +233,13 @@ object RustCore {
         monitorIndex: Int,
         codecCaps: Int,
     ): String
+    private external fun nativeTerminalOpen(address: String, port: Int, cols: Int, rows: Int): String
+    private external fun nativeTerminalText(id: String, text: String, paste: Boolean): String
+    private external fun nativeTerminalKey(id: String, name: String, modifiers: Int): String
+    private external fun nativeTerminalResize(id: String, cols: Int, rows: Int): String
+    private external fun nativeTerminalScroll(id: String, lines: Int)
+    private external fun nativeTerminalScreen(id: String, version: Long): String
+    private external fun nativeTerminalClose(id: String)
     private external fun nativeListRemoteFiles(address: String, port: Int, remotePath: String, recent: Boolean): String
     private external fun nativeGetMonitors(address: String, port: Int): String
     private external fun nativeVirtualScreen(address: String, port: Int, action: String, width: Int, height: Int): String
@@ -1631,6 +1638,30 @@ object RustCore {
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =
         envelope(nativeExecuteRemoteCommand(address, port, command))
+
+    /** Open a terminal of this size on the computer, on the link that is up: its id. */
+    fun terminalOpen(address: String, port: Int, cols: Int, rows: Int): Result<String> =
+        envelope(nativeTerminalOpen(address, port, cols, rows))
+
+    /** Type [text] into a terminal; a [paste] as the program there wants one. */
+    fun terminalText(id: String, text: String, paste: Boolean): Result<Unit> =
+        envelope(nativeTerminalText(id, text, paste)).map { }
+
+    /** Press the key [name] in a terminal, with 1 Ctrl, 2 Alt, 4 Shift. */
+    fun terminalKey(id: String, name: String, modifiers: Int): Result<Unit> =
+        envelope(nativeTerminalKey(id, name, modifiers)).map { }
+
+    fun terminalResize(id: String, cols: Int, rows: Int): Result<Unit> =
+        envelope(nativeTerminalResize(id, cols, rows)).map { }
+
+    /** Look [lines] further up what a terminal wrote; down, below zero. */
+    fun terminalScroll(id: String, lines: Int) = nativeTerminalScroll(id, lines)
+
+    /** A terminal's screen as JSON; empty when it is still as [version] had it. */
+    fun terminalScreen(id: String, version: Long): String = nativeTerminalScreen(id, version)
+
+    /** End a terminal. Blocks. */
+    fun terminalClose(id: String) = nativeTerminalClose(id)
 
     /**
      * Wake a computer from this phone (N6): the magic packet for [mac] to

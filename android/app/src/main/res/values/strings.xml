@@ -878,6 +878,17 @@
     <string name="command_done">Ended (exit code %1$d)</string>
     <string name="command_stopped">Stopped at the one-minute limit</string>
     <string name="command_not_run">Not run, or no answer: %1$s</string>
+    <string name="terminal_open">Open a terminal</string>
+    <string name="terminal_open_summary">Your own shell, over the whole phone. The computer needs \"Terminal on the phone\" on in its Settings too</string>
+    <string name="terminal_title">Terminal on %1$s</string>
+    <string name="terminal_paste">Paste</string>
+    <string name="terminal_keyboard">Show the keyboard</string>
+    <string name="terminal_close">Close the terminal</string>
+    <string name="terminal_again">Open again</string>
+    <string name="terminal_ended">The terminal has ended</string>
+    <string name="terminal_link_lost">The link to the computer ended, and the terminal with it</string>
+    <string name="settings_terminal">A terminal on the computer</string>
+    <string name="settings_terminal_summary">\"Run a command\" also offers your own shell there, over the whole phone</string>
     <!-- UX2: the card menu's section headings. -->
     <string name="card_menu_on_computer">On the computer</string>
     <string name="card_menu_from_phone">From this phone</string>

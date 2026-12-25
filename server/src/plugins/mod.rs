@@ -51,6 +51,7 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     note::answer_denied(packet, sender).await;
     power::answer_denied(packet, sender).await;
     exec::answer_denied(packet, sender).await;
+    crate::terminal::answer_denied(packet, sender).await;
 }
 
 /// Packets the computer sends from outside its plugins: pushes and what a
@@ -115,6 +116,7 @@ pub fn register_all() -> PluginSet {
     registry.register(file_browse::FileBrowsePlugin::new());
     registry.register(power::PowerPlugin::new());
     registry.register(exec::ExecPlugin::new());
+    registry.register(crate::terminal::TerminalPlugin);
     registry.register(monitors::MonitorsPlugin);
     registry.register(windows::WindowsPlugin);
     registry.register(siren::SirenPlugin::new());

@@ -1,5 +1,6 @@
 package dev.pocketdesk.android.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +57,11 @@ fun CommandSheet(address: String, controlPort: Int, computer: String, onDismiss:
     var command by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<CommandOutcome?>(null) }
+    var terminal by remember { mutableStateOf(false) }
+    if (terminal) {
+        TerminalScreen(address, controlPort, computer) { onDismiss() }
+        return
+    }
 
     fun run() {
         val line = command.trim()
@@ -106,6 +114,14 @@ fun CommandSheet(address: String, controlPort: Int, computer: String, onDismiss:
                 enabled = !running && command.isNotBlank(),
                 modifier = Modifier.align(Alignment.End).padding(top = 8.dp),
             ) { Text(stringResource(R.string.tasks_run)) }
+            if (Prefs.terminal(context)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.terminal_open)) },
+                    supportingContent = { Text(stringResource(R.string.terminal_open_summary)) },
+                    leadingContent = { LlIcon(LlIcons.Terminal, null) },
+                    modifier = Modifier.clickable { terminal = true },
+                )
+            }
             val said = when (val o = outcome) {
                 null -> if (running) stringResource(R.string.command_running) else null
                 is CommandOutcome.Refused -> stringResource(R.string.command_not_run, context.plainErrorText(o.why))

@@ -952,6 +952,13 @@ async fn run_control(
                     {
                         crate::phone_actions::receive(&pkt.body, &from_peer.0, from_peer.1);
                     }
+                    // A terminal on the computer: its output.
+                    if trimmed.contains("pocketdesk.terminal")
+                        && let Ok(pkt) = NetworkPacket::from_wire(&trimmed)
+                        && pkt.packet_type == pocketdesk_core::protocol::terminal::TERMINAL
+                    {
+                        crate::terminal::receive_and_answer(&pkt.body, &from_peer.0, from_peer.1);
+                    }
                     // What the computer types here (M4), kept
                     // in order with its computer.
                     if trimmed.contains("pocketdesk.type")

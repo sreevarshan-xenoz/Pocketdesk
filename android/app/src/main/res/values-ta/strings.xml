@@ -869,6 +869,17 @@
     <string name="command_done">முடிந்தது (வெளியேறு குறியீடு %1$d)</string>
     <string name="command_stopped">ஒரு நிமிட வரம்பில் நிறுத்தப்பட்டது</string>
     <string name="command_not_run">இயங்கவில்லை, அல்லது பதில் இல்லை: %1$s</string>
+    <string name="terminal_open">முனையத்தைத் திற</string>
+    <string name="terminal_open_summary">உங்கள் சொந்த ஷெல், முழு மொபைல் திரையிலும். கணினியின் அமைப்புகளிலும் \"Terminal on the phone\" இயக்கத்தில் இருக்க வேண்டும்</string>
+    <string name="terminal_title">%1$s-இல் முனையம்</string>
+    <string name="terminal_paste">ஒட்டு</string>
+    <string name="terminal_keyboard">விசைப்பலகையைக் காட்டு</string>
+    <string name="terminal_close">முனையத்தை மூடு</string>
+    <string name="terminal_again">மீண்டும் திற</string>
+    <string name="terminal_ended">முனையம் முடிந்தது</string>
+    <string name="terminal_link_lost">கணினியுடனான இணைப்பு முடிந்தது, முனையமும் முடிந்தது</string>
+    <string name="settings_terminal">கணினியில் ஒரு முனையம்</string>
+    <string name="settings_terminal_summary">\"கட்டளையை இயக்கு\" அங்குள்ள உங்கள் சொந்த ஷெல்லையும் முழு மொபைல் திரையில் வழங்கும்</string>
     <string name="card_menu_on_computer">கணினியில்</string>
     <string name="card_menu_from_phone">இந்தத் தொலைபேசியிலிருந்து</string>
     <string name="card_menu_manage">நிர்வகி</string>
