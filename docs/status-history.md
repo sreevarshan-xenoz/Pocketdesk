@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-25: **Home on the phone is spaced as the other screens.** Its 20, 10 and 6 dp gaps take the app's own steps (`Space`: 16 and 8). **Checked:** compiles, unit tests; on a phone, owed in checklist §294.
 - 2026-12-25: **The phone's Settings search box has a label.** Its words were a hint that went as soon as something was typed, for a screen reader too. **Checked:** compiles, lint; on a phone, owed in checklist §294.
 - 2026-12-25: **Messages has one "New text".** Its button stood over the list while the form it opens, under the same words, was already beside it. The button is by an open conversation's Call now, the one place it does something. **Checked:** UI test.
 - 2026-12-25: **The desktop app's small explanations wrap at 520 px**, so their lines are easy to follow in a wide window. **Checked:** UI test; by hand, owed in checklist §294.
