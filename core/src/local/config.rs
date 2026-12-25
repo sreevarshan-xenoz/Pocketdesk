@@ -87,6 +87,11 @@ pub struct Config {
     /// as away.
     #[serde(default = "default_true")]
     pub send_later: bool,
+    /// The phone's Files opens with the files last worked with here, as the
+    /// system lists them, of those it may browse to. On by default: it shows
+    /// nothing the phone could not already open.
+    #[serde(default = "default_true")]
+    pub recent_files: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -904,6 +909,7 @@ impl Default for Config {
             bluetooth_fallback: true,
             keep_file_dates: true,
             send_later: true,
+            recent_files: true,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -1214,6 +1220,7 @@ impl Config {
         "bluetooth_fallback",
         "keep_file_dates",
         "send_later",
+        "recent_files",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",

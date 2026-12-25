@@ -321,6 +321,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     { Prefs.setKeepFileDates(context, it) },
                 )
                 SettingSwitch(
+                    stringResource(R.string.settings_recent_files),
+                    stringResource(R.string.settings_recent_files_summary),
+                    Prefs.recentFiles(context),
+                    { Prefs.setRecentFiles(context, it) },
+                )
+                SettingSwitch(
                     stringResource(R.string.settings_internet_files),
                     stringResource(R.string.settings_internet_files_summary),
                     Prefs.internetFiles(context),

@@ -208,6 +208,10 @@
     <string name="screen_chip">Screen %1$d, %2$d×%3$d</string>
     <string name="files_up">Up</string>
     <string name="files_empty">This folder is empty.</string>
+    <string name="files_recent">Recent on the computer</string>
+    <string name="files_all">Everything</string>
+    <string name="settings_recent_files">Recent files from the computer</string>
+    <string name="settings_recent_files_summary">Files on the computer opens with the files you last worked with there</string>
     <string name="files_truncated">Only the first items of this folder are shown; it is too big to list in full.</string>
     <string name="files_download_title">Download %1$s?</string>
     <string name="files_download_text">%1$s, saved where files from computers go.</string>

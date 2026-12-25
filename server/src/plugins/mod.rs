@@ -26,6 +26,7 @@ pub mod phone_screen;
 pub mod phone_switches;
 pub mod power;
 pub mod privacy;
+mod recent_files;
 pub mod share;
 pub mod siren;
 pub mod sms;

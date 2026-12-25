@@ -4085,3 +4085,10 @@ A key set under "Show a window on the phone with a key" in the computer's Settin
 - [ ] The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
 - [ ] Settings says the key is registered; the same key as another one is warned about. (where: here)
 - [ ] On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
+
+## 299. Recent files from the computer
+
+- [ ] On Windows: a document opened and saved, then the phone's session, Files: it is first under "Recent on the computer", with its folder, and downloads. (where: here)
+- [ ] On Linux (GNOME or KDE Plasma): the same. (where: linux)
+- [ ] A file outside the home folder, or since deleted, is not listed. (where: here)
+- [ ] Either side's switch off: the sheet opens with the folders as before. (where: here)

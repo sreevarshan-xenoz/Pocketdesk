@@ -2120,11 +2120,16 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeListRem
     address: JString<'_>,
     port: jint,
     remote_path: JString<'_>,
+    recent: jboolean,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let remote_path = jstring_to_string(&mut env, &remote_path);
-    let json =
-        envelope(RUNTIME.block_on(api::list_remote_files(address, port as u16, remote_path)));
+    let json = envelope(RUNTIME.block_on(api::list_remote_files(
+        address,
+        port as u16,
+        remote_path,
+        recent != 0,
+    )));
     to_jstring(&mut env, json)
 }
 

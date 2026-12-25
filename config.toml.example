@@ -313,6 +313,11 @@ video_quality = "balanced"
 # (which also ends those waiting), only a connected one can be chosen.
 # send_later = true
 
+# "Files on the computer" on the phone opens with the files last worked with
+# here (at most 8), as the system's own recent list names them: only those in
+# the home folder that the phone may browse to anyway.
+# recent_files = true
+
 # A link a phone hands over ("Open on computer"): opened in the default
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.

@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1514 open items.
+1518 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 156 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 159 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 49 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 273 |
+| A Linux desktop (the Azure VM serves for some) | 274 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -342,6 +342,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The same with a session open: the tap crops it to the window; "Whole desktop" goes back. (where: here)
 - The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
 - Settings says the key is registered; the same key as another one is warned about. (where: here)
+
+**299. Recent files from the computer**
+
+- On Windows: a document opened and saved, then the phone's session, Files: it is first under "Recent on the computer", with its folder, and downloads. (where: here)
+- A file outside the home folder, or since deleted, is not listed. (where: here)
+- Either side's switch off: the sheet opens with the folders as before. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2276,6 +2282,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **298. A window shown on the phone**
 
 - On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
+
+**299. Recent files from the computer**
+
+- On Linux (GNOME or KDE Plasma): the same. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 

@@ -37,6 +37,7 @@ object Prefs {
     private const val KEY_TELL_OTHER_APPS = "tell_other_apps"
     private const val KEY_OTHERS_RUN_TASKS = "others_run_tasks"
     private const val KEY_LINKS_FROM_COMPUTER = "links_from_computer"
+    private const val KEY_RECENT_FILES = "recent_files"
     private const val KEY_WINDOWS_FROM_COMPUTER = "windows_from_computer"
     private const val KEY_COMPUTER_ALERTS = "computer_alerts"
     private const val KEY_PEEK = "peek_on_home"
@@ -305,6 +306,14 @@ object Prefs {
 
     fun setWindowsFromComputer(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_WINDOWS_FROM_COMPUTER, enabled) }
+        bump()
+    }
+
+    /** Whether "Files on the computer" opens with the files last worked with there. On by default. */
+    fun recentFiles(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_RECENT_FILES, true)
+
+    fun setRecentFiles(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_RECENT_FILES, enabled) }
         bump()
     }
 

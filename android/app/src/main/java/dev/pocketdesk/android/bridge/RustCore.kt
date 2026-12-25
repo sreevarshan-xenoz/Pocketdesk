@@ -233,7 +233,7 @@ object RustCore {
         monitorIndex: Int,
         codecCaps: Int,
     ): String
-    private external fun nativeListRemoteFiles(address: String, port: Int, remotePath: String): String
+    private external fun nativeListRemoteFiles(address: String, port: Int, remotePath: String, recent: Boolean): String
     private external fun nativeGetMonitors(address: String, port: Int): String
     private external fun nativeVirtualScreen(address: String, port: Int, action: String, width: Int, height: Int): String
     private external fun nativeGetBattery(address: String, port: Int): String
@@ -1411,8 +1411,8 @@ object RustCore {
             }
         }.getOrDefault(emptyList())
 
-    fun listRemoteFiles(address: String, port: Int, remotePath: String): Result<String> =
-        envelope(nativeListRemoteFiles(address, port, remotePath))
+    fun listRemoteFiles(address: String, port: Int, remotePath: String, recent: Boolean = false): Result<String> =
+        envelope(nativeListRemoteFiles(address, port, remotePath, recent))
 
     /** Ask the computer for a screen of this phone's shape (T10j): its answer as JSON, see [dev.pocketdesk.android.ui.PhoneScreen]. */
     fun addScreen(address: String, port: Int, width: Int, height: Int): Result<String> =

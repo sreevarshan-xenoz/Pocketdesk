@@ -31,8 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.service.FileDates
@@ -51,25 +54,28 @@ import org.json.JSONObject
 /** The computer's browse reply (F7b) as a [RemoteFolder]. */
 fun parseRemoteFolder(json: String): RemoteFolder {
     val o = JSONObject(json)
-    val files = o.optJSONArray("files") ?: JSONArray()
-    val entries = (0 until files.length()).mapNotNull { i ->
-        val f = files.optJSONObject(i) ?: return@mapNotNull null
-        val path = f.optString("path")
-        if (path.isEmpty()) return@mapNotNull null
-        RemoteEntry(
-            name = f.optString("name"),
-            path = path,
-            isDirectory = f.optBoolean("isDirectory"),
-            size = f.optLong("size"),
-            modified = f.optLong("modified"),
-        )
+    fun entries(name: String): List<RemoteEntry> {
+        val files = o.optJSONArray(name) ?: JSONArray()
+        return (0 until files.length()).mapNotNull { i ->
+            val f = files.optJSONObject(i) ?: return@mapNotNull null
+            val path = f.optString("path")
+            if (path.isEmpty()) return@mapNotNull null
+            RemoteEntry(
+                name = f.optString("name"),
+                path = path,
+                isDirectory = f.optBoolean("isDirectory"),
+                size = f.optLong("size"),
+                modified = f.optLong("modified"),
+            )
+        }
     }
     return RemoteFolder(
         path = o.optString("path"),
         parent = if (o.isNull("parent")) null else o.optString("parent").ifEmpty { null },
-        entries = RemoteFiles.sorted(entries),
+        entries = RemoteFiles.sorted(entries("files")),
         error = if (o.isNull("error")) null else o.optString("error").ifEmpty { null },
         truncated = o.optBoolean("truncated"),
+        recent = entries("recent"),
     )
 }
 
@@ -102,7 +108,7 @@ fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
         folder = null
         failure = null
         val result = withContext(Dispatchers.IO) {
-            RustCore.listRemoteFiles(address, controlPort, path).mapCatching(::parseRemoteFolder)
+            RustCore.listRemoteFiles(address, controlPort, path, Prefs.recentFiles(context)).mapCatching(::parseRemoteFolder)
         }
         result.onSuccess {
             folder = it
@@ -164,11 +170,34 @@ fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.Center,
                 ) { CircularProgressIndicator() }
                 shown.error != null -> Message(stringResource(R.string.files_failed, shown.error), error = true)
-                shown.entries.isEmpty() -> Message(stringResource(R.string.files_empty), error = false)
+                shown.entries.isEmpty() && shown.recent.isEmpty() -> Message(stringResource(R.string.files_empty), error = false)
                 else -> LazyColumn(modifier = Modifier.padding(bottom = 24.dp)) {
                     // First, where it is seen: the rest of a huge folder is not listed.
                     if (shown.truncated) {
                         item { Message(stringResource(R.string.files_truncated), error = false) }
+                    }
+                    // Continue where the computer was left: its recent files first.
+                    if (shown.recent.isNotEmpty()) {
+                        item { FilesHeading(stringResource(R.string.files_recent)) }
+                        items(shown.recent, key = { "recent:" + it.path }) { entry ->
+                            val within = RemoteFiles.folderOf(entry, shown.path)
+                            val size = RemoteFiles.humanSize(entry.size)
+                            ListItem(
+                                headlineContent = {
+                                    Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                },
+                                supportingContent = {
+                                    Text(
+                                        if (within.isEmpty()) size else "$size · $within",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                leadingContent = { LlIcon(LlIcons.File, null) },
+                                modifier = Modifier.clickable { confirm = entry },
+                            )
+                        }
+                        item { FilesHeading(stringResource(R.string.files_all)) }
                     }
                     items(shown.entries, key = { it.path }) { entry ->
                         ListItem(
@@ -247,6 +276,19 @@ fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
  * away) is still shown when the sheet was closed before it came.
  */
 private val folderRequests = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+/** The title over a part of the list. */
+@Composable
+private fun FilesHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
+}
 
 @Composable
 private fun Message(text: String, error: Boolean) {

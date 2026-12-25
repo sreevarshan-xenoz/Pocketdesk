@@ -140,6 +140,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ("keep_file_dates", "Keep files' dates", Section::Connection),
     ("send_later", "Send files later", Section::Connection),
     (
+        "recent_files",
+        "Recent files on the phone",
+        Section::Connection,
+    ),
+    (
         "transfer_keep_hours",
         "Unfinished files",
         Section::Connection,
@@ -919,6 +924,7 @@ pub fn applies_live(key: &str) -> bool {
             | "bluetooth_fallback"
             | "keep_file_dates"
             | "send_later"
+            | "recent_files"
             | "toast_answers"
             | "tell_in_use"
             | "clear_on_phone"
@@ -1593,6 +1599,16 @@ impl SettingsForm {
                     note(
                         ui,
                         "It goes when the device connects, within a week. Files shows what waits, each with Cancel; turning this off ends them.",
+                    );
+                });
+                row(ui, "recent_files", |ui| {
+                    ui.checkbox(
+                        &mut e.recent_files,
+                        "the phone's Files opens with the files last worked with here",
+                    );
+                    note(
+                        ui,
+                        "At most 8, from this system's own recent list, and only those in your home folder that the phone may open anyway.",
                     );
                 });
                 row(ui, "transfer_keep_hours", |ui| {

@@ -247,6 +247,40 @@ fn browse_reply(home: &Path, requested: &str) -> serde_json::Value {
     }
 }
 
+/// The most recent files a home listing carries.
+const RECENT: usize = 8;
+
+/// The files last worked with that the phone may browse to, the newest
+/// first, as entries of a listing. The system's list names files anywhere;
+/// each goes through the same gate as a request for it (inside home, nothing
+/// hidden, none of the server's own).
+fn recent_entries(home: &Path, listed: Vec<PathBuf>) -> Vec<serde_json::Value> {
+    let mut seen = std::collections::HashSet::new();
+    listed
+        .iter()
+        .filter_map(|file| {
+            let (real, shown) = resolve_in(home, file.to_str()?)?;
+            let about = std::fs::metadata(&real).ok().filter(|m| m.is_file())?;
+            if !seen.insert(real) {
+                return None;
+            }
+            let modified = about
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_secs());
+            Some(json!({
+                "name": shown.file_name()?.to_string_lossy(),
+                "isDirectory": false,
+                "size": about.len(),
+                "modified": modified,
+                "path": shown.display().to_string(),
+            }))
+        })
+        .take(RECENT)
+        .collect()
+}
+
 /// The most a listing's entries may take, encoded. A control packet is at
 /// most 4 MiB on both ends, and a reply over it would end the phone's
 /// connection, so a huge folder is listed in part (R3 review).
@@ -354,7 +388,18 @@ impl Plugin for FileBrowsePlugin {
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             let body = match browse_home() {
-                Some(home) => browse_reply(&home, requested),
+                Some(home) => {
+                    let mut body = browse_reply(&home, requested);
+                    // Asked for with the home folder by a phone that shows them.
+                    let recent = requested.is_empty()
+                        && packet.body.get("recent").and_then(|v| v.as_bool()) == Some(true)
+                        && crate::events::current_config().recent_files;
+                    if recent {
+                        let listed = super::recent_files::listed(&home);
+                        body["recent"] = recent_entries(&home, listed).into();
+                    }
+                    body
+                }
                 None => json!({
                     "error": "This computer has no home folder.",
                     "path": requested,
@@ -385,6 +430,49 @@ mod tests {
         assert_eq!(home_from(Some("relative".into()), real.clone()), None);
         assert_eq!(home_from(Some("".into()), real.clone()), None);
         assert_eq!(home_from(None, real.clone()), real);
+    }
+
+    /// The recent files a phone is told of are those it may browse to.
+    #[cfg(unix)]
+    #[test]
+    fn recent_files_go_through_the_browsing_gate() {
+        let home = std::env::temp_dir().join(format!("pd-recent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("Documents")).unwrap();
+        std::fs::create_dir_all(home.join(".ssh")).unwrap();
+        for file in ["Documents/a.txt", "b.txt", ".ssh/key", ".env"] {
+            std::fs::write(home.join(file), "12345").unwrap();
+        }
+        let listed = [
+            "b.txt",
+            ".ssh/key",
+            "gone.txt",
+            "Documents",
+            ".env",
+            "b.txt",
+            "Documents/a.txt",
+        ]
+        .map(|file| home.join(file))
+        .into_iter()
+        .chain([PathBuf::from("/etc/hostname")])
+        .collect();
+        let recent = recent_entries(&home, listed);
+        let names: Vec<_> = recent.iter().map(|e| e["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["b.txt", "a.txt"]);
+        assert_eq!(recent[1]["size"], 5);
+        assert_eq!(
+            recent[1]["path"],
+            home.join("Documents/a.txt").display().to_string()
+        );
+        let many = (0..20)
+            .map(|i| {
+                let file = home.join(format!("{i}.txt"));
+                std::fs::write(&file, "x").unwrap();
+                file
+            })
+            .collect();
+        assert_eq!(recent_entries(&home, many).len(), RECENT);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
