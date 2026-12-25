@@ -1215,6 +1215,7 @@ fun RemoteScreen(
                                         stringResource(humanizeError(s.reason)),
                                         style = MaterialTheme.typography.titleMedium,
                                         textAlign = TextAlign.Center,
+                                        modifier = Modifier.announced(),
                                     )
                                     reconnectInS?.let { seconds ->
                                         Text(

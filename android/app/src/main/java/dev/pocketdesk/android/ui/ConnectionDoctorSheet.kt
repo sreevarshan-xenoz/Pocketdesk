@@ -79,7 +79,11 @@ fun ConnectionDoctorSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.doctor_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.doctor_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.titled(),
+            )
             Text(
                 address,
                 style = MaterialTheme.typography.bodyMedium,

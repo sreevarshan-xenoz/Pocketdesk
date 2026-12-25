@@ -124,7 +124,7 @@ fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
             Text(
                 stringResource(R.string.row_files).trimEnd('…'),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).titled(),
             )
             val here = folder?.path?.let(RemoteFiles::title).orEmpty()
             if (here.isNotEmpty()) {
@@ -296,7 +296,7 @@ private fun Message(text: String, error: Boolean) {
         text,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp).announced(),
     )
 }
 

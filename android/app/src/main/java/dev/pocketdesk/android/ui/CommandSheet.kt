@@ -87,7 +87,11 @@ fun CommandSheet(address: String, controlPort: Int, computer: String, onDismiss:
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Text(stringResource(R.string.command_title, computer), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.command_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             Text(
                 stringResource(R.string.command_hint),
                 style = MaterialTheme.typography.bodySmall,

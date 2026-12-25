@@ -67,7 +67,11 @@ fun SendTextSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.send_text_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.send_text_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             OutlinedTextField(
                 value = text,
                 onValueChange = {

@@ -96,7 +96,7 @@ fun MonitorPickerSheet(
             Text(
                 stringResource(R.string.stream_monitor),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).titled(),
             )
             ListItem(
                 headlineContent = {
@@ -126,7 +126,7 @@ fun MonitorPickerSheet(
                         error!!,
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(vertical = 12.dp),
+                        modifier = Modifier.padding(vertical = 12.dp).announced(),
                     )
 
                 monitors == null ->

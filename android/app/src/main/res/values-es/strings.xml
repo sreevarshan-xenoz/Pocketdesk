@@ -110,7 +110,6 @@
     <string name="language">Idioma</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN link (iroh)</string>
     <string name="wan_link_direct">WAN · directa</string>
     <string name="wan_link_punching">WAN · perforando…</string>
     <string name="wan_link_relayed">WAN · retransmitida — calidad de bajo ancho de banda (anulación abajo)</string>

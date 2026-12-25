@@ -119,7 +119,6 @@
     <string name="language">Language</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN link (iroh)</string>
     <string name="wan_link_direct">WAN · direct</string>
     <string name="wan_link_punching">WAN · punching…</string>
     <string name="wan_link_relayed">WAN · relayed — bandwidth-saving quality (tap below to override)</string>

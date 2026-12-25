@@ -4104,3 +4104,11 @@ A key set under "Show a window on the phone with a key" in the computer's Settin
 - [ ] On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
 - [ ] With either switch off it says which. Turned off while one is open, it ends and says so. (where: here)
 - [ ] A Bluetooth keyboard types in it, Ctrl and the arrows with it. TalkBack reads the text. (where: here)
+
+## 301. TalkBack on the phone's sheets
+
+TalkBack on.
+
+- [ ] Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
+- [ ] Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
+- [ ] Moving by headings reaches each sheet's title. (where: here)

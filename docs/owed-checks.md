@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1525 open items.
+1528 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 164 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 167 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
@@ -356,6 +356,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The phone turned, and its keyboard hidden: the text fits the new size. A drag looks back, typing returns to the end. (where: here)
 - With either switch off it says which. Turned off while one is open, it ends and says so. (where: here)
 - A Bluetooth keyboard types in it, Ctrl and the arrows with it. TalkBack reads the text. (where: here)
+
+**301. TalkBack on the phone's sheets**
+
+- Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
+- Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
+- Moving by headings reaches each sheet's title. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

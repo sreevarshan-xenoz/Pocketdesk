@@ -235,7 +235,11 @@ fun AudioControlSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.desktop_audio), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.desktop_audio),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             NowPlayingCard(
                 read = mediaRead,
                 playing = playing,
@@ -270,7 +274,7 @@ fun AudioControlSheet(
                             error,
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(vertical = 8.dp),
+                            modifier = Modifier.padding(vertical = 8.dp).announced(),
                         )
                     }
                     if (s != null) {
@@ -465,6 +469,7 @@ private fun NowPlayingCard(
                 error,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.announced(),
             )
         }
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))

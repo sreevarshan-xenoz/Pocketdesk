@@ -110,7 +110,6 @@
     <string name="language">மொழி</string>
 
     <!-- Session bar + status (RemoteScreen) -->
-    <string name="wan_link">WAN இணைப்பு (iroh)</string>
     <string name="wan_link_direct">WAN · நேரடி</string>
     <string name="wan_link_punching">WAN · துளையிடிறது…</string>
     <string name="wan_link_relayed">WAN · ரிலே வழி — சேமிவுத் தரம் (கீழே மாற்றவும்)</string>

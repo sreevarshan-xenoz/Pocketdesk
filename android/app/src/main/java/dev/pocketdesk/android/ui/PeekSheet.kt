@@ -111,13 +111,26 @@ fun PeekSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.peek_title, computer), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.peek_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
             if (looking) {
-                Text(stringResource(R.string.peek_looking), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.peek_looking),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.announced(),
+                )
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             failure?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
+                )
             }
             val again = stringResource(R.string.peek_again)
             still?.let { shown ->
@@ -134,16 +147,26 @@ fun PeekSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                         stringResource(R.string.peek_seen_at, DateFormat.getTimeFormat(context).format(at)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.announced(),
                     )
                 }
             }
             codes.forEach { Code(it) }
             words?.let { Words(it) }
             unread?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.announced(),
+                )
             }
             if (reading) {
-                Text(stringResource(R.string.peek_reading), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.peek_reading),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.announced(),
+                )
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,6 +205,7 @@ private fun Code(says: String) {
                 stringResource(R.string.peek_code),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.announced(),
             )
             // Whole, or as much as fits: a link is read before it is opened.
             Text(says, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
@@ -209,6 +233,7 @@ private fun Words(text: String) {
                 stringResource(R.string.peek_words),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.announced(),
             )
             SelectionContainer {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
