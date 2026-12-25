@@ -329,6 +329,12 @@ video_quality = "balanced"
 # phone's link. Off by default.
 # phone_terminal = false
 
+# A phone allowed to use the keyboard (its Input permission) sees, in Remote,
+# the slideshow running here in PowerPoint (Windows) or LibreOffice Impress:
+# the slide's number and notes and the next slide's title, and moves it. Off by
+# default, since it reads the document's notes.
+# presenter_view = false
+
 # A link a phone hands over ("Open on computer"): opened in the default
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.

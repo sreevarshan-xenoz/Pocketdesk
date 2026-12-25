@@ -209,6 +209,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ),
     ("phone_terminal", "Terminal on the phone", Section::Phones),
     (
+        "presenter_view",
+        "Slides and notes on the phone",
+        Section::Phones,
+    ),
+    (
         "phone_media_controls",
         "The phone's music in this computer's media controls",
         Section::Phones,
@@ -965,6 +970,7 @@ pub fn applies_live(key: &str) -> bool {
             | "typing_hotkey"
             | "window_hotkey"
             | "phone_terminal"
+            | "presenter_view"
             | "phone_media_controls"
             | "phone_drive"
             | "phone_drive_write"
@@ -1954,6 +1960,20 @@ impl SettingsForm {
                     note(
                         ui,
                         "Your own shell, on the phone's screen: it can do whatever you can here. The phone also needs \"Run commands\" on the Devices page, which is off until you turn it on. It ends with the phone's link, and at once when either is turned off.",
+                    );
+                });
+                row(ui, "presenter_view", |ui| {
+                    ui.checkbox(
+                        &mut e.presenter_view,
+                        "show a phone the slide and notes of the slideshow here",
+                    );
+                    note(
+                        ui,
+                        if cfg!(windows) {
+                            "In PowerPoint or LibreOffice Impress, under \"Slides\" in the phone's Remote, with buttons to move it. The phone needs Input on the Devices page."
+                        } else {
+                            "In LibreOffice Impress, under \"Slides\" in the phone's Remote, with buttons to move it. The phone needs Input on the Devices page. Some systems have LibreOffice's Python part in a package of its own (python3-uno, libreoffice-pyuno)."
+                        },
                     );
                 });
                 // Windows, and Linux through MPRIS (N10).

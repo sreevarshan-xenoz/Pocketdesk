@@ -31,6 +31,7 @@ pub mod phone_screen;
 pub mod quiet;
 pub mod relpath;
 pub mod remote_devices;
+pub mod slides;
 pub mod terminal;
 pub mod transfer;
 pub mod typing;

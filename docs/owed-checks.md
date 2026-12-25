@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1553 open items.
+1560 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 170 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 177 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -368,6 +368,16 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A session from the phone: Diagnostics' stream details say `in-process-nvenc`, no `ffmpeg.exe` runs for the video, and the picture is right in H.264 and, with H.265 allowed, in HEVC. (where: here)
 - The phone's Quality changed twice while a video plays: no pause and no second connection. (where: here)
 - Settings, "NVIDIA encoder" on and the server started again: `ffmpeg.exe` runs for the video, as in 0.9.2. (where: here)
+
+**304. Slides and notes on the phone**
+
+- Windows, PowerPoint: the slideshow started, then Remote, "Slides": the number, the notes and the next slide's title are right, an accent and a Tamil word among them; Next goes through the step, then past the hidden slide. (where: here)
+- The same: a slide passed with the computer's own keys shows on the phone within a second or two; Black screen and back, First slide, End the show; ended, the phone says no slideshow is running. (where: here)
+- PowerPoint's presenter view on a second screen open at the same time: both follow. (where: here)
+- LibreOffice Impress on Windows, then on Linux: the same. (where: here)
+- No window flashes on the computer as the phone opens it, and a minute after leaving it no `powershell.exe` or `python` of it runs. (where: here)
+- The setting off: the phone says where it is turned on. The phone's Input off: it says so. (where: here)
+- TalkBack reads the new slide's number as it changes, and the buttons by name; at the largest text the buttons are still on the screen. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

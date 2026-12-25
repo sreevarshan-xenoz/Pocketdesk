@@ -102,6 +102,11 @@ pub struct Config {
     /// the owner's, on the phone's screen. Off by default.
     #[serde(default)]
     pub phone_terminal: bool,
+    /// A phone allowed to use the keyboard sees the slideshow running here
+    /// (its slide, notes and next slide) and moves it. Off by default: it
+    /// reads the document's notes.
+    #[serde(default)]
+    pub presenter_view: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -922,6 +927,7 @@ impl Default for Config {
             send_later: true,
             recent_files: true,
             phone_terminal: false,
+            presenter_view: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -1235,6 +1241,7 @@ impl Config {
         "send_later",
         "recent_files",
         "phone_terminal",
+        "presenter_view",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",

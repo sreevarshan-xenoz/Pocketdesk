@@ -1702,6 +1702,28 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSystemS
     to_jstring(&mut env, json)
 }
 
+/// The presenter view: `wish` is the ask's body (`{"do", "slide"}`), and the
+/// answer `{"ok": "{\"showing\", \"slide\", ...}"}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSlides(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    wish: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let wish = jstring_to_string(&mut env, &wish);
+    let wish = serde_json::from_str(&wish)
+        .ok()
+        .and_then(|body| pocketdesk_core::protocol::slides::Wish::from_body(&body));
+    let json = envelope(match wish {
+        Some(wish) => RUNTIME.block_on(deck::slides(address, port as u16, wish)),
+        None => Err("Not something to ask a slideshow".to_string()),
+    });
+    to_jstring(&mut env, json)
+}
+
 /// What the computer types here (M4): the oldest batch as
 /// `{"ok": "{\"host\", \"port\", \"events\"}"}`, waiting up to `wait_ms`
 /// for one; `{"ok": ""}` when none came.

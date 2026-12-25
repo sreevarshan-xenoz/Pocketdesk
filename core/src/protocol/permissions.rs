@@ -155,7 +155,9 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         // A second screen (T10j) changes the desktop's layout: Input.
         "kdeconnect.mousepad.request"
         | "kdeconnect.presenter"
-        | "kdeconnect.pocketdesk.virtual_screen" => Capability::Input,
+        | "kdeconnect.pocketdesk.virtual_screen"
+        // The slideshow here moved from the phone, its notes shown there.
+        | crate::protocol::slides::SLIDES => Capability::Input,
         "kdeconnect.clipboard"
         | "kdeconnect.clipboard.connect"
         | "kdeconnect.pocketdesk.clipboard_image"

@@ -4154,3 +4154,15 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] The keyboard from the bar types into the computer, and Back leaves it. The session menu opens and is walked with the arrows. Exit ends the session. (where: other hardware)
 - [ ] The computer's server stopped: the arrows reach Retry and Exit. (where: other hardware)
 - [ ] A game controller connected to the TV still plays, and its D-pad does not move the pointer twice. (where: other hardware)
+
+## 304. Slides and notes on the phone
+
+"Slides and notes on the phone" on in the computer's Settings, the phone with Input. A deck of a few slides with notes, one slide hidden, one with a step that appears on a click.
+
+- [ ] Windows, PowerPoint: the slideshow started, then Remote, "Slides": the number, the notes and the next slide's title are right, an accent and a Tamil word among them; Next goes through the step, then past the hidden slide. (where: here)
+- [ ] The same: a slide passed with the computer's own keys shows on the phone within a second or two; Black screen and back, First slide, End the show; ended, the phone says no slideshow is running. (where: here)
+- [ ] PowerPoint's presenter view on a second screen open at the same time: both follow. (where: here)
+- [ ] LibreOffice Impress on Windows, then on Linux: the same. (where: here)
+- [ ] No window flashes on the computer as the phone opens it, and a minute after leaving it no `powershell.exe` or `python` of it runs. (where: here)
+- [ ] The setting off: the phone says where it is turned on. The phone's Input off: it says so. (where: here)
+- [ ] TalkBack reads the new slide's number as it changes, and the buttons by name; at the largest text the buttons are still on the screen. (where: here)

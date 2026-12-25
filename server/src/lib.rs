@@ -97,6 +97,7 @@ pub mod screen_text;
 pub mod service;
 pub mod session_telemetry;
 pub mod shared_input;
+pub mod slides;
 pub mod state;
 pub(crate) mod stream_session;
 pub mod sway_tree;
