@@ -4121,38 +4121,54 @@ pub async fn get_windows(
     Ok((windows, active, screen))
 }
 
-/// Execute a power management command on the remote server.
-/// Supported actions: "sleep", "shutdown", "restart", "hibernate".
-pub async fn send_power_command(address: String, port: u16, action: String) -> Result<(), String> {
-    let packet = NetworkPacket::new("kdeconnect.pocketdesk.power")
-        .with_body(serde_json::json!({ "action": action }));
-    push_packet(&address, port, &packet).await?;
-    tracing::info!("Power command sent: {action}");
-    Ok(())
+/// Ask the computer for a power action ("sleep", "hibernate", "shutdown",
+/// "restart"): its answer `{action, ok, error?}`, or `{silent: true}` when it
+/// was asked and gave none, as one up to 0.9.1 does.
+pub async fn send_power_command(
+    address: String,
+    port: u16,
+    action: String,
+) -> Result<serde_json::Value, String> {
+    const POWER: &str = "kdeconnect.pocketdesk.power";
+    let request = NetworkPacket::new(POWER).with_body(serde_json::json!({ "action": action }));
+    let wait = Duration::from_secs(6);
+    let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
+    let answered = match request_answer(&address, port, &request, POWER, wait, any).await {
+        Ok(Some(body)) => return Ok(body),
+        Ok(None) => oneshot_request(&address, port, &request, POWER, wait).await,
+        Err(Unanswered::Silent) => Ok(serde_json::json!({ "silent": true })),
+        Err(Unanswered::NotSent) => Err(NoReply.to_string()),
+    };
+    match answered {
+        // Asked on a connection of its own, which then said nothing.
+        Err(e) if e.starts_with("Timeout waiting for") => Ok(serde_json::json!({ "silent": true })),
+        other => other,
+    }
 }
 
-/// Execute a shell command on the remote server and return stdout + stderr + exit code.
+/// Longer than the computer lets a command run (60 s), so its word on one it
+/// stopped arrives.
+const COMMAND_WAIT: Duration = Duration::from_secs(70);
+
+/// Run a command line on the computer: its answer `{stdout, stderr,
+/// exit_code, truncated?, timed_out?, refused?}`, matched by the id sent, so
+/// a late answer to an earlier command is not taken for this one's.
 pub async fn execute_remote_command(
     address: String,
     port: u16,
     command: String,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
+    let id = uuid::Uuid::new_v4().simple().to_string();
     let request = NetworkPacket::new("kdeconnect.pocketdesk.exec")
-        .with_body(serde_json::json!({ "command": command }));
-    let body = query_peer(
+        .with_body(serde_json::json!({ "command": command, "request": id }));
+    query_peer(
         &address,
         port,
         &request,
         "kdeconnect.pocketdesk.exec",
-        Duration::from_secs(10),
+        COMMAND_WAIT,
     )
-    .await?;
-    let stdout = body.get("stdout").and_then(|v| v.as_str()).unwrap_or("");
-    let stderr = body.get("stderr").and_then(|v| v.as_str()).unwrap_or("");
-    let exit_code = body.get("exit_code").and_then(|v| v.as_i64()).unwrap_or(-1);
-    Ok(format!(
-        "{stdout}\n---END-OUTPUT---\n{stderr}\n---END-ERROR---\n{exit_code}"
-    ))
+    .await
 }
 
 /// Receive queued audio packets from the streaming client: each one raw

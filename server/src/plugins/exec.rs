@@ -1,8 +1,8 @@
-use dashmap::DashMap;
 use pocketdesk_core::error::Result;
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
-use serde_json::json;
-use std::path::PathBuf;
+use serde_json::{Value, json};
+use std::collections::HashSet;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::process::Command;
 
@@ -17,28 +17,97 @@ async fn run(cmd: &str, deadline: Duration) -> std::io::Result<crate::plugins::t
     crate::plugins::tasks::run_capped(shell(cmd), deadline, MAX_OUTPUT).await
 }
 
-/// Remote command execution plugin.
-///
-/// Allows running predefined commands on the host system.
-///
-/// NOTE: For security, in a production environment, this should only allow
-/// executing scripts from a specific whitelist directory.
-pub struct ExecPlugin {
-    #[allow(dead_code)]
-    commands: DashMap<String, PathBuf>,
+const EXEC: &str = "kdeconnect.pocketdesk.exec";
+
+/// Why a phone's command was refused, by its permissions.
+const NOT_PERMITTED: &str = "\"Run commands\" is turned off for this phone on the computer";
+
+/// A command done within this is answered where it was read; a longer one
+/// must not hold up what else the phone sends on that connection.
+const AT_ONCE: Duration = Duration::from_secs(1);
+
+/// The devices with a command running: one each.
+static RUNNING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// A device's turn, given back when dropped.
+struct Turn(String);
+
+impl Turn {
+    fn take(device: &str) -> Option<Self> {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        running
+            .get_or_insert_default()
+            .insert(device.to_string())
+            .then(|| Self(device.to_string()))
+    }
 }
 
-impl ExecPlugin {
-    pub fn new() -> Self {
-        Self {
-            commands: DashMap::new(),
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(running) = running.as_mut() {
+            running.remove(&self.0);
         }
     }
 }
 
-impl Default for ExecPlugin {
-    fn default() -> Self {
-        Self::new()
+/// An answer to `request`, with the `request` id it named, so that a late one
+/// answers no other.
+fn answer(request: &NetworkPacket, mut body: Value) -> NetworkPacket {
+    if let Some(id) = request.body.get("request").and_then(Value::as_str)
+        && id.len() <= 64
+    {
+        body["request"] = json!(id);
+    }
+    NetworkPacket::new(EXEC).with_body(body)
+}
+
+/// Not run, and why; `refused` tells it from a command that failed.
+fn refused(request: &NetworkPacket, why: &str) -> NetworkPacket {
+    answer(
+        request,
+        json!({ "stdout": "", "stderr": why, "exit_code": -1, "refused": true }),
+    )
+}
+
+/// Tell a phone without the permission so, rather than leave it waiting.
+pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
+    if packet.packet_type == EXEC && packet.body.get("command").is_some() {
+        let _ = sender.send_packet(&refused(packet, NOT_PERMITTED)).await;
+    }
+}
+
+/// What came of running `cmd`, as the phone is told.
+async fn outcome(cmd: &str) -> Value {
+    match run(cmd, DEADLINE).await {
+        Ok(out) if !out.timed_out => json!({
+            "stdout": String::from_utf8_lossy(&out.stdout),
+            "stderr": String::from_utf8_lossy(&out.stderr),
+            "exit_code": out.status.and_then(|s| s.code()).unwrap_or(-1),
+            "truncated": out.cut,
+        }),
+        Ok(out) => json!({
+            "stdout": String::from_utf8_lossy(&out.stdout),
+            "stderr": format!("Stopped after {} s", DEADLINE.as_secs()),
+            "exit_code": -1,
+            "timed_out": true,
+        }),
+        Err(e) => json!({
+            "stdout": "",
+            "stderr": format!("Execution error: {e}"),
+            "exit_code": -1,
+        }),
+    }
+}
+
+/// Runs a command line a phone sends, as the owner of this computer: only
+/// for a phone with "Run commands" on, which it is not until chosen.
+#[derive(Default)]
+pub struct ExecPlugin;
+
+impl ExecPlugin {
+    pub fn new() -> Self {
+        Self
     }
 }
 
@@ -73,54 +142,46 @@ impl Plugin for ExecPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &["kdeconnect.pocketdesk.exec"]
+        &[EXEC]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
-        &["kdeconnect.pocketdesk.exec"]
+        &[EXEC]
     }
 
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
-        if packet.packet_type.as_str() == "kdeconnect.pocketdesk.exec" {
-            let command = packet.body.get("command").and_then(|v| v.as_str());
-
-            if let Some(cmd) = command {
-                tracing::info!("Executing remote command: {}", cmd);
-
-                match run(cmd, DEADLINE).await {
-                    Ok(out) if !out.timed_out => {
-                        let exit_code = out.status.and_then(|s| s.code()).unwrap_or(-1);
-                        let response =
-                            NetworkPacket::new("kdeconnect.pocketdesk.exec").with_body(json!({
-                                "stdout": String::from_utf8_lossy(&out.stdout),
-                                "stderr": String::from_utf8_lossy(&out.stderr),
-                                "exit_code": exit_code,
-                                "truncated": out.cut,
-                            }));
-                        sender.send_packet(&response).await?;
-                    }
-                    Ok(out) => {
-                        let response =
-                            NetworkPacket::new("kdeconnect.pocketdesk.exec").with_body(json!({
-                                "stdout": String::from_utf8_lossy(&out.stdout),
-                                "stderr": format!("Stopped after {} s", DEADLINE.as_secs()),
-                                "exit_code": -1,
-                                "timed_out": true,
-                            }));
-                        sender.send_packet(&response).await?;
-                    }
-                    Err(e) => {
-                        let response =
-                            NetworkPacket::new("kdeconnect.pocketdesk.exec").with_body(json!({
-                                "stdout": "",
-                                "stderr": format!("Execution error: {e}"),
-                                "exit_code": -1,
-                            }));
-                        sender.send_packet(&response).await?;
-                    }
-                }
-            }
+        if packet.packet_type != EXEC {
+            return Ok(());
         }
+        let Some(cmd) = packet.body.get("command").and_then(Value::as_str) else {
+            return Ok(());
+        };
+        let device = sender.device_id().to_string();
+        let Some(turn) = Turn::take(&device) else {
+            let busy = "a command from this phone is still running";
+            return sender.send_packet(&refused(packet, busy)).await;
+        };
+        // Not the command itself: it may hold a password.
+        tracing::info!("Running a command for {device}");
+        let cmd = cmd.to_string();
+        let mut work = tokio::spawn(async move {
+            let _turn = turn;
+            outcome(&cmd).await
+        });
+        let failed = |_| json!({ "stdout": "", "stderr": "Execution error", "exit_code": -1 });
+        if let Ok(done) = tokio::time::timeout(AT_ONCE, &mut work).await {
+            let body = done.unwrap_or_else(failed);
+            return sender.send_packet(&answer(packet, body)).await;
+        }
+        let connection = sender.connection_id().to_string();
+        let request = packet.clone();
+        tokio::spawn(async move {
+            let body = work.await.unwrap_or_else(failed);
+            // Its output is not for a phone no longer let in.
+            if super::pair::permits(&device, EXEC) {
+                super::tasks::send_to(&device, &connection, &answer(&request, body)).await;
+            }
+        });
         Ok(())
     }
 }
@@ -128,6 +189,25 @@ impl Plugin for ExecPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_has_one_turn_and_gets_it_back() {
+        let first = Turn::take("exec-turn").expect("free");
+        assert!(Turn::take("exec-turn").is_none(), "one at a time");
+        assert!(Turn::take("exec-turn-other").is_some(), "each its own");
+        drop(first);
+        assert!(Turn::take("exec-turn").is_some());
+    }
+
+    #[test]
+    fn an_answer_names_its_request() {
+        let asked = NetworkPacket::new(EXEC).with_body(json!({ "command": "x", "request": "r1" }));
+        let said = refused(&asked, "no");
+        assert_eq!(said.body["request"], "r1");
+        assert_eq!(said.body["refused"], true);
+        let old = NetworkPacket::new(EXEC).with_body(json!({ "command": "x" }));
+        assert!(answer(&old, json!({})).body.get("request").is_none());
+    }
 
     #[tokio::test]
     async fn a_command_past_its_deadline_is_stopped() {

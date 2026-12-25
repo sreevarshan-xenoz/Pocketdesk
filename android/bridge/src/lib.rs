@@ -2526,7 +2526,8 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetWind
     to_jstring(&mut env, json)
 }
 
-/// Send a power command (action strings defined by the server protocol).
+/// Ask for a power action: `{"ok": {action, ok, error?}}`, or `{"ok":
+/// {"silent": true}}` when the computer said nothing.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPowerCommand(
     mut env: JNIEnv<'_>,
@@ -2537,12 +2538,11 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPow
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let action = jstring_to_string(&mut env, &action);
-    let json =
-        envelope_unit(RUNTIME.block_on(api::send_power_command(address, port as u16, action)));
+    let json = envelope(RUNTIME.block_on(api::send_power_command(address, port as u16, action)));
     to_jstring(&mut env, json)
 }
 
-/// Execute a shell command remotely; `{"ok": "<stdout>"}`.
+/// Run a command line on the computer; its answer as `{"ok": {json}}`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeExecuteRemoteCommand(
     mut env: JNIEnv<'_>,

@@ -78,6 +78,7 @@ fun QuickSettingsSheet(
     onTypeClipboard: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenCommand: () -> Unit,
     onOpenDeck: () -> Unit,
     micOn: Boolean,
     onSetMic: (Boolean) -> Unit,
@@ -87,6 +88,7 @@ fun QuickSettingsSheet(
     onOpenPairing: () -> Unit,
     onRing: () -> Unit,
     onLock: () -> Unit,
+    onOpenPower: () -> Unit,
     onBlackout: () -> Unit,
     onPip: () -> Unit,
 ) {
@@ -164,9 +166,11 @@ fun QuickSettingsSheet(
             GroupHeader(stringResource(R.string.group_computer))
             OpenRow(LlIcons.Volume, stringResource(R.string.row_audio), null, onOpenAudio)
             ActionRow(LlIcons.Notifications, stringResource(R.string.ring_pc), onRing)
-            ActionRow(LlIcons.Power, stringResource(R.string.lock_pc), onLock)
+            ActionRow(LlIcons.Lock, stringResource(R.string.lock_pc), onLock)
+            OpenRow(LlIcons.Power, stringResource(R.string.power_menu), null, onOpenPower)
+            OpenRow(LlIcons.Terminal, stringResource(R.string.command_menu), null, onOpenCommand)
             ActionRow(LlIcons.Moon, stringResource(R.string.blackout), onBlackout)
-            ToggleRow(LlIcons.Lock, stringResource(R.string.row_privacy), privacyGrab, onSetPrivacy)
+            ToggleRow(LlIcons.EyeOff, stringResource(R.string.row_privacy), privacyGrab, onSetPrivacy)
 
             GroupHeader(stringResource(R.string.settings_this_phone))
             ToggleRow(LlIcons.Volume, stringResource(R.string.row_desktop_sound), desktopSound, onSetDesktopSound)

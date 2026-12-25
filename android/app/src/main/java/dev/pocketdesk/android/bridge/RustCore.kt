@@ -1616,9 +1616,11 @@ object RustCore {
     /** Close the mic channel; the server removes its virtual source. */
     fun stopMic(): Result<Unit> = envelope(nativeStopMic()).map { }
 
-    fun sendPowerCommand(address: String, port: Int, action: String): Result<Unit> =
-        envelope(nativeSendPowerCommand(address, port, action)).map { }
+    /** Ask for [action] ("sleep", "hibernate", "shutdown", "restart"): the answer's JSON, `{"silent":true}` for none. */
+    fun sendPowerCommand(address: String, port: Int, action: String): Result<String> =
+        envelope(nativeSendPowerCommand(address, port, action))
 
+    /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =
         envelope(nativeExecuteRemoteCommand(address, port, command))
 

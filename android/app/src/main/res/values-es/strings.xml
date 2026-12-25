@@ -842,6 +842,30 @@
     <string name="shortcut_failed">%1$s no llegó al equipo: %2$s</string>
     <!-- U3: names for computers. -->
     <string name="lock_confirm_title_named">¿Bloquear %1$s?</string>
+    <!-- The computer's power, and a command line on it. -->
+    <string name="power_menu">Energía</string>
+    <string name="power_title">Energía: %1$s</string>
+    <string name="power_sleep">Suspender</string>
+    <string name="power_hibernate">Hibernar</string>
+    <string name="power_restart">Reiniciar</string>
+    <string name="power_shut_down">Apagar</string>
+    <string name="power_sure_restart">¿Reiniciar %1$s?</string>
+    <string name="power_sure_shut_down">¿Apagar %1$s?</string>
+    <string name="power_sure_message">Los programas abiertos en él se cerrarán y podría perderse el trabajo sin guardar.</string>
+    <string name="power_done_sleep">El equipo se está suspendiendo.</string>
+    <string name="power_done_hibernate">El equipo está hibernando.</string>
+    <string name="power_done_restart">El equipo se está reiniciando.</string>
+    <string name="power_done_shut_down">El equipo se está apagando.</string>
+    <string name="power_failed">El equipo no lo hizo: %1$s</string>
+    <string name="power_silent">Se pidió al equipo, pero no respondió. Uno con Pocketdesk 0.9.1 o anterior nunca lo hace.</string>
+    <string name="command_menu">Ejecutar un comando</string>
+    <string name="command_title">Ejecutar un comando en %1$s</string>
+    <string name="command_hint">Una línea de comandos, ejecutada allí como su dueño. El equipo solo lo permite con \"Run commands\" activado para este teléfono en Devices, y lo detiene al cabo de un minuto.</string>
+    <string name="command_label">Comando</string>
+    <string name="command_running">Ejecutando…</string>
+    <string name="command_done">Terminó (código de salida %1$d)</string>
+    <string name="command_stopped">Detenido al llegar al límite de un minuto</string>
+    <string name="command_not_run">No se ejecutó o no hubo respuesta: %1$s</string>
     <string name="card_menu_on_computer">En el equipo</string>
     <string name="card_menu_from_phone">Desde este teléfono</string>
     <string name="card_menu_manage">Administrar</string>

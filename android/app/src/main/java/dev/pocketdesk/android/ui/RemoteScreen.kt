@@ -202,6 +202,8 @@ fun RemoteScreen(
     // F7b: the computer's files.
     var showFiles by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
+    var showPower by remember { mutableStateOf(false) }
+    var showCommand by remember { mutableStateOf(false) }
     var showDeck by remember { mutableStateOf(false) }
     var sendTextNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(sendTextNotice) {
@@ -1658,6 +1660,26 @@ fun RemoteScreen(
     if (showTasks) {
         TasksSheet(address = address, controlPort = controlPort, onDismiss = { showTasks = false })
     }
+    if (showCommand) {
+        CommandSheet(
+            address = address,
+            controlPort = controlPort,
+            computer = HostStore.shownName(context, address),
+            onDismiss = { showCommand = false },
+        )
+    }
+    if (showPower) {
+        PowerDialog(
+            name = HostStore.shownName(context, address),
+            onDismiss = { showPower = false },
+            onPick = { action ->
+                scope.launch(Dispatchers.IO) {
+                    val said = askPower(context, address, controlPort, action)
+                    withContext(Dispatchers.Main) { sendTextNotice = said }
+                }
+            },
+        )
+    }
 
     if (showSendText) {
         SendTextSheet(
@@ -1841,6 +1863,10 @@ fun RemoteScreen(
                 showQuick = false
                 showTasks = true
             },
+            onOpenCommand = {
+                showQuick = false
+                showCommand = true
+            },
             onOpenDeck = {
                 showQuick = false
                 showDeck = true
@@ -1862,6 +1888,10 @@ fun RemoteScreen(
             onLock = {
                 showQuick = false
                 confirmLock = true
+            },
+            onOpenPower = {
+                showQuick = false
+                showPower = true
             },
             onBlackout = {
                 showQuick = false
