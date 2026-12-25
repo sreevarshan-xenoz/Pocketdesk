@@ -398,6 +398,11 @@ pub struct Config {
     /// M4 part 2), through the tray program on Windows. Empty is off.
     #[serde(default)]
     pub typing_hotkey: String,
+    /// The key that shows the window in front on the phone: it gets a
+    /// notification that opens a session with that window alone. Written as
+    /// `clipboard_hotkey`; empty is off.
+    #[serde(default)]
+    pub window_hotkey: String,
     /// Show a phone's player in this computer's own media controls (K7):
     /// Windows' volume flyout and media keys, or an MPRIS player on Linux
     /// (N10), through the tray program.
@@ -961,6 +966,7 @@ impl Default for Config {
             clipboard_never_like: Vec::new(),
             clipboard_hotkey: String::new(),
             typing_hotkey: String::new(),
+            window_hotkey: String::new(),
             phone_media_controls: false,
             phone_drive: false,
             phone_drive_write: true,
@@ -1261,6 +1267,7 @@ impl Config {
         "received_images_clipboard",
         "clipboard_hotkey",
         "typing_hotkey",
+        "window_hotkey",
         "phone_media_controls",
         "computer_clipboard",
         "nearby_pairing",

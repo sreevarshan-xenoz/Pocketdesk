@@ -93,6 +93,7 @@ import dev.pocketdesk.android.R
 import dev.pocketdesk.android.automation.PhoneEventBroadcast
 import dev.pocketdesk.android.automation.SessionTell
 import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.control.WindowOffers
 import dev.pocketdesk.android.media.PhoneMediaEffect
 import dev.pocketdesk.android.service.SessionForegroundService
 import dev.pocketdesk.android.status.BatteryEffect
@@ -895,6 +896,19 @@ fun RemoteScreen(
     // each session connects first and sends no picture when its owner says no,
     // so a refused session never stamps its card (review).
     val started = streamStatus is StreamStatus.Up && !awaitingPicture
+    // A window the computer offered, tapped: shown alone once the picture is in.
+    val offered = WindowOffers.wanted
+    val windowGone = stringResource(R.string.window_offer_gone)
+    LaunchedEffect(offered, started) {
+        val window = WindowOffers.of(offered, address, android.os.SystemClock.elapsedRealtime())
+        if (!started || window == null) return@LaunchedEffect
+        val listing = withContext(Dispatchers.IO) { RustCore.getWindows(address, controlPort) }
+            .mapCatching(::parseWindowsPayload).getOrNull()
+        val found = listing?.windows?.firstOrNull { it.address == window }
+        if (found != null && cropWindow != found) pullWindow(found, listing.screen)
+        WindowOffers.wanted = null
+        if (found == null) scope.launch { snackbar.showSnackbar(windowGone) }
+    }
     LaunchedEffect(started) {
         if (started) {
             HostStore.markUsed(context, address)

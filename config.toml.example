@@ -202,6 +202,11 @@ video_quality = "balanced"
 # clipboard_hotkey = ""
 # typing_hotkey = ""
 
+# Shows the window in front on the phone: the phone gets a notification that
+# opens a session with that window alone. Written as above; empty is off. On
+# Windows, Hyprland and Sway. `pocketdesk window <phone>` does the same.
+# window_hotkey = ""
+
 # The desktop app's window showing a phone's screen controls the phone, once
 # the phone allows it ("Let the computer control this phone" in its Settings).
 # Off: the window only shows.

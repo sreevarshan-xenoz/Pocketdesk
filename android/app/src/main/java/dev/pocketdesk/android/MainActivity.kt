@@ -117,6 +117,10 @@ class MainActivity : ComponentActivity() {
         if (action == dev.pocketdesk.android.shortcuts.Shortcuts.ACTION_CONNECT) {
             HostStore.save(this, host)
             dev.pocketdesk.android.shortcuts.Shortcuts.reportConnected(this, host.address)
+            // An offered window of the computer's: the session shows it alone.
+            intent.getStringExtra(dev.pocketdesk.android.shortcuts.Shortcuts.EXTRA_WINDOW)?.let {
+                dev.pocketdesk.android.control.WindowOffers.tapped(host.address, it)
+            }
             shortcutSession.value = "${host.address}|${host.port}|${host.controlPort}"
             return
         }

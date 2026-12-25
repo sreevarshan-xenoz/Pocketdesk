@@ -209,7 +209,9 @@ pub async fn run_dials() {
 /// permission is on. Runs for the server's life.
 pub async fn run_phone_actions() {
     use pocketdesk_core::local::phone_actions;
-    use pocketdesk_core::protocol::phone_action::{PHONE_ACTION, apps_body, body, open_body};
+    use pocketdesk_core::protocol::phone_action::{
+        PHONE_ACTION, PhoneAction, apps_body, body, open_body,
+    };
     let Ok(dir) = crate::state::state_dir() else {
         return;
     };
@@ -225,7 +227,20 @@ pub async fn run_phone_actions() {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         let now = pocketdesk_core::local::pin::now_unix();
-        waiting.extend(phone_actions::take_all(&dir, now));
+        for mut ask in phone_actions::take_all(&dir, now) {
+            if ask.action() == Some(PhoneAction::Window) {
+                ask.front = crate::plugins::windows::front().await;
+                if ask.front.is_none() {
+                    show_link(
+                        "Pocketdesk: no window to show on the phone",
+                        "None is in front, or this desktop does not say which one is. \
+                         Windows, Hyprland and Sway do.",
+                    );
+                    continue;
+                }
+            }
+            waiting.push(ask);
+        }
         if waiting.is_empty() {
             continue;
         }
@@ -287,6 +302,12 @@ pub async fn run_phone_actions() {
                         continue;
                     };
                     pocketdesk_core::protocol::phone_action::share_body(name, size)
+                }
+                (PhoneAction::Window, _) => {
+                    let Some(front) = &ask.front else {
+                        continue;
+                    };
+                    front.body()
                 }
                 (_, app) => body(action, app),
             };

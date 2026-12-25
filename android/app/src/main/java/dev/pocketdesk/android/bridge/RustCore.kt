@@ -1370,6 +1370,8 @@ object RustCore {
         val size: Long = -1,
         /** Phone apps tier 2: for an open, the app is wanted in a window of its own (and no screen of the phone's). */
         val window: dev.pocketdesk.android.windows.WindowRule.Ask? = null,
+        /** For an offered window of the computer's: its address, with its title in [name]. */
+        val front: String = "",
     )
 
     /** The screenshots and locks waiting (O2), taken. */
@@ -1391,6 +1393,7 @@ object RustCore {
                     a.optString("name"),
                     a.optLong("size", -1),
                     dev.pocketdesk.android.windows.WindowRule.parseAsk(a.optJSONObject("window")),
+                    a.optString("front"),
                 )
             }
         }.getOrDefault(emptyList())

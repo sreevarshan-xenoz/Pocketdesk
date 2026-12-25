@@ -1018,6 +1018,8 @@ class PhoneNotificationListener : NotificationListenerService() {
         val actionsOn = (Prefs.phoneActionsFromComputer(this) && dev.pocketdesk.android.control.ControlService.instance != null) ||
             // P2: a list of apps needs no service; an open checks for it.
             Prefs.appsFromComputer(this) ||
+            // Nor does a window the computer offers.
+            Prefs.windowsFromComputer(this) ||
             // P10: nor does a list of contacts.
             TextPrefs.contactsToComputer(this)
         // N2: the phone's music, while what it reports is current.

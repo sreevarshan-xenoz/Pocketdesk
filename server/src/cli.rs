@@ -106,6 +106,17 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Offer the window in front to a linked phone: its notification opens a
+    /// session with that window alone. Bind it to a key. On Windows, Hyprland
+    /// and Sway. Exit codes: 0 asked, 1 failed, 2 bad arguments, 3 no server
+    /// running
+    Window {
+        /// The phone: its device id, or 6 or more of its first characters
+        phone: String,
+        /// Print the local API's JSON (see docs/local-api.md)
+        #[arg(long)]
+        json: bool,
+    },
     /// Ask the owner's phone a Yes or No question and wait for the answer
     /// (BF3): it comes as a notification on each linked phone with the Ask
     /// permission; No is one tap there, Yes takes the phone's fingerprint or

@@ -585,6 +585,11 @@
     <string name="dial_from_computer_text">Desde %1$s: toca para abrir el marcador</string>
     <string name="settings_links_from_computer">Enlaces del equipo</string>
     <string name="settings_links_from_computer_summary">Un enlace que envía el equipo aparece como una notificación que lo abre. Desactivado: esos enlaces se descartan</string>
+    <string name="settings_windows_from_computer">Ventanas del equipo</string>
+    <string name="settings_windows_from_computer_summary">Una ventana que el equipo te muestra llega como una notificación que abre una sesión solo con esa ventana. Desactivado: esas ventanas se descartan</string>
+    <string name="window_offer_untitled">Una ventana de tu equipo</string>
+    <string name="window_offer_text">En %1$s. Toca para ver y usar solo esta ventana</string>
+    <string name="window_offer_gone">Esa ventana ya no está abierta</string>
     <string name="channel_questions">Preguntas del equipo</string>
     <string name="ask_from_computer">Una pregunta de %1$s</string>
     <string name="ask_waits_until">Espera hasta las %1$s.</string>

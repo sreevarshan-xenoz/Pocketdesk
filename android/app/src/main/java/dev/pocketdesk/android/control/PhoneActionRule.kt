@@ -38,6 +38,9 @@ object PhoneActionRule {
          */
         HOTSPOT_ON("hotspot_on"),
         HOTSPOT_OFF("hotspot_off"),
+
+        /** The computer's window in front, offered: a notification opens a session with it alone. */
+        WINDOW("window"),
         ;
 
         companion object {
@@ -101,6 +104,7 @@ object PhoneActionRule {
      * may list and open apps (P2), and [withinBudget] whether the minute
      * allows another. [secureLock] (Hands-free): the lock, when [locked], is
      * a secure one that is on ([LockRule.Kind.SECURE]); true when unknown.
+     * [windowsOn] is "Windows from the computer".
      */
     fun decide(
         action: Action,
@@ -117,7 +121,16 @@ object PhoneActionRule {
         contactsOn: Boolean = false,
         contactsPermitted: Boolean = false,
         secureLock: Boolean = true,
+        windowsOn: Boolean = false,
     ): Decision = when {
+        // A window offered: only a notification, which its owner taps on an
+        // unlocked phone, so it needs no service and may come on a locked one.
+        action == Action.WINDOW -> when {
+            !windowsOn -> Decision.OFF
+            !own -> Decision.NOT_OWN
+            !withinBudget -> Decision.TOO_MANY
+            else -> Decision.DO
+        }
         // P10: the contacts, with their own switch and Android's leave; no
         // service, and shown on nothing.
         action == Action.CONTACTS -> when {

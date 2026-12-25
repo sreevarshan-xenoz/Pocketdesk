@@ -38,6 +38,34 @@ pub(crate) fn entries(windows: Vec<HyprWindow>, monitors: &[HyprMonitor]) -> Vec
         .collect()
 }
 
+/// The window in front now, for a phone to be offered it; `None` with none,
+/// or on a desktop that does not say (all but Windows, Hyprland and Sway).
+pub(crate) async fn front() -> Option<pocketdesk_core::protocol::phone_action::FrontWindow> {
+    #[cfg(windows)]
+    let window = tokio::task::spawn_blocking(crate::windows_desktop::visible_windows)
+        .await
+        .ok()?
+        .1;
+    #[cfg(not(windows))]
+    let window = match HyprlandIpc::from_env() {
+        Ok(ipc) => ipc.active_window().await.ok()?,
+        Err(_) if std::env::var_os("SWAYSOCK").is_some() => {
+            tokio::task::spawn_blocking(crate::sway_tree::list)
+                .await
+                .ok()?
+                .ok()?
+                .1
+        }
+        Err(_) => None,
+    };
+    let window = window?;
+    pocketdesk_core::protocol::phone_action::FrontWindow::new(
+        &window.address,
+        &window.title,
+        &window.class,
+    )
+}
+
 /// Layout bounding box of all monitors as `[x, y, width, height]` — the
 /// space normalized direct-touch input maps across.
 pub(crate) fn screen_box(monitors: &[HyprMonitor]) -> Option<[i32; 4]> {

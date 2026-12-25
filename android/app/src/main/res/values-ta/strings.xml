@@ -579,6 +579,11 @@
     <string name="dial_from_computer_text">%1$s இலிருந்து: டயலரைத் திறக்கத் தட்டவும்</string>
     <string name="settings_links_from_computer">கணினியிலிருந்து இணைப்புகள்</string>
     <string name="settings_links_from_computer_summary">கணினி அனுப்பும் இணைப்பு, அதைத் திறக்கும் அறிவிப்பாகக் காட்டப்படும். அணைத்தால்: அத்தகைய இணைப்புகள் கைவிடப்படும்</string>
+    <string name="settings_windows_from_computer">கணினியிலிருந்து சாளரங்கள்</string>
+    <string name="settings_windows_from_computer_summary">கணினி உங்களுக்குக் காட்டும் சாளரம், அந்தச் சாளரத்தை மட்டும் கொண்ட அமர்வைத் திறக்கும் அறிவிப்பாக வரும். அணைத்தால்: அத்தகைய சாளரங்கள் கைவிடப்படும்</string>
+    <string name="window_offer_untitled">உங்கள் கணினியில் ஒரு சாளரம்</string>
+    <string name="window_offer_text">%1$s இல். இந்தச் சாளரத்தை மட்டும் பார்க்கவும் பயன்படுத்தவும் தட்டவும்</string>
+    <string name="window_offer_gone">அந்தச் சாளரம் இப்போது திறந்திருக்கவில்லை</string>
     <string name="channel_questions">கணினியிலிருந்து கேள்விகள்</string>
     <string name="ask_from_computer">%1$s இடமிருந்து ஒரு கேள்வி</string>
     <string name="ask_waits_until">இது %1$s வரை காத்திருக்கும்.</string>

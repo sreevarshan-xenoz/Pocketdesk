@@ -38,6 +38,11 @@ pub struct PhoneActionRequest {
     /// tier 2), with that window's id and size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<WindowAsk>,
+    /// The window a `window` ask offers. The server looks it up as it takes
+    /// the ask, so the one in front then is the one offered, whenever the
+    /// phone hears of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub front: Option<crate::protocol::phone_action::FrontWindow>,
     pub created_unix: u64,
 }
 
@@ -186,6 +191,7 @@ fn write_request(
         name: share.map(|(name, _)| name.to_string()),
         size: share.map(|(_, size)| size),
         window: window.filter(|_| action == PhoneAction::Open),
+        front: None,
         created_unix: now_unix,
     };
     let file = path(state_dir, &request.id)?;

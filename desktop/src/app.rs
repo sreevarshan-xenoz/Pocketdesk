@@ -2366,6 +2366,7 @@ impl PocketdeskApp {
                         crate::phone_hotspot::asked_words(&who, join.as_deref())
                     }
                     PhoneAction::HotspotOff => format!("Asked {who} to turn its hotspot off."),
+                    PhoneAction::Window => format!("Offered the window in front to {who}."),
                 }),
                 Err(e) => Err(format!("Could not ask {who}: {e}")),
             },

@@ -164,6 +164,10 @@ Several phones or computers, with commas between (`pocketdesk send 0d7c3a,Desk r
 
 Hands a web link to a phone in a session; it waits there as a notification that opens it (T8a). Only `http` and `https` links of at most 2048 bytes, with no user name or password, and not to the phone's own `localhost`. `{"api": 1, "id": "…", "device_id": "…", "url": "…", "state": "queued"}`. Exit 2 for a link that may not be opened, 1 for a phone not in a session or with its Links permission off, 3 when no server runs.
 
+### `pocketdesk window <phone> --json`
+
+Offers the window in front to a phone, which shows a notification that opens a session with that window alone. `{"api": 1, "id": "…", "device_id": "…", "state": "queued"}`; the server looks the window up as it takes the request, and says so on the computer when it finds none (only Windows, Hyprland and Sway say which it is). Exit 1 for a phone that is not linked now or has "Phone actions" off, 2 for a paired computer, 3 when no server runs.
+
 ### `pocketdesk call <phone> <number> --json`
 
 Has a phone dial a number (L4): its dialer opens with it, and the owner presses Call there (the phone takes it with "Calls from the computer" on). The number may have spaces, dashes, dots and brackets, which are dropped; what is left is digits, a `+` only at the start, 3 to 32 characters (never `*` or `#`, which make codes). `{"api": 1, "id": "…", "device_id": "…", "number": "+15550100100", "state": "queued"}`; it goes to the phone if it is connected within a minute. Exit 2 for a number it is not, or a paired computer; 1 for a phone with "Call numbers from here" off; 3 when no server runs.

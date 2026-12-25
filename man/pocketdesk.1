@@ -69,6 +69,11 @@ nothing chosen, 3 no server running.
 Add "Send to phone" to the file manager (Explorer's Send To on Windows; the
 Nautilus, Nemo and Dolphin menus on Linux), or remove it.
 .TP
+.B window \fIPHONE\fR [\-\-json]
+Offer the window in front to a linked phone: its notification opens a session
+with that window alone. On Windows, Hyprland and Sway. Exit codes: 0 asked, 1
+failed, 2 bad arguments, 3 no server running.
+.TP
 .B call \fIPHONE\fR \fINUMBER\fR [\-\-json]
 Open a phone's dialer with a number, digits with a
 .B +

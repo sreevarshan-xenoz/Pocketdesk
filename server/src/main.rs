@@ -170,6 +170,9 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
             number,
             json,
         } => std::process::exit(local_api::run_call(&phone, &number, json)),
+        cli::Commands::Window { phone, json } => {
+            std::process::exit(local_api::run_window(&phone, json))
+        }
         cli::Commands::Link { phone, url, json } => {
             std::process::exit(local_api::run_link(&phone, &url, json))
         }

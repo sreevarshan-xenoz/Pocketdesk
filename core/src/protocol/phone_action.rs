@@ -506,10 +506,14 @@ pub enum PhoneAction {
     HotspotOn,
     /// Turn that hotspot off again.
     HotspotOff,
+    /// Offer the computer's window in front: a notification on the phone
+    /// that opens a session showing it alone ([`FrontWindow`] beside the
+    /// action).
+    Window,
 }
 
 impl PhoneAction {
-    pub const ALL: [PhoneAction; 8] = [
+    pub const ALL: [PhoneAction; 9] = [
         PhoneAction::Screenshot,
         PhoneAction::Lock,
         PhoneAction::Apps,
@@ -518,6 +522,7 @@ impl PhoneAction {
         PhoneAction::Share,
         PhoneAction::HotspotOn,
         PhoneAction::HotspotOff,
+        PhoneAction::Window,
     ];
 
     /// The word the packet and the request files carry.
@@ -531,12 +536,56 @@ impl PhoneAction {
             PhoneAction::Share => "share",
             PhoneAction::HotspotOn => "hotspot_on",
             PhoneAction::HotspotOff => "hotspot_off",
+            PhoneAction::Window => "window",
         }
     }
 
     /// The action `word` names, or `None`.
     pub fn parse(word: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|a| a.as_str() == word)
+    }
+}
+
+/// The computer's window a [`PhoneAction::Window`] offers: its address, as
+/// the window list gives it, and its title.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FrontWindow {
+    pub address: String,
+    pub title: String,
+}
+
+/// The longest window address taken (a handle, or a container's id).
+const MAX_WINDOW_ADDRESS: usize = 64;
+
+impl FrontWindow {
+    /// A window at `address` called `title`, or by its program's name `app`
+    /// when it has no title; `None` for an address no list gives.
+    pub fn new(address: &str, title: &str, app: &str) -> Option<FrontWindow> {
+        let sound = !address.is_empty()
+            && address.len() <= MAX_WINDOW_ADDRESS
+            && address.bytes().all(|b| b.is_ascii_alphanumeric());
+        let clean = |s: &str| crate::protocol::phone_media::clean_line(s);
+        let title = Some(clean(title))
+            .filter(|t| !t.is_empty())
+            .unwrap_or_else(|| clean(app));
+        sound.then(|| FrontWindow {
+            address: address.to_string(),
+            title,
+        })
+    }
+
+    /// The packet's body for a `window` ask.
+    pub fn body(&self) -> serde_json::Value {
+        let mut body = body(PhoneAction::Window, None);
+        body["address"] = json!(self.address);
+        body["title"] = json!(self.title);
+        body
+    }
+
+    /// The window a `window` ask offers, if it names one.
+    pub fn from_body(body: &serde_json::Value) -> Option<FrontWindow> {
+        let word = |key: &str| body.get(key).and_then(|v| v.as_str());
+        Self::new(word("address")?, word("title").unwrap_or(""), "")
     }
 }
 
@@ -570,6 +619,21 @@ pub fn body(action: PhoneAction, app: Option<&str>) -> serde_json::Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A window offer reads back as it was made; a window with no title goes
+    /// by its program, and an address no list gives offers nothing.
+    #[test]
+    fn a_window_offer_reads_back() {
+        let made = FrontWindow::new("0x55d1", " Report\n1 ", "writer").unwrap();
+        assert_eq!(FrontWindow::from_body(&made.body()), Some(made.clone()));
+        assert_eq!(made.body()["action"], "window");
+        assert!(!made.title.contains('\n'));
+        assert_eq!(FrontWindow::new("7", "", "writer").unwrap().title, "writer");
+        for bad in ["", "0x5 5", "a/b", &"f".repeat(65)] {
+            assert_eq!(FrontWindow::new(bad, "t", ""), None, "{bad}");
+        }
+        assert_eq!(FrontWindow::from_body(&json!({ "title": "t" })), None);
+    }
 
     /// O2: each action reads back from its word, and nothing else does.
     #[test]

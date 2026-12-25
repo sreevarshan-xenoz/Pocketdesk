@@ -588,6 +588,11 @@
     <string name="dial_from_computer_text">From %1$s: tap to open the dialer</string>
     <string name="settings_links_from_computer">Links from the computer</string>
     <string name="settings_links_from_computer_summary">A link the computer sends shows as a notification that opens it. Off: such links are dropped</string>
+    <string name="settings_windows_from_computer">Windows from the computer</string>
+    <string name="settings_windows_from_computer_summary">A window the computer shows you comes as a notification that opens a session with that window alone. Off: such windows are dropped</string>
+    <string name="window_offer_untitled">A window on your computer</string>
+    <string name="window_offer_text">On %1$s. Tap to see and use only this window</string>
+    <string name="window_offer_gone">That window is no longer open</string>
     <string name="channel_questions">Questions from the computer</string>
     <string name="ask_from_computer">A question from %1$s</string>
     <string name="ask_waits_until">It waits until %1$s.</string>

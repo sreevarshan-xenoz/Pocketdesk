@@ -4075,3 +4075,13 @@ Peek at this screen on for the phone.
 - [ ] The same with the computer's server restarted while the file waits. (where: here)
 - [ ] Cancel on a waiting row: the row says so, and nothing arrives when the phone is back. (where: here)
 - [ ] The phone leaves Wi-Fi in the middle of a large file sent this way, for more than ten minutes: it is sent again when it is back. (where: here)
+
+## 298. A window shown on the phone
+
+A key set under "Show a window on the phone with a key" in the computer's Settings, "Phone actions" on for the phone, "Windows from the computer" on in the phone's Settings.
+
+- [ ] With a browser in front and no session open, the key: a notification with its title comes, and a tap opens a session with that window alone, touches landing where they should. (where: here)
+- [ ] The same with a session open: the tap crops it to the window; "Whole desktop" goes back. (where: here)
+- [ ] The window closed before the tap: the session opens whole and says it is no longer open. (where: here)
+- [ ] Settings says the key is registered; the same key as another one is warned about. (where: here)
+- [ ] On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)

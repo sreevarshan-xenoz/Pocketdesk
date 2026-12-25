@@ -197,6 +197,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Phones,
     ),
     (
+        "window_hotkey",
+        "Show a window on the phone with a key",
+        Section::Phones,
+    ),
+    (
         "phone_media_controls",
         "The phone's music in this computer's media controls",
         Section::Phones,
@@ -732,7 +737,9 @@ pub(crate) fn drawn_here(key: &str) -> bool {
         // O4: a copy names its program on Windows only (Q2 review).
         "clipboard_never_from" => cfg!(windows),
         // R4: the keys on Linux through the GlobalShortcuts portal.
-        "clipboard_hotkey" | "typing_hotkey" => cfg!(any(windows, target_os = "linux")),
+        "clipboard_hotkey" | "typing_hotkey" | "window_hotkey" => {
+            cfg!(any(windows, target_os = "linux"))
+        }
         // R3: the lock on Linux too.
         "away_lock_minutes" => cfg!(any(windows, target_os = "linux")),
         // Approve with my phone: Linux's PAM.
@@ -945,6 +952,7 @@ pub fn applies_live(key: &str) -> bool {
             | "received_images_clipboard"
             | "clipboard_hotkey"
             | "typing_hotkey"
+            | "window_hotkey"
             | "phone_media_controls"
             | "phone_drive"
             | "phone_drive_write"
@@ -1855,6 +1863,52 @@ impl SettingsForm {
                         note(
                             ui,
                             "Pressed anywhere, opens the window that types on the phone (the one in the newest session when several are linked), as \"Type on the phone\" on the Overview does. It needs the tray program (pocketdesk-tray) beside the app. Empty is off.",
+                        );
+                    });
+                }
+                if drawn_here("window_hotkey") {
+                    row(ui, "window_hotkey", |ui| {
+                        ui.add(
+                            crate::widgets::field(&mut e.window_hotkey)
+                                .hint_text("win+shift+w")
+                                .desired_width(140.0),
+                        );
+                        let text = e.window_hotkey.trim();
+                        let same = |other: &str| text.eq_ignore_ascii_case(other.trim());
+                        if !text.is_empty() && (same(&e.clipboard_hotkey) || same(&e.typing_hotkey))
+                        {
+                            ui.label(
+                                egui::RichText::new(
+                                    "The same key as another one here: give each its own.",
+                                )
+                                .color(crate::theme::bad(ui)),
+                            );
+                        }
+                        let status =
+                            pocketdesk_core::local::paths::state_dir()
+                                .ok()
+                                .and_then(|dir| {
+                                    pocketdesk_desktop::hotkey::read_status_from(
+                                        &dir,
+                                        pocketdesk_desktop::hotkey::WINDOW_STATUS_FILE,
+                                    )
+                                });
+                        if let Some(words) =
+                            pocketdesk_desktop::hotkey::window_status_words(text, status.as_ref())
+                        {
+                            note(ui, words);
+                        }
+                        if !text.is_empty() && pocketdesk_desktop::hotkey::parse(text).is_none() {
+                            ui.label(
+                                egui::RichText::new(
+                                    "Ctrl, Alt or Win, then a letter, a digit, F1 to F12 or an arrow, joined by +.",
+                                )
+                                .color(crate::theme::bad(ui)),
+                            );
+                        }
+                        note(
+                            ui,
+                            "Pressed anywhere, offers the window in front to the phone: a tap on its notification opens a session with that window alone. The phone needs \"Phone actions\" on the Devices page. On Windows, Hyprland and Sway, with the tray program (pocketdesk-tray) running. Empty is off.",
                         );
                     });
                 }

@@ -695,6 +695,91 @@ pub fn run_call(query: &str, number: &str, as_json: bool) -> i32 {
     code
 }
 
+/// Offer the window in front to the phone `query` names, through the server,
+/// which looks the window up. What to print, and the exit code.
+pub fn window_in(state_dir: &Path, query: &str, running: bool) -> (Value, i32) {
+    if !running {
+        return (
+            error("no Pocketdesk server is running to show it"),
+            exit::NO_SERVER,
+        );
+    }
+    let store = match trust_store(state_dir) {
+        Ok(store) => store,
+        Err(reason) => return (error(reason), exit::FAILED),
+    };
+    let device_id = match resolve_phone(&store.trusted_devices(), query) {
+        Ok(id) => id,
+        Err(reason) => return (error(reason), exit::BAD_ARGUMENTS),
+    };
+    if store.is_computer(&device_id) {
+        return (
+            error(format!("{device_id} is a computer, not a phone")),
+            exit::BAD_ARGUMENTS,
+        );
+    }
+    // The server would drop it: say so now, not "queued".
+    if !store
+        .permissions(&device_id)
+        .allows(Capability::PhoneActions)
+    {
+        return (
+            error(format!(
+                "Phone actions is off for {device_id} (the Devices page)"
+            )),
+            exit::FAILED,
+        );
+    }
+    let now = pocketdesk_core::local::pin::now_unix();
+    let reachable = live_mirror(state_dir, now, running)
+        .is_some_and(|mirror| mirror.linked.iter().any(|p| p.device_id == device_id));
+    if !reachable {
+        return (
+            error(format!(
+                "{device_id} is not linked now: a window reaches it in a session, or with a background feature on"
+            )),
+            exit::FAILED,
+        );
+    }
+    let window = pocketdesk_core::protocol::phone_action::PhoneAction::Window;
+    match pocketdesk_core::local::phone_actions::request(state_dir, &device_id, window, now) {
+        Ok(request) => (
+            versioned(json!({
+                "id": request.id,
+                "device_id": device_id,
+                "state": "queued",
+            })),
+            exit::DONE,
+        ),
+        Err(e) => (error(format!("could not queue it: {e}")), exit::FAILED),
+    }
+}
+
+/// `pocketdesk window`: prints the outcome and returns the exit code.
+pub fn run_window(query: &str, as_json: bool) -> i32 {
+    let dir = match crate::state::state_dir() {
+        Ok(dir) => dir,
+        Err(e) => {
+            if as_json {
+                print(&error(format!("no state folder: {e:#}")));
+            } else {
+                eprintln!("No state folder: {e:#}");
+            }
+            return exit::FAILED;
+        }
+    };
+    let running = pocketdesk_core::local::server::is_running(&dir);
+    let (out, code) = window_in(&dir, query, running);
+    if as_json {
+        print(&out);
+    } else if let Some(reason) = out["error"].as_str() {
+        eprintln!("Error: {reason}");
+    } else {
+        println!("the window in front is offered to the phone");
+    }
+    code
+}
+
 /// Send the phone `query` names the command `name` with `text` for its
 /// automation apps (L6), through the server.
 pub fn command_in(
@@ -2089,6 +2174,35 @@ mod tests {
         let now = pocketdesk_core::local::pin::now_unix();
         let queued = pocketdesk_core::local::outbox::take_all(&dir, now);
         assert_eq!(queued.iter().filter(|r| r.later).count(), 1);
+    }
+
+    /// A window offer is refused at once when the server would drop it.
+    #[test]
+    fn a_window_is_offered_only_to_a_linked_phone_that_may_be_asked() {
+        use pocketdesk_core::local::phone_actions;
+        let (dir, _) = send_setup("window-offer");
+        let now = pocketdesk_core::local::pin::now_unix();
+        assert_eq!(window_in(&dir, "5f1c9b", false).1, exit::NO_SERVER);
+        assert_eq!(window_in(&dir, "ffffff", true).1, exit::BAD_ARGUMENTS);
+        let allow = |on: bool| {
+            let mut store = TrustStore::load_or_create(dir.join(TRUST_FILE)).unwrap();
+            let mut permissions = store.permissions("5f1c9b3d-6e70");
+            permissions.set(Capability::PhoneActions, on);
+            store.set_permissions("5f1c9b3d-6e70", permissions).unwrap();
+        };
+        allow(false);
+        assert_eq!(window_in(&dir, "5f1c9b", true).1, exit::FAILED);
+        assert!(phone_actions::take_all(&dir, now).is_empty());
+        allow(true);
+        let (out, code) = window_in(&dir, "5f1c9b", true);
+        assert_eq!(code, exit::DONE, "{out}");
+        let asked = phone_actions::take_all(&dir, now + 1);
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].action, "window");
+        // One that is away is said so.
+        let _ = std::fs::remove_file(dir.join(LIVE_FILE));
+        assert_eq!(window_in(&dir, "5f1c9b", true).1, exit::FAILED);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

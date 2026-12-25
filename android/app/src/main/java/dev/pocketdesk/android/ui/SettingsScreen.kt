@@ -342,6 +342,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     Prefs.linksFromComputer(context),
                     { Prefs.setLinksFromComputer(context, it) },
                 )
+                SettingSwitch(
+                    stringResource(R.string.settings_windows_from_computer),
+                    stringResource(R.string.settings_windows_from_computer_summary),
+                    Prefs.windowsFromComputer(context),
+                    { Prefs.setWindowsFromComputer(context, it) },
+                )
                 // BF4: "Note to computer" in the share sheet. Held here: the
                 // share sheet's entry is no pref, so nothing else redraws the
                 // switch (BF4 review).
