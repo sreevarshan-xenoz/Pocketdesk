@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1482 open items.
+1486 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 132 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 135 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 47 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 268 |
+| A Linux desktop (the Azure VM serves for some) | 269 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -294,6 +294,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A session over a white window (a browser's blank page): the mode, keyboard and screen chips read as white on a dark plate with a light edge; the workspace and window chips are 32 dp tall and the whole of each takes the tap; the bar over the picture still fits a 360 dp wide phone. (where: here)
 - The code scanner: its hint and Cancel read over a bright monitor, clear of the gesture bar; with the camera refused twice, "Allow camera" opens the app's page in Android's settings, and coming back with it allowed shows the camera. (where: here)
 - Add a computer: port 0 or 99999 and a half-typed MAC are marked with what is wanted; the wake's result shows under its button. A wrong PIN is red, read out by TalkBack, and Pair is off while one is being tried. (where: here)
+
+**290. Deck pages that follow the program (BF5)**
+
+- On Windows, two pages tied to two programs (`notepad.exe`, a browser), a button on each and one on every page: with the deck open on the phone, bringing each program to the front turns the deck to its page within about 2 s, and a program with no page leaves it. A page tapped on the phone stays until another tied program comes to the front. (where: here)
+- The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
+- A phone up to 0.9.1 shows all the buttons, as before. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2196,6 +2202,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **287. Frames side by side (BG3)**
 
 - The measuring stick: `lossy_link_smoothness` at 2 % loss against the BG baseline (53 fps, gaps p99 149 ms and max 485, 13 stalls of 200 ms or more in 40 s, e2e p95 435 and p99 623 ms), and on a clean link (no worse than 60 fps, gaps p99 28 ms). Say the numbers and the keyframes asked for. (where: linux) *Partly measured 2026-11-09 on a runner (the Lossy link workflow, software x264, 45 s, 20 Mbit/s, 10 ms each way), before (360dcaf9) and after (f2fafeeb) BG3: no stall of 200 ms or more in any run, before or after. 720p clean: the same (60 fps, gaps p99 18 ms). 1080p at 2 % loss: gaps p95 39 to 22 ms, p99 57 to 55, max 73 to 72. 1080p at 5 %: gaps p95 47 both, max 96 to 91. The e2e tail rose (2 %: p99 27 to 42 ms; 5 %: 30 to 60) mostly because since BG3 the sample counts a frame's wait behind a hole, which the old loop hid. The software encoder's small frames never stalled even before BG3, unlike the desk's NVENC baseline, so the hardware run is still owed.*
+
+**290. Deck pages that follow the program (BF5)**
+
+- The same on Hyprland, by window class. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 

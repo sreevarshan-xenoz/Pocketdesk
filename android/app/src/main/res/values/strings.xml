@@ -1025,6 +1025,10 @@
     <string name="deck_waiting">Waiting for the computer\'s owner</string>
     <string name="settings_deck_columns">Deck buttons per row</string>
     <string name="settings_deck_columns_summary">How many of the computer\'s deck buttons a row holds on this phone</string>
+    <string name="settings_deck_follows">Deck follows the program</string>
+    <string name="settings_deck_follows_summary">While the deck is open, turn to the page tied to the program in front on the computer. Pages are set up in its Pocketdesk app</string>
+    <string name="deck_page_all">All</string>
+    <string name="deck_page_empty">No buttons on this page yet.</string>
     <string name="card_peek">Peek</string>
     <string name="peek_title">Peek at %1$s</string>
     <string name="peek_looking">Taking a still of the screen…</string>

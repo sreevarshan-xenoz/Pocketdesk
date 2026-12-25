@@ -1024,6 +1024,10 @@
     <string name="deck_waiting">Esperando al dueño del equipo</string>
     <string name="settings_deck_columns">Botones por fila</string>
     <string name="settings_deck_columns_summary">Cuántos botones de la botonera del equipo caben en una fila en este teléfono</string>
+    <string name="settings_deck_follows">La botonera sigue al programa</string>
+    <string name="settings_deck_follows_summary">Con la botonera abierta, pasar a la página del programa que está delante en el equipo. Las páginas se preparan en su app Pocketdesk</string>
+    <string name="deck_page_all">Todos</string>
+    <string name="deck_page_empty">Aún no hay botones en esta página.</string>
     <string name="card_peek">Echar un vistazo</string>
     <string name="peek_title">Vistazo a %1$s</string>
     <string name="peek_looking">Tomando una imagen de la pantalla…</string>

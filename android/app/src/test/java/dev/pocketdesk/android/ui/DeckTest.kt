@@ -40,6 +40,44 @@ class DeckTest {
         assertEquals(false, Deck.outcome(false, "no", waiting = true).waiting)
     }
 
+    /** BF5: a page picked here stays until another program comes to the front there. */
+    @Test
+    fun theDeckTurnsOnlyWhenAnotherProgramComesToTheFront() {
+        fun front(name: String?) = Deck.Listing(emptyList(), listOf("Editor", "Streaming"), name)
+        assertEquals("Editor", Deck.turn(null, null, front("Editor"), follow = true))
+        assertEquals("Streaming", Deck.turn("Streaming", "Editor", front("Editor"), follow = true))
+        assertEquals("Editor", Deck.turn("Streaming", null, front("Editor"), follow = true))
+        assertEquals("Streaming", Deck.turn("Streaming", "Streaming", front(null), follow = true))
+        assertNull(Deck.turn(null, null, front("Editor"), follow = false))
+        assertNull(Deck.turn("Gone", null, front(null), follow = true))
+    }
+
+    /** A computer that could not tell what is in front has not changed programs. */
+    @Test
+    fun anUnreadProgramKeepsThePagePickedHere() {
+        fun heard(name: String?, known: Boolean = true) =
+            Deck.Listing(emptyList(), listOf("Editor", "Streaming"), name, known)
+        val before = heard("Editor")
+        val unread = Deck.heard(before, heard(null, known = false))
+        assertEquals("Editor", unread.front)
+        assertEquals("Streaming", Deck.turn("Streaming", unread.front, heard("Editor"), follow = true))
+        // Another program was in front in between: back to Editor turns.
+        val other = Deck.heard(before, heard(null))
+        assertEquals("Editor", Deck.turn("Streaming", other.front, heard("Editor"), follow = true))
+        assertNull(Deck.heard(null, heard(null, known = false)).front)
+    }
+
+    @Test
+    fun aPageShowsItsButtonsAndThoseOnEveryPage() {
+        val copy = Deck.Button(0, "Copy", "keys")
+        val scene = Deck.Button(1, "Scene 1", "keys", page = "Streaming")
+        val run = Deck.Button(2, "Run", "task", page = "Editor")
+        val all = listOf(copy, scene, run)
+        assertEquals(all, Deck.onPage(all, null))
+        assertEquals(listOf(copy, scene), Deck.onPage(all, "Streaming"))
+        assertEquals(listOf(copy, run), Deck.onPage(all, "Editor"))
+    }
+
     @Test
     fun theGridHoldsTwoToFourARow() {
         assertEquals(2, Deck.columns(1))

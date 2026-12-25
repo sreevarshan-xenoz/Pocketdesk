@@ -138,7 +138,7 @@ pub fn clip_smaller(clip: Rect, monitor: Rect) -> bool {
 }
 
 #[cfg(windows)]
-pub use probes::{foreground, kernel_anti_cheat_running};
+pub use probes::{foreground, kernel_anti_cheat_running, program_in_front};
 
 /// The Windows probes: thin glue over Win32, never run by the tests.
 #[cfg(windows)]
@@ -279,7 +279,7 @@ mod probes {
     }
 
     /// The file name of the program in front, and whether it is elevated.
-    fn program_in_front() -> (String, bool) {
+    pub fn program_in_front() -> (String, bool) {
         // SAFETY: reads which window is in front.
         let window = unsafe { GetForegroundWindow() };
         if window.is_invalid() {

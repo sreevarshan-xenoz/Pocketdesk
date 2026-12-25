@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -36,19 +38,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.shortcuts.DeckWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** How often an open deck asks which program is in front, for its pages (BF5). */
+private const val FOLLOW_MS = 2_000L
 
 /**
  * The computer's deck (F1): the buttons its owner set up in Pocketdesk's
  * Settings there, in a grid; a tap does the button's action on the
- * computer and says how it went on the button for a moment.
+ * computer and says how it went on the button for a moment. With pages
+ * (BF5) it turns to the one of the program in front there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,22 +67,40 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
     val resources = LocalResources.current
     val haptics = rememberLlHaptics()
     val scope = rememberCoroutineScope()
-    var buttons by remember { mutableStateOf<List<Deck.Button>?>(null) }
+    var listing by remember { mutableStateOf<Deck.Listing?>(null) }
+    // The page shown; null for all the buttons.
+    var page by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
-    // What a press said, shown on its button for a moment, by index.
-    val said = remember { mutableStateMapOf<Int, String>() }
-    val busy = remember { mutableStateMapOf<Int, Boolean>() }
-
-    LaunchedEffect(address, controlPort) {
-        withContext(Dispatchers.IO) { RustCore.listDeck(address, controlPort) }
-            // G3: the home screen's deck shows what the sheet heard.
-            .onSuccess { json -> runCatching { Deck.parse(json) }.onSuccess { DeckWidget.keep(context, address, json) } }
-            .mapCatching { Deck.parse(it) }
-            .onSuccess { buttons = it }
-            .onFailure { failure = context.plainErrorText(it.message) }
-    }
+    // What a press said, shown on its button for a moment. By the button,
+    // not its index, which another one may have by the time it is answered.
+    val said = remember { mutableStateMapOf<Deck.Button, String>() }
+    val busy = remember { mutableStateMapOf<Deck.Button, Boolean>() }
 
     Prefs.observedVersion()
+    val follow = Prefs.deckFollows(context)
+    // Only while the app is in front, and again only for a deck with pages.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(address, controlPort, follow, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                withContext(Dispatchers.IO) { RustCore.listDeck(address, controlPort) }
+                    .mapCatching { it to Deck.listing(it) }
+                    .onSuccess { (json, answer) ->
+                        val now = Deck.heard(listing, answer)
+                        // G3: the home screen's deck shows what the sheet heard.
+                        DeckWidget.keep(context, address, json)
+                        page = Deck.turn(page, listing?.front, now, follow)
+                        listing = now
+                        failure = null
+                    }
+                    // One missed answer does not take the buttons away.
+                    .onFailure { if (listing == null) failure = context.plainErrorText(it.message) }
+                if (!follow || listing?.pages.isNullOrEmpty()) break
+                delay(FOLLOW_MS)
+            }
+        }
+    }
+
     val columns = Deck.columns(Prefs.deckColumns(context))
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -90,7 +118,25 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
-            val shown = buttons
+            val pages = listing?.pages.orEmpty()
+            if (pages.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    (listOf(null) + pages).forEach { name ->
+                        FilterChip(
+                            selected = page == name,
+                            onClick = { page = name },
+                            label = { Text(name ?: stringResource(R.string.deck_page_all)) },
+                        )
+                    }
+                }
+            }
+            val shown = listing?.let { Deck.onPage(it.buttons, page) }
             when {
                 failure != null -> Text(
                     stringResource(R.string.deck_failed, failure.orEmpty()),
@@ -103,17 +149,19 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                     CircularProgressIndicator(Modifier.size(24.dp))
                     Text(stringResource(R.string.deck_loading))
                 }
-                shown.isEmpty() -> Text(stringResource(R.string.deck_none))
+                shown.isEmpty() -> Text(
+                    stringResource(if (page == null) R.string.deck_none else R.string.deck_page_empty),
+                )
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Deck.rows(shown, columns).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { button ->
-                                val note = said[button.index]
+                                val note = said[button]
                                 FilledTonalButton(
                                     onClick = {
-                                        if (busy[button.index] == true) return@FilledTonalButton
+                                        if (busy[button] == true) return@FilledTonalButton
                                         haptics.tap()
-                                        busy[button.index] = true
+                                        busy[button] = true
                                         scope.launch {
                                             val answer = withContext(Dispatchers.IO) {
                                                 RustCore.pressDeck(address, controlPort, button.index, button.label)
@@ -132,11 +180,11 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                                                 },
                                                 onFailure = { context.plainErrorText(it.message) },
                                             )
-                                            said[button.index] = text
-                                            busy[button.index] = false
+                                            said[button] = text
+                                            busy[button] = false
                                             // A refusal stays long enough to read.
                                             delay(if (ok) 1_500 else 4_000)
-                                            if (said[button.index] == text) said.remove(button.index)
+                                            if (said[button] == text) said.remove(button)
                                         }
                                     },
                                     modifier = Modifier
