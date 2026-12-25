@@ -4166,3 +4166,11 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] No window flashes on the computer as the phone opens it, and a minute after leaving it no `powershell.exe` or `python` of it runs. (where: here)
 - [ ] The setting off: the phone says where it is turned on. The phone's Input off: it says so. (where: here)
 - [ ] TalkBack reads the new slide's number as it changes, and the buttons by name; at the largest text the buttons are still on the screen. (where: here)
+
+## 305. A link for a browser
+
+- [ ] Files page, "Link for a browser…", two files added, "Make the link": the phone's camera reads the code, its browser lists both and each downloads whole. (where: here)
+- [ ] With "let the browser send files here too": a photo and a large video sent from the phone's browser, with the percentage counting; both arrive in the received files, with a notification each. (where: here)
+- [ ] The first link on Windows brings no firewall question, and another computer's browser opens it. (where: here)
+- [ ] "End the link" closes it: the page no longer opens. Left alone, it closes after its minutes, and a download that was going finishes. (where: here)
+- [ ] An iPhone's browser (Safari): the list, a download, a photo sent. (where: other hardware)

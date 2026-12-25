@@ -208,6 +208,12 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Phones,
     ),
     ("phone_terminal", "Terminal on the phone", Section::Phones),
+    ("browser_link", "Link for a browser", Section::Phones),
+    (
+        "browser_link_minutes",
+        "End the browser link after",
+        Section::Phones,
+    ),
     (
         "presenter_view",
         "Slides and notes on the phone",
@@ -970,6 +976,8 @@ pub fn applies_live(key: &str) -> bool {
             | "typing_hotkey"
             | "window_hotkey"
             | "phone_terminal"
+            | "browser_link"
+            | "browser_link_minutes"
             | "presenter_view"
             | "phone_media_controls"
             | "phone_drive"
@@ -1961,6 +1969,19 @@ impl SettingsForm {
                         ui,
                         "Your own shell, on the phone's screen: it can do whatever you can here. The phone also needs \"Run commands\" on the Devices page, which is off until you turn it on. It ends with the phone's link, and at once when either is turned off.",
                     );
+                });
+                row(ui, "browser_link", |ui| {
+                    ui.checkbox(
+                        &mut e.browser_link,
+                        "offer a link that any browser on this network opens",
+                    );
+                    note(
+                        ui,
+                        "On the Files page: files you choose, or a page that sends files here, for a device with no Pocketdesk. Nothing is open until you make a link.",
+                    );
+                });
+                row(ui, "browser_link_minutes", |ui| {
+                    crate::widgets::number(ui, &mut e.browser_link_minutes, 1..=120, "min");
                 });
                 row(ui, "presenter_view", |ui| {
                     ui.checkbox(

@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1560 open items.
+1565 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 177 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 181 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 49 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 111 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 112 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -378,6 +378,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - No window flashes on the computer as the phone opens it, and a minute after leaving it no `powershell.exe` or `python` of it runs. (where: here)
 - The setting off: the phone says where it is turned on. The phone's Input off: it says so. (where: here)
 - TalkBack reads the new slide's number as it changes, and the buttons by name; at the largest text the buttons are still on the screen. (where: here)
+
+**305. A link for a browser**
+
+- Files page, "Link for a browser…", two files added, "Make the link": the phone's camera reads the code, its browser lists both and each downloads whole. (where: here)
+- With "let the browser send files here too": a photo and a large video sent from the phone's browser, with the percentage counting; both arrive in the received files, with a notification each. (where: here)
+- The first link on Windows brings no firewall question, and another computer's browser opens it. (where: here)
+- "End the link" closes it: the page no longer opens. Left alone, it closes after its minutes, and a download that was going finishes. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2649,6 +2656,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The keyboard from the bar types into the computer, and Back leaves it. The session menu opens and is walked with the arrows. Exit ends the session. (where: other hardware)
 - The computer's server stopped: the arrows reach Retry and Exit. (where: other hardware)
 - A game controller connected to the TV still plays, and its D-pad does not move the pointer twice. (where: other hardware)
+
+**305. A link for a browser**
+
+- An iPhone's browser (Safari): the list, a download, a photo sent. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 

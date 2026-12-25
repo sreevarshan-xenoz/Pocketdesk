@@ -471,6 +471,8 @@ pub struct PocketdeskApp {
     pair: PairView,
     /// The Pair page's direct link (a hotspot for one phone).
     direct_link: crate::direct_link_view::DirectLinkCard,
+    /// The Files page's link for a browser.
+    browser_link: crate::browser_link_view::BrowserLinkCard,
     /// Loaded when the Settings tab opens; an unreadable file is shown, not
     /// overwritten.
     settings: Option<Result<SettingsForm, String>>,
@@ -609,6 +611,7 @@ impl PocketdeskApp {
             started_unix: now_unix(),
             pair: PairView::default(),
             direct_link: Default::default(),
+            browser_link: Default::default(),
             settings: None,
             settings_save_asked: false,
             settings_query: String::new(),
@@ -4094,6 +4097,16 @@ impl PocketdeskApp {
             self.send_box(ui);
             ui.add_space(12.0);
             self.under_way_list(ui);
+            let default = pocketdesk_core::local::config::Config::default();
+            let config = self.config.as_ref().unwrap_or(&default);
+            self.browser_link.show(
+                ui,
+                &self.state_dir,
+                config.browser_link,
+                config.browser_link_minutes,
+                self.snapshot.running,
+                now_unix(),
+            );
             self.kept_list(ui);
             self.sent_list(ui);
             self.received_list(ui);

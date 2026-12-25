@@ -102,6 +102,14 @@ pub struct Config {
     /// the owner's, on the phone's screen. Off by default.
     #[serde(default)]
     pub phone_terminal: bool,
+    /// "Link for a browser" on the Files page: files given to, and taken
+    /// from, any browser on the home network at a one-time address. On by
+    /// default: nothing listens until the owner makes one.
+    #[serde(default = "default_true")]
+    pub browser_link: bool,
+    /// How many minutes such a link lasts.
+    #[serde(default = "default_browser_link_minutes")]
+    pub browser_link_minutes: u32,
     /// A phone allowed to use the keyboard sees the slideshow running here
     /// (its slide, notes and next slide) and moves it. Off by default: it
     /// reads the document's notes.
@@ -810,6 +818,10 @@ fn default_direct_link_idle_minutes() -> u32 {
     super::direct_link::DEFAULT_IDLE_MINUTES
 }
 
+fn default_browser_link_minutes() -> u32 {
+    super::browser_link::DEFAULT_MINUTES
+}
+
 fn default_away_lock_minutes() -> u32 {
     5
 }
@@ -927,6 +939,8 @@ impl Default for Config {
             send_later: true,
             recent_files: true,
             phone_terminal: false,
+            browser_link: true,
+            browser_link_minutes: default_browser_link_minutes(),
             presenter_view: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
@@ -1241,6 +1255,8 @@ impl Config {
         "send_later",
         "recent_files",
         "phone_terminal",
+        "browser_link",
+        "browser_link_minutes",
         "presenter_view",
         "capture_backend",
         "mic_relay_device",

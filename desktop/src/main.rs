@@ -9,6 +9,7 @@ mod app;
 mod approve_view;
 mod apps_view;
 mod arrange_view;
+mod browser_link_view;
 mod cast_view;
 mod clipboard_view;
 mod computer_view;

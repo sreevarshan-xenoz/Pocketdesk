@@ -329,6 +329,13 @@ video_quality = "balanced"
 # phone's link. Off by default.
 # phone_terminal = false
 
+# "Link for a browser" on the Files page (and `pocketdesk browser-link`): files
+# you choose given to any browser on the home network, or taken from one, at an
+# address made for the occasion that ends after this many minutes (1 to 120).
+# Nothing listens until you make one. Off, none can be made.
+# browser_link = true
+# browser_link_minutes = 10
+
 # A phone allowed to use the keyboard (its Input permission) sees, in Remote,
 # the slideshow running here in PowerPoint (Windows) or LibreOffice Impress:
 # the slide's number and notes and the next slide's title, and moves it. Off by

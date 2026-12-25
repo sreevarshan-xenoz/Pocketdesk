@@ -11,6 +11,7 @@ pub mod app_open;
 pub mod approval;
 pub mod approve;
 pub mod asks;
+pub mod browser_link;
 pub mod cast;
 pub mod clip_filter;
 pub mod clip_history;

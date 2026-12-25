@@ -226,6 +226,15 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
         cli::Commands::SendToPhone { paths } => {
             std::process::exit(local_api::run_send_to_phone(&paths))
         }
+        cli::Commands::BrowserLink {
+            files,
+            receive,
+            minutes,
+            stop,
+            json,
+        } => std::process::exit(local_api::run_browser_link(
+            &files, receive, minutes, stop, json,
+        )),
         cli::Commands::SendMenu { remove } => local_api::run_send_menu(remove),
         cli::Commands::Tel { .. } | cli::Commands::TelHandler { .. } => {
             unreachable!("handled before the config is read")

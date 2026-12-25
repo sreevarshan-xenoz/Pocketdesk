@@ -11,6 +11,7 @@ pub mod bench;
 pub(crate) mod bluetooth;
 pub mod borrow_window;
 pub mod browser_host;
+pub mod browser_link;
 pub mod cast_relay;
 pub mod cli;
 pub(crate) mod clip_history;

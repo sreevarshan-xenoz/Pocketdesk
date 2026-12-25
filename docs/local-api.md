@@ -6,7 +6,7 @@ Source: `server/src/local_api.rs`.
 
 ## The rules
 
-These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
+These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `browser-link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
 
 - **One JSON object per run** on stdout, on one line. Logs go to stderr.
 - **Every object carries `"api": 1`.** Within version 1, fields are only ever added, never renamed, removed or given another meaning. A field a script does not know should be ignored.
@@ -163,6 +163,10 @@ Several phones or computers, with commas between (`pocketdesk send 0d7c3a,Desk r
 ### `pocketdesk link <phone> <url> --json`
 
 Hands a web link to a phone in a session; it waits there as a notification that opens it (T8a). Only `http` and `https` links of at most 2048 bytes, with no user name or password, and not to the phone's own `localhost`. `{"api": 1, "id": "…", "device_id": "…", "url": "…", "state": "queued"}`. Exit 2 for a link that may not be opened, 1 for a phone not in a session or with its Links permission off, 3 when no server runs.
+
+### `pocketdesk browser-link [FILES…] [--receive] [--minutes N] [--stop] --json`
+
+Makes a link any browser on the home network opens, to take the named files or, with `--receive`, send some here; a new one ends the last. `{"api": 1, "on": true, "urls": ["http://192.0.2.10:1739/…/"], "until_unix": 1792050600}`: the address is the key to it. `--stop` ends it: `{"api": 1, "on": false}`. Exit codes: 0, 1 (`error`), 2 (nothing named, a file that is not there, or minutes outside 1 to 120), 3.
 
 ### `pocketdesk window <phone> --json`
 
