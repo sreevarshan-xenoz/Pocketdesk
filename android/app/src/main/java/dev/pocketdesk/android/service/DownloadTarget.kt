@@ -61,8 +61,8 @@ object DownloadTarget {
 
         private fun place(): Boolean {
             documentUri?.let { document ->
-                // The part takes its name; a provider that cannot rename
-                // leaves the file whole under the part's name.
+                // The part takes its name. A provider that cannot rename was
+                // given the finished name from the start (createInTree).
                 val part = displayName(context, document) ?: return false
                 if (!part.endsWith(DownloadPlace.PART_SUFFIX)) return true
                 // A name taken since the part was made: the next free one.
@@ -70,7 +70,9 @@ object DownloadTarget {
                     runCatching { DocumentsContract.renameDocument(context.contentResolver, document, name) }.getOrNull()
                 }
                 renamed?.let { documentUri = it }
-                return true
+                // One that failed may have renamed it all the same; still a
+                // part, it is not in its place.
+                return renamed != null || displayName(context, document)?.endsWith(DownloadPlace.PART_SUFFIX) == false
             }
             val uri = mediaUri ?: return legacyFile?.isFile == true
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
@@ -101,7 +103,9 @@ object DownloadTarget {
             context.contentResolver.update(uri, row, null, null) > 0
         }.getOrDefault(false)
 
+        /** Delete the file, unless it is in its place: the computer was told it is saved. */
         fun discard() {
+            if (published) return
             runCatching { descriptor.close() }
             mediaUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
             documentUri?.let { runCatching { DocumentsContract.deleteDocument(context.contentResolver, it) } }

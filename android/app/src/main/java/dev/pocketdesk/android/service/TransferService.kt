@@ -859,8 +859,18 @@ class TransferService : Service() {
             // Joined, so no late progress update can land on top of the
             // result notification.
             watcher.interrupt()
-            if (watcher.isAlive) watcher.join()
+            // The service stopping interrupts this thread too: that must not
+            // hide what the transfer returned, so it is passed on after.
+            var stopping = false
+            while (watcher.isAlive) {
+                try {
+                    watcher.join()
+                } catch (_: InterruptedException) {
+                    stopping = true
+                }
+            }
             speed = 0L
+            if (stopping) Thread.currentThread().interrupt()
         }
     }
 
