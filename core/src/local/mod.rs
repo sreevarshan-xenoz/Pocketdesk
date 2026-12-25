@@ -67,6 +67,7 @@ pub mod phone_quiet;
 pub mod phone_status;
 pub mod phone_switches;
 pub mod pin;
+pub mod quick_share;
 pub mod quiet;
 pub mod quiet_hours;
 pub mod received;

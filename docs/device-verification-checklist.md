@@ -4174,3 +4174,13 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] The first link on Windows brings no firewall question, and another computer's browser opens it. (where: here)
 - [ ] "End the link" closes it: the page no longer opens. Left alone, it closes after its minutes, and a download that was going finishes. (where: here)
 - [ ] An iPhone's browser (Safari): the list, a download, a photo sent. (where: other hardware)
+
+## 306. Files taken with Quick Share
+
+- [ ] With `quick_share` on and both on one Wi-Fi, an Android phone's Quick Share list shows this computer by its name. (where: here)
+- [ ] A photo sent: the window comes up with the phone's name, the file and a number, the same as the phone's; "Take them" brings the file and the phone says it was sent. (where: here)
+- [ ] "No", and leaving it for a minute: the phone says it was declined, and nothing is kept. (where: here)
+- [ ] Ten photos and a video of 1 GB or more at once arrive whole. (where: here)
+- [ ] Cancelled on the phone half way: nothing is left in the received files. (where: here)
+- [ ] A Samsung phone, and Windows' own Quick Share app, as the sender. (where: other hardware)
+- [ ] The setting off: the computer leaves the phone's list within a few seconds. (where: here)

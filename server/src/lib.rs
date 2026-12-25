@@ -88,6 +88,7 @@ pub mod plugins;
 #[cfg(target_os = "linux")]
 pub mod pointer_space;
 pub mod privacy;
+pub mod quick_share;
 pub mod quiet_hours;
 pub mod quiet_phone;
 pub mod relay;

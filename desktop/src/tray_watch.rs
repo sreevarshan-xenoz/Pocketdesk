@@ -16,6 +16,11 @@ pub fn waiting(state_dir: &Path, approvals: &[String], now_unix: u64) -> Vec<Str
             .into_iter()
             .map(|r| format!("task:{}", r.id)),
     );
+    keys.extend(
+        pocketdesk_core::local::quick_share::read_offers(state_dir, now_unix)
+            .into_iter()
+            .map(|o| format!("quick_share:{}", o.id)),
+    );
     if let Some(cast) = pocketdesk_core::local::cast::read(state_dir) {
         keys.push(format!("cast:{}", cast.session_id));
     }

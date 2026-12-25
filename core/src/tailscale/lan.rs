@@ -608,6 +608,41 @@ impl Drop for Browse {
     }
 }
 
+/// A service of another kind announced on this network, until dropped (what
+/// Quick Share's senders look for).
+pub struct Announced {
+    daemon: ServiceDaemon,
+    fullname: String,
+}
+
+impl Announced {
+    pub fn start(
+        kind: &str,
+        instance: &str,
+        addresses: &[String],
+        port: u16,
+        text: &[(&str, &str)],
+    ) -> Result<Self> {
+        let daemon = ServiceDaemon::new().context("Failed to create mDNS daemon")?;
+        let host = format!("pocketdesk-{port}-{}.local.", std::process::id());
+        let addresses: Vec<&str> = addresses.iter().map(String::as_str).collect();
+        let info = ServiceInfo::new(kind, instance, &host, &addresses[..], port, text)
+            .context("Failed to create service info")?;
+        let fullname = info.get_fullname().to_string();
+        daemon.register(info).context("Failed to announce")?;
+        Ok(Self { daemon, fullname })
+    }
+}
+
+impl Drop for Announced {
+    fn drop(&mut self) {
+        // Its goodbye goes out before the daemon stops: both are asked in
+        // turn.
+        let _ = self.daemon.unregister(&self.fullname);
+        let _ = self.daemon.shutdown();
+    }
+}
+
 /// Quick check whether mDNS is available on this system.
 ///
 /// Returns `true` if an mDNS daemon can be created and a browse query

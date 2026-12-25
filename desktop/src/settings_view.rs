@@ -214,6 +214,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "End the browser link after",
         Section::Phones,
     ),
+    ("quick_share", "Files with Quick Share", Section::Phones),
     (
         "presenter_view",
         "Slides and notes on the phone",
@@ -978,6 +979,7 @@ pub fn applies_live(key: &str) -> bool {
             | "phone_terminal"
             | "browser_link"
             | "browser_link_minutes"
+            | "quick_share"
             | "presenter_view"
             | "phone_media_controls"
             | "phone_drive"
@@ -1982,6 +1984,16 @@ impl SettingsForm {
                 });
                 row(ui, "browser_link_minutes", |ui| {
                     crate::widgets::number(ui, &mut e.browser_link_minutes, 1..=120, "min");
+                });
+                row(ui, "quick_share", |ui| {
+                    ui.checkbox(
+                        &mut e.quick_share,
+                        "take files sent with Google's Quick Share",
+                    );
+                    note(
+                        ui,
+                        "For a phone or computer with no Pocketdesk. While on, this computer shows by its name to anyone sharing on this network. Each offer asks here first, with a number both screens show.",
+                    );
                 });
                 row(ui, "presenter_view", |ui| {
                     ui.checkbox(

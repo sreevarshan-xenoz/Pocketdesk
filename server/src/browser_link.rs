@@ -122,7 +122,7 @@ fn shared(files: &[PathBuf]) -> Result<Vec<Shared>, String> {
 
 /// Whether `ip` is of a network at home: never the internet's, nor a VPN's
 /// shared range.
-fn at_home(ip: IpAddr) -> bool {
+pub(crate) fn at_home(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => v4.is_private() || v4.is_link_local() || v4.is_loopback(),
         IpAddr::V6(v6) => v6.to_ipv4_mapped().is_some_and(|v4| at_home(v4.into())),
@@ -130,7 +130,7 @@ fn at_home(ip: IpAddr) -> bool {
 }
 
 /// This computer's addresses a browser at home reaches.
-fn home_addresses() -> Vec<Ipv4Addr> {
+pub(crate) fn home_addresses() -> Vec<Ipv4Addr> {
     pocketdesk_core::local::network::local_ips()
         .iter()
         .filter_map(|ip| ip.parse().ok())
@@ -140,7 +140,7 @@ fn home_addresses() -> Vec<Ipv4Addr> {
 
 /// Listen on each of `addresses` that takes it, all on the first of `ports`
 /// free on the first of them.
-async fn listen(
+pub(crate) async fn listen(
     addresses: &[Ipv4Addr],
     ports: impl IntoIterator<Item = u16>,
 ) -> Vec<(SocketAddr, TcpListener)> {
@@ -363,7 +363,7 @@ async fn give(
 
 /// A file that comes, removed however its request ends: once whole it has
 /// been moved to its place.
-struct Part(PathBuf);
+pub(crate) struct Part(pub(crate) PathBuf);
 
 impl Drop for Part {
     fn drop(&mut self) {

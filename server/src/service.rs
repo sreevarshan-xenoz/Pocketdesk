@@ -177,6 +177,7 @@ pub async fn run(config: Config) -> Result<()> {
     // The Pair page's direct link: this computer's own Wi-Fi for a phone.
     tokio::spawn(crate::direct_link::run());
     tokio::spawn(crate::browser_link::run());
+    tokio::spawn(crate::quick_share::run());
     // D2: mutes for phones, and what the phones said before this run.
     crate::quiet_phone::load();
     tokio::spawn(crate::quiet_phone::run_watcher());

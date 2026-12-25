@@ -471,6 +471,8 @@ pub struct PocketdeskApp {
     pair: PairView,
     /// The Pair page's direct link (a hotspot for one phone).
     direct_link: crate::direct_link_view::DirectLinkCard,
+    /// Files offered with Quick Share.
+    quick_share: crate::quick_share_view::OfferPrompt,
     /// The Files page's link for a browser.
     browser_link: crate::browser_link_view::BrowserLinkCard,
     /// Loaded when the Settings tab opens; an unreadable file is shown, not
@@ -611,6 +613,7 @@ impl PocketdeskApp {
             started_unix: now_unix(),
             pair: PairView::default(),
             direct_link: Default::default(),
+            quick_share: Default::default(),
             browser_link: Default::default(),
             settings: None,
             settings_save_asked: false,
@@ -935,6 +938,8 @@ impl PocketdeskApp {
             .into_iter()
             .filter(|r| !self.answered_tasks.contains(&r.id))
             .collect();
+        self.quick_share
+            .refresh(&self.state_dir, self.snapshot.running, now_unix());
         let asked = pocketdesk_core::local::computers::read(&self.state_dir).nearby_in;
         self.nearby_new |= self.nearby_prompt.update(asked);
         if self.tab == Tab::Status {
@@ -5002,6 +5007,11 @@ impl eframe::App for PocketdeskApp {
             self.watch_phone_open(ctx);
             self.raise_for_approvals(ctx);
             self.raise_for_tasks(ctx);
+            if self.quick_share.any_new() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
             self.update_tray();
         }
         // BK7, PC6: a computer's window asked for, by Show its screen or
@@ -5300,6 +5310,9 @@ impl eframe::App for PocketdeskApp {
         }
         self.approval_prompt(ui);
         self.task_prompt(ui);
+        if let Some(why) = self.quick_share.show(ui.ctx(), &self.state_dir, now_unix()) {
+            self.notice = crate::notice::Notice::error(why);
+        }
         // Pair a computer nearby: another computer's ask, over any page;
         // the window comes forward for a new one, as for a phone's.
         if std::mem::take(&mut self.nearby_new) {

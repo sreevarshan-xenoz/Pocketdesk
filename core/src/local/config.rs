@@ -110,6 +110,11 @@ pub struct Config {
     /// How many minutes such a link lasts.
     #[serde(default = "default_browser_link_minutes")]
     pub browser_link_minutes: u32,
+    /// Files taken from phones and computers nearby that share with Google's
+    /// Quick Share, each offer asked about here; this computer shows by name
+    /// on the home network meanwhile.
+    #[serde(default)]
+    pub quick_share: bool,
     /// A phone allowed to use the keyboard sees the slideshow running here
     /// (its slide, notes and next slide) and moves it. Off by default: it
     /// reads the document's notes.
@@ -941,6 +946,7 @@ impl Default for Config {
             phone_terminal: false,
             browser_link: true,
             browser_link_minutes: default_browser_link_minutes(),
+            quick_share: false,
             presenter_view: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
@@ -1257,6 +1263,7 @@ impl Config {
         "phone_terminal",
         "browser_link",
         "browser_link_minutes",
+        "quick_share",
         "presenter_view",
         "capture_backend",
         "mic_relay_device",

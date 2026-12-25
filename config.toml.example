@@ -336,6 +336,11 @@ video_quality = "balanced"
 # browser_link = true
 # browser_link_minutes = 10
 
+# Take files from phones and computers nearby that share with Google's Quick
+# Share. While on, this computer shows by its name to anyone sharing on the
+# home network; each offer asks here first, with a number both screens show.
+# quick_share = false
+
 # A phone allowed to use the keyboard (its Input permission) sees, in Remote,
 # the slideshow running here in PowerPoint (Windows) or LibreOffice Impress:
 # the slide's number and notes and the next slide's title, and moves it. Off by

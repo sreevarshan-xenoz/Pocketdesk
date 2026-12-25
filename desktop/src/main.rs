@@ -37,6 +37,7 @@ mod phone_open;
 mod phone_windows;
 mod photos_view;
 mod pick_file;
+mod quick_share_view;
 mod restart;
 mod reveal;
 mod search_box;
