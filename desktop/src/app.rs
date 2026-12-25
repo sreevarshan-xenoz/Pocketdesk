@@ -474,6 +474,8 @@ pub struct PocketdeskApp {
     /// Loaded when the Settings tab opens; an unreadable file is shown, not
     /// overwritten.
     settings: Option<Result<SettingsForm, String>>,
+    /// Save was asked for in the last pass, and is done in this one.
+    settings_save_asked: bool,
     /// What "Find a setting" holds (J2).
     settings_query: String,
     /// A start or restart running off the UI thread.
@@ -608,6 +610,7 @@ impl PocketdeskApp {
             pair: PairView::default(),
             direct_link: Default::default(),
             settings: None,
+            settings_save_asked: false,
             settings_query: String::new(),
             job: None,
             started_at: None,
@@ -3756,6 +3759,7 @@ impl PocketdeskApp {
         let Some(Ok(form)) = &mut self.settings else {
             return;
         };
+        let asked = std::mem::take(&mut self.settings_save_asked);
         if !form.shows_save_bar() {
             return;
         }
@@ -3772,7 +3776,14 @@ impl PocketdeskApp {
                 egui::Key::S,
             ))
         });
-        if save {
+        // Saved in the next pass: a number still being typed takes its value
+        // first.
+        if save && !asked {
+            crate::widgets::leave_number(ui.ctx());
+            self.settings_save_asked = true;
+            ui.ctx().request_repaint();
+        }
+        if asked {
             // D3: the history turned off is emptied at once.
             let history_off = form.turns_history_off();
             match Config::path() {

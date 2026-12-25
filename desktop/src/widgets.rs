@@ -123,13 +123,16 @@ pub fn number<N: egui::emath::Numeric>(
         // the least is 3. Kept from one frame to the next only: a page left
         // half typed comes back with the value.
         let frame = ui.ctx().cumulative_pass_nr();
-        let typing = ui.id().with("typed");
+        // This box's own, as its focus is.
+        let id = ui.next_auto_id();
+        let typing = id.with("typed");
         let mut text = ui
             .data(|d| d.get_temp::<(String, u64)>(typing))
             .filter(|(_, at)| at + 1 >= frame)
             .map_or_else(|| value.to_f64().to_string(), |(text, _)| text);
         let typed = ui.add(
             field(&mut text)
+                .id(id)
                 .desired_width(NUMBER_WIDTH)
                 .horizontal_align(egui::Align::Center),
         );
@@ -147,7 +150,10 @@ pub fn number<N: egui::emath::Numeric>(
             }
             ui.data_mut(|d| d.remove::<(String, u64)>(typing));
         } else if typed.has_focus() {
-            ui.data_mut(|d| d.insert_temp(typing, (text, frame)));
+            ui.data_mut(|d| {
+                d.insert_temp(typing, (text, frame));
+                d.insert_temp(egui::Id::new(NUMBER_TYPED), id);
+            });
         }
         step(ui, value, "+", "More", 1.0);
         if !unit.is_empty() {
@@ -158,6 +164,20 @@ pub fn number<N: egui::emath::Numeric>(
     })
     .inner
 }
+
+/// Leave the [`number`] being typed, if one is, so that it takes its value
+/// when next drawn.
+pub fn leave_number(ctx: &egui::Context) {
+    let typed = ctx.data(|d| d.get_temp::<egui::Id>(egui::Id::new(NUMBER_TYPED)));
+    ctx.memory_mut(|m| {
+        if let Some(id) = typed.filter(|id| m.focused() == Some(*id)) {
+            m.surrender_focus(id);
+        }
+    });
+}
+
+/// Where the box of the [`number`] typed last is kept.
+const NUMBER_TYPED: &str = "number typed";
 
 /// The width of a [`number`]'s box: six digits.
 const NUMBER_WIDTH: f32 = 56.0;
@@ -233,6 +253,45 @@ mod tests {
         harness.get_by_label("Less").click();
         harness.run();
         assert_eq!(*harness.state(), 119);
+    }
+
+    /// Two side by side: what is typed in one is not shown in the other.
+    #[test]
+    fn each_number_has_its_own_text() {
+        use egui::accesskit::Role;
+        let mut harness = egui_kittest::Harness::new_ui_state(
+            |ui, (a, b): &mut (u32, u32)| {
+                number(ui, a, 3..=120, "");
+                number(ui, b, 3..=120, "");
+            },
+            (45, 60),
+        );
+        harness.run();
+        let shown = |harness: &egui_kittest::Harness<'_, (u32, u32)>| -> Vec<Option<String>> {
+            harness
+                .get_all_by_role(Role::TextInput)
+                .map(|n| n.value())
+                .collect()
+        };
+        harness
+            .get_all_by_role(Role::TextInput)
+            .next()
+            .unwrap()
+            .focus();
+        harness.run();
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        harness.run();
+        harness
+            .get_all_by_role(Role::TextInput)
+            .next()
+            .unwrap()
+            .type_text("1");
+        harness.run();
+        assert_eq!(shown(&harness), [Some("1".into()), Some("60".into())]);
+        // Left from outside, as a save does: it takes its value.
+        leave_number(&harness.ctx);
+        harness.run();
+        assert_eq!(*harness.state(), (3, 60));
     }
 
     /// A number half typed as its page is left is not there on return.

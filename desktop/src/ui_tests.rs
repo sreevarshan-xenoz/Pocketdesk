@@ -1142,6 +1142,38 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// Ctrl+S with a number still being typed saves the value it comes to, not
+/// the one it had.
+#[test]
+fn a_number_being_typed_is_in_what_ctrl_s_saves() {
+    let fixture = Fixture::new();
+    let mut app = fixture.open(Some(Tab::Settings));
+    app.get_all_by_label("More")
+        .next()
+        .expect("the control port's")
+        .click();
+    app.run_steps(3);
+    // The search box, the control port and this one.
+    let node = |app: &Harness<'static, PocketdeskApp>, act: &dyn Fn(egui_kittest::Node<'_>)| {
+        act(app
+            .get_all_by_role(egui::accesskit::Role::TextInput)
+            .nth(2)
+            .expect("the streaming port's box"));
+    };
+    node(&app, &|n| n.focus());
+    app.run_steps(2);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    app.run_steps(2);
+    node(&app, &|n| n.type_text("99999"));
+    app.run_steps(2);
+    app.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+    app.run_steps(4);
+    assert!(app.query_by_label("Saved.").is_some());
+    let saved = std::fs::read_to_string(fixture.config().join("config.toml")).expect("written");
+    assert!(saved.contains("control_port = 1717"), "{saved}");
+    assert!(saved.contains("streaming_port = 65535"), "{saved}");
+}
+
 /// The Bluetooth fallback's row: "Find a setting" finds it by
 /// "Bluetooth", and turning it off writes the key, saved with nothing
 /// waiting for a restart (the server follows it within seconds).
