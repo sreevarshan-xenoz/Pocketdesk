@@ -30,23 +30,29 @@ pub(super) struct Now<'a> {
 
 /// Keep `request` waiting if being away is all that stops it. Back comes
 /// the request to deliver now: its device is there, it was not asked to
-/// wait, or something else is wrong with it, which delivering it says.
-pub(super) fn hold(dir: &Path, request: SendRequest, now: &Now<'_>) -> Option<SendRequest> {
-    if !request.later || !now.on || (now.reaches)(&request.device_id) {
+/// wait, or something else is wrong with it, which delivering it says. One
+/// the list could not take (a full disk) goes to `unwritten`, to be held at
+/// the next look: its own file is gone already.
+pub(super) fn hold(
+    dir: &Path,
+    request: SendRequest,
+    now: &Now<'_>,
+    unwritten: &mut Vec<SendRequest>,
+) -> Option<SendRequest> {
+    if !request.later || !now.on {
+        return Some(request);
+    }
+    // Not known whether its device may take it: it waits until that is.
+    let may_take = (now.may_take)(&request.device_id);
+    if may_take == Some(false) || (may_take.is_some() && (now.reaches)(&request.device_id)) {
         return Some(request);
     }
     let path = Path::new(&request.path);
     let Some((name, size)) = fit_to_wait(path) else {
         return Some(request);
     };
-    if (now.may_take)(&request.device_id) != Some(true) {
-        return Some(request);
-    }
     let _guard = super::sent_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let waiting = sent::read(dir)
-        .iter()
-        .filter(|f| f.state == SentState::Waiting)
-        .count();
+    let waiting = sent::read(dir).iter().filter(|f| f.may_wait()).count();
     let state = if waiting < MAX_WAITING {
         SentState::Waiting
     } else {
@@ -54,20 +60,23 @@ pub(super) fn hold(dir: &Path, request: SendRequest, now: &Now<'_>) -> Option<Se
             "{MAX_WAITING} files are waiting already: cancel one first"
         ))
     };
-    tracing::info!("A file for {} waits until it connects", request.device_id);
     let row = SentFile {
-        id: request.id,
+        id: request.id.clone(),
         name,
-        path: request.path,
+        path: request.path.clone(),
         size,
-        device_id: request.device_id,
+        device_id: request.device_id.clone(),
         sent_unix: request.created_unix,
         state,
         note: None,
         later: true,
     };
-    if let Err(e) = sent::record(dir, row) {
-        tracing::warn!("Could not record the waiting file: {e}");
+    match sent::record(dir, row) {
+        Ok(()) => tracing::info!("A file for {} waits until it connects", request.device_id),
+        Err(e) => {
+            tracing::debug!("Could not record the waiting file: {e}");
+            unwritten.push(request);
+        }
     }
     None
 }
@@ -98,13 +107,14 @@ pub(super) fn due(dir: &Path, now: &Now<'_>) -> Vec<SendRequest> {
         if file.state != SentState::Waiting {
             continue;
         }
+        let may_take = (now.may_take)(&file.device_id);
         let state = if !now.on {
             SentState::Failed("\"Send files later\" was turned off in Settings".to_string())
         } else if now.unix.saturating_sub(file.sent_unix) > WAITS_FOR {
             SentState::Failed("it did not connect within 7 days".to_string())
-        } else if (now.may_take)(&file.device_id) == Some(false) {
+        } else if may_take == Some(false) {
             SentState::Failed("it is no longer paired, or may no longer take files".to_string())
-        } else if (now.reaches)(&file.device_id) {
+        } else if may_take.is_some() && (now.reaches)(&file.device_id) {
             SentState::Offered
         } else {
             continue;
@@ -141,25 +151,63 @@ pub(super) fn any(dir: &Path) -> bool {
 /// the device has left (`reaches`), it waits again; true when it does.
 pub(super) fn waits_again(dir: &Path, id: &str, reaches: &dyn Fn(&str) -> bool) -> bool {
     let _guard = super::sent_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let again = sent::read(dir)
-        .iter()
-        .any(|f| f.id == id && f.waits_again() && !reaches(&f.device_id));
+    let again = sent::read(dir).iter().any(|f| {
+        f.id == id && f.state == SentState::Offered && f.waits_again() && !reaches(&f.device_id)
+    });
     again && sent::update(dir, id, SentState::Waiting).is_ok()
 }
 
-/// The owner cancelled the waiting send `id`; false when none waits by it.
-pub(super) fn cancel_in(dir: &Path, id: &str, why: &str) -> bool {
+/// The owner cancelled the send `id`, which waits or waited a moment ago:
+/// its row ends here, so a delivery about to start sees it ([`is_over`]).
+/// Back comes the row, for the caller to stop what of it moves already;
+/// `None` when no such send is open.
+pub(super) fn cancel_in(dir: &Path, id: &str, why: &str) -> Option<SentFile> {
     let _guard = super::sent_lock().lock().unwrap_or_else(|e| e.into_inner());
-    let waits = sent::read(dir)
+    let open = sent::read(dir).into_iter().find(|f| {
+        f.id == id && f.later && matches!(f.state, SentState::Waiting | SentState::Offered)
+    })?;
+    sent::update(dir, id, SentState::Failed(why.to_string())).ok()?;
+    Some(open)
+}
+
+/// Record `row` as its delivery starts; false when the owner cancelled it
+/// since it was due, and it is not to go.
+pub(super) fn start(dir: &Path, row: SentFile) -> bool {
+    let _guard = super::sent_lock().lock().unwrap_or_else(|e| e.into_inner());
+    if over_in(dir, &row.id) {
+        tracing::info!("A file that waited was cancelled as its device came back");
+        return false;
+    }
+    if let Err(e) = sent::record(dir, row) {
+        tracing::warn!("Could not record the sent file: {e}");
+    }
+    true
+}
+
+/// Whether the send `id` has ended: cancelled, while its delivery starts.
+pub(super) fn is_over(dir: &Path, id: &str) -> bool {
+    let _guard = super::sent_lock().lock().unwrap_or_else(|e| e.into_inner());
+    over_in(dir, id)
+}
+
+fn over_in(dir: &Path, id: &str) -> bool {
+    sent::read(dir)
         .iter()
-        .any(|f| f.id == id && f.state == SentState::Waiting);
-    waits && sent::update(dir, id, SentState::Failed(why.to_string())).is_ok()
+        .any(|f| f.id == id && matches!(f.state, SentState::Failed(_)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use pocketdesk_core::local::outbox;
+
+    /// [`super::hold`], where the list can be written.
+    fn hold(dir: &Path, request: SendRequest, now: &Now<'_>) -> Option<SendRequest> {
+        let mut unwritten = Vec::new();
+        let goes = super::hold(dir, request, now, &mut unwritten);
+        assert!(unwritten.is_empty());
+        goes
+    }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("ll-later-{name}-{}", std::process::id()));
@@ -229,13 +277,80 @@ mod tests {
         let mut off = at(1, away, may);
         off.on = false;
         assert!(hold(&dir, later(&file), &off).is_some());
-        // No such file, and a phone that may take none, or cannot be looked
-        // up.
+        // No such file, and a phone that may take none.
         let gone = dir.join("gone").to_str().unwrap().to_string();
         assert!(hold(&dir, later(&gone), &at(1, away, may)).is_some());
         assert!(hold(&dir, later(&file), &at(1, away, &|_| Some(false))).is_some());
-        assert!(hold(&dir, later(&file), &at(1, away, &|_| None)).is_some());
         assert!(sent::read(&dir).is_empty(), "each left to the delivery");
+    }
+
+    /// A trust store that cannot be read now ends nothing: the file waits
+    /// until it can, though its phone is there.
+    #[test]
+    fn a_phone_that_cannot_be_looked_up_keeps_its_file_waiting() {
+        let dir = temp_dir("unknown");
+        let file = a_file(&dir, "a.txt");
+        let asked = outbox::request_later(&dir, "phone-a", &file, 1).unwrap();
+        let there: &dyn Fn(&str) -> bool = &|_| true;
+        assert!(hold(&dir, asked, &at(1, there, &|_| None)).is_none());
+        assert!(due(&dir, &at(2, there, &|_| None)).is_empty());
+        assert_eq!(states(&dir), [SentState::Waiting]);
+        assert_eq!(due(&dir, &at(3, there, &|_| Some(true))).len(), 1);
+    }
+
+    /// Its outbox file is gone by then, so a list that cannot be written
+    /// must hand it back.
+    #[test]
+    fn a_file_the_list_could_not_take_is_handed_back() {
+        let dir = temp_dir("unwritten");
+        let file = a_file(&dir, "a.txt");
+        let asked = outbox::request_later(&dir, "phone-a", &file, 1).unwrap();
+        let away: &dyn Fn(&str) -> bool = &|_| false;
+        // No folder can be there: a file is.
+        let gone = std::path::PathBuf::from(&file);
+        let mut unwritten = Vec::new();
+        let now = at(1, away, &|_| Some(true));
+        assert!(super::hold(&gone, asked.clone(), &now, &mut unwritten).is_none());
+        assert_eq!(unwritten, [asked]);
+    }
+
+    /// Cancelled as its device came back: it does not go, wherever its
+    /// delivery had got to, nor wait again.
+    #[test]
+    fn a_cancel_holds_while_the_delivery_starts() {
+        let dir = temp_dir("handoff");
+        let file = a_file(&dir, "a.txt");
+        let asked = outbox::request_later(&dir, "phone-a", &file, 1).unwrap();
+        let id = asked.id.clone();
+        hold(&dir, asked, &at(1, &|_| false, &|_| Some(true)));
+        due(&dir, &at(2, &|_| true, &|_| Some(true)));
+        let row = sent::read(&dir).remove(0);
+        assert!(start(&dir, row.clone()), "nobody cancelled it");
+        assert!(!is_over(&dir, &id));
+        assert_eq!(cancel_in(&dir, &id, "cancelled"), Some(row.clone()));
+        assert!(is_over(&dir, &id));
+        assert!(!start(&dir, row));
+        assert!(!waits_again(&dir, &id, &|_| false));
+        assert_eq!(states(&dir), [SentState::Failed("cancelled".into())]);
+    }
+
+    /// Those on their way may come back to wait, so they count.
+    #[test]
+    fn files_on_their_way_keep_their_places() {
+        let dir = temp_dir("places");
+        let file = a_file(&dir, "a.txt");
+        let away: &dyn Fn(&str) -> bool = &|_| false;
+        let may: &dyn Fn(&str) -> Option<bool> = &|_| Some(true);
+        let ask = || {
+            let asked = outbox::request_later(&dir, "phone-a", &file, 1).unwrap();
+            hold(&dir, asked, &at(1, away, may));
+        };
+        for _ in 0..MAX_WAITING {
+            ask();
+        }
+        assert_eq!(due(&dir, &at(2, &|_| true, may)).len(), MAX_WAITING);
+        ask();
+        assert!(matches!(states(&dir).last(), Some(SentState::Failed(_))));
     }
 
     #[test]
@@ -290,8 +405,11 @@ mod tests {
         }
         ask();
         assert!(matches!(states(&dir).last(), Some(SentState::Failed(_))));
-        assert!(cancel_in(&dir, &first, "cancelled"));
-        assert!(!cancel_in(&dir, &first, "cancelled"), "it waits no more");
+        assert!(cancel_in(&dir, &first, "cancelled").is_some());
+        assert!(
+            cancel_in(&dir, &first, "cancelled").is_none(),
+            "it waits no more"
+        );
         ask();
         assert_eq!(states(&dir).last(), Some(&SentState::Waiting));
     }

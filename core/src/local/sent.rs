@@ -58,6 +58,16 @@ impl SentFile {
     pub fn waits_again(&self) -> bool {
         self.later && !self.name.ends_with('/')
     }
+
+    /// Whether it waits for its device, or would again: it is on its way,
+    /// and its device may yet leave without it.
+    pub fn may_wait(&self) -> bool {
+        match self.state {
+            SentState::Waiting => true,
+            SentState::Offered => self.waits_again(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -76,7 +86,7 @@ pub fn read(state_dir: &Path) -> Vec<SentFile> {
 
 /// Add `file`, or put it in the place of its own earlier row (one that
 /// waited and now goes), dropping the oldest beyond [`KEEP`] but never one
-/// still waiting: the list is what remembers it. The caller serializes
+/// that waits or may again: the list is what remembers it. The caller serializes
 /// calls; the file is replaced whole.
 pub fn record(state_dir: &Path, file: SentFile) -> io::Result<()> {
     let mut files = read(state_dir);
@@ -86,7 +96,7 @@ pub fn record(state_dir: &Path, file: SentFile) -> io::Result<()> {
     }
     let mut excess = files.len().saturating_sub(KEEP);
     files.retain(|f| {
-        let dropped = excess > 0 && f.state != SentState::Waiting;
+        let dropped = excess > 0 && !f.may_wait();
         excess -= usize::from(dropped);
         !dropped
     });
@@ -137,6 +147,36 @@ fn write(state_dir: &Path, files: Vec<SentFile>) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One on its way to a device that may yet leave is not dropped from a
+    /// full list: only the list could make it wait again.
+    #[test]
+    fn a_file_that_may_wait_again_is_never_dropped() {
+        let dir = std::env::temp_dir().join(format!("ll-sent-may-wait-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let row = |id: &str, state: SentState, later: bool| SentFile {
+            id: id.to_string(),
+            name: "a.txt".to_string(),
+            path: "/x/a.txt".to_string(),
+            size: 1,
+            device_id: "phone".to_string(),
+            sent_unix: 1,
+            state,
+            note: None,
+            later,
+        };
+        record(&dir, row("going", SentState::Offered, true)).unwrap();
+        record(&dir, row("plain", SentState::Offered, false)).unwrap();
+        for n in 0..KEEP {
+            record(&dir, row(&n.to_string(), SentState::Sent, false)).unwrap();
+        }
+        let kept: Vec<String> = read(&dir).into_iter().map(|f| f.id).collect();
+        assert_eq!(kept.len(), KEEP);
+        assert!(kept.contains(&"going".to_string()));
+        assert!(!kept.contains(&"plain".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("ll-sent-{name}-{}", std::process::id()));

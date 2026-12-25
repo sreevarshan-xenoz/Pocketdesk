@@ -4475,7 +4475,11 @@ impl PocketdeskApp {
                         .collect();
                     let mut every = there.iter().all(|id| also.contains(id));
                     if !there.is_empty() && ui.checkbox(&mut every, "All of them").changed() {
-                        *also = if every { there } else { Vec::new() };
+                        // One away that is ticked by itself stays so.
+                        also.retain(|id| !there.contains(id));
+                        if every {
+                            also.extend(there);
+                        }
                     }
                     for (id, name) in &others {
                         let mut on = also.contains(id);

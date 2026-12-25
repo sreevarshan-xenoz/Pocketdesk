@@ -212,6 +212,28 @@ fn cancel_at(table: &mut Table, id: &str, now: Instant, remembered: bool) -> Opt
     Some(key)
 }
 
+/// The transfers under way of the sent list's row `file`: a phone's by its
+/// offer, a folder's and another computer's by what they carry.
+fn moving_of(table: &Table, file: &pocketdesk_core::local::sent::SentFile) -> Vec<String> {
+    let offer = format!("offer:{}", file.id);
+    let folder = file.name.strip_suffix('/');
+    table
+        .rows
+        .iter()
+        .filter(|(_, row)| {
+            let shown = &row.shown;
+            let same = match folder {
+                Some(folder) => shown.folder.as_deref() == Some(folder),
+                None => shown.folder.is_none() && shown.name == file.name,
+            };
+            let named = shown.key.starts_with("computer:")
+                || (folder.is_some() && shown.key.starts_with("offer:"));
+            shown.key == offer || (same && named && shown.device_id == file.device_id)
+        })
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
 /// Whether the file under `key` was cancelled here and its phone not yet
 /// told: true once, then forgotten, so the same file sent again later
 /// goes.
@@ -265,9 +287,14 @@ async fn cancel(id: &str, why: &str) {
     // why; an unpair is not (review: the phone, paired again, sends anew).
     let owner = why == OFFER_CANCELLED;
     let Some(key) = cancel_at(&mut lock(), id, Instant::now(), owner) else {
-        // Not moving, but perhaps waiting for its device to connect.
-        if owner && crate::offers::cancel_waiting(id, why) {
+        // Not moving, but perhaps waiting for its device to connect, or on
+        // its way since the app showed it waiting.
+        if owner && let Some(file) = crate::offers::cancel_waiting(id, why) {
             tracing::info!("Cancelled a file that waited for its device");
+            let moving = moving_of(&lock(), &file);
+            for transfer in moving {
+                Box::pin(cancel(&transfer, why)).await;
+            }
             return;
         }
         tracing::info!("A cancel for a transfer that has ended or is ending");
@@ -421,6 +448,56 @@ mod tests {
         );
         assert!(take_cancelled(&key), "its retry is refused");
         assert!(!take_cancelled(&key), "once");
+    }
+
+    /// A send cancelled as it began is stopped by its row in the sent list,
+    /// and no other of the device's is.
+    #[test]
+    fn a_sent_row_names_what_of_it_moves() {
+        use pocketdesk_core::local::sent::{SentFile, SentState};
+        let mut table = Table::default();
+        let mut row = |id: &str, key: &str, name: &str, folder: Option<&str>| {
+            table.rows.insert(
+                id.to_string(),
+                Row {
+                    shown: Shown {
+                        name: name.to_string(),
+                        folder: folder.map(str::to_string),
+                        ..shown(key)
+                    },
+                    done: Arc::default(),
+                    started_unix: 1,
+                    samples: VecDeque::new(),
+                },
+            );
+        };
+        row("offer", "offer:send-1", "film.mkv", None);
+        row("other", "offer:send-2", "film.mkv", None);
+        row("computer", "computer:phone-1:x", "film.mkv", None);
+        row("in-folder", "offer:part", "film.mkv", Some("Holiday"));
+        row("back", "share:phone-1:x", "film.mkv", None);
+        let moving = |id: &str, name: &str, device: &str| {
+            let mut found = moving_of(
+                &table,
+                &SentFile {
+                    id: id.to_string(),
+                    name: name.to_string(),
+                    path: String::new(),
+                    size: 1,
+                    device_id: device.to_string(),
+                    sent_unix: 1,
+                    state: SentState::Offered,
+                    note: None,
+                    later: true,
+                },
+            );
+            found.sort();
+            found
+        };
+        assert_eq!(moving("send-1", "film.mkv", "phone-2"), ["offer"]);
+        assert_eq!(moving("send-3", "film.mkv", "phone-1"), ["computer"]);
+        assert_eq!(moving("send-3", "Holiday/", "phone-1"), ["in-folder"]);
+        assert!(moving("send-3", "Holiday/", "phone-2").is_empty());
     }
 
     #[test]
