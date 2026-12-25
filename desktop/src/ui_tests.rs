@@ -1758,6 +1758,17 @@ fn the_messages_page_calls_a_number() {
         .map(|c| (c.device_id, c.number))
         .collect();
     assert_eq!(calls, vec![(PHONE.to_string(), "+15550100100".to_string())]);
+    // A conversation open offers a new text; the form for one is all there is
+    // of it after.
+    app.get_by_role_and_label(egui::accesskit::Role::Button, "New text")
+        .click();
+    app.run_steps(3);
+    assert!(app.query_by_label("Call").is_none(), "the form is open");
+    assert!(
+        app.query_by_role_and_label(egui::accesskit::Role::Button, "New text")
+            .is_none(),
+        "no button beside the form it opens"
+    );
 }
 
 /// D3: the Clipboard page says the history is off, and with it on lists
