@@ -172,18 +172,25 @@ pub(crate) struct Captured {
 }
 
 /// Run `command` to its end or `deadline`, keeping the last `max` bytes of
-/// its stdout and of its stderr; on the deadline, what it wrote so far.
+/// its stdout and of its stderr; on the deadline, what it wrote so far. One
+/// still running then is stopped with all it started; one that had ended,
+/// leaving a program in the background (`obs &`), leaves it be.
 pub(crate) async fn run_capped(
     mut command: tokio::process::Command,
     deadline: Duration,
     max: usize,
 ) -> std::io::Result<Captured> {
+    // A group of its own, to stop as one.
+    #[cfg(target_os = "linux")]
+    command.process_group(0);
     let mut child = command
         .kill_on_drop(true)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()?;
+    #[cfg(windows)]
+    let job = Job::of(&child);
     let tail = || Arc::new(Mutex::new((VecDeque::<u8>::new(), false)));
     let (out_tail, err_tail) = (tail(), tail());
     async fn keep(
@@ -221,7 +228,20 @@ pub(crate) async fn run_capped(
     let (status, timed_out) = match tokio::time::timeout(deadline, reading).await {
         Ok(status) => (Some(status?), false),
         Err(_) => {
-            let _ = child.start_kill();
+            if let Ok(None) = child.try_wait() {
+                #[cfg(target_os = "linux")]
+                if let Some(group) = child.id().and_then(|id| i32::try_from(id).ok()) {
+                    // SAFETY: a signal to the group led by our own child,
+                    // whose id is ours until it is waited for, below.
+                    unsafe { libc::killpg(group, libc::SIGKILL) };
+                }
+                #[cfg(windows)]
+                if let Some(job) = &job {
+                    job.stop();
+                }
+                let _ = child.start_kill();
+                let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
+            }
             (None, true)
         }
     };
@@ -237,6 +257,36 @@ pub(crate) async fn run_capped(
         cut: cut_out || cut_err,
         timed_out,
     })
+}
+
+/// A command and all it starts, to stop as one. Closed, it stops nothing.
+#[cfg(windows)]
+struct Job(std::os::windows::io::OwnedHandle);
+
+#[cfg(windows)]
+impl Job {
+    fn of(child: &tokio::process::Child) -> Option<Self> {
+        use std::os::windows::io::FromRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW};
+        let process = HANDLE(child.raw_handle()?);
+        // SAFETY: the job's handle is new and owned here from the start; the
+        // child's is open for as long as `child` is.
+        unsafe {
+            let job = CreateJobObjectW(None, None).ok()?;
+            let owned = Self(std::os::windows::io::OwnedHandle::from_raw_handle(job.0));
+            AssignProcessToJobObject(job, process).ok()?;
+            Some(owned)
+        }
+    }
+
+    fn stop(&self) {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::JobObjects::TerminateJobObject;
+        // SAFETY: our own job, open while `self` is.
+        let _ = unsafe { TerminateJobObject(HANDLE(self.0.as_raw_handle()), 1) };
+    }
 }
 
 /// Run `command` through the system shell to its end or `deadline`: its
@@ -335,7 +385,7 @@ async fn ask_owner(device_id: &str, task: &str, asker: &str) -> TaskVerdict {
 
 /// Send `packet` to `device_id` on the connection that asked
 /// (`connection_id`) while it is up, else on its newest connection.
-async fn send_to(device_id: &str, connection_id: &str, packet: &NetworkPacket) {
+pub(super) async fn send_to(device_id: &str, connection_id: &str, packet: &NetworkPacket) {
     // Only a connection the push filter lets through (AY1 review: a newer
     // one claiming the id with another key, kept only to pair again, would
     // else be given the command's output).
@@ -626,6 +676,42 @@ impl Plugin for TasksPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a stopped command had started ends with it; what one that had
+    /// ended left in the background on purpose goes on.
+    #[tokio::test]
+    async fn a_stopped_command_leaves_nothing_it_was_waiting_for() {
+        let dir = std::env::temp_dir().join(format!("pd-tree-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let late = dir.join("late");
+        #[cfg(not(windows))]
+        let waits = format!("sh -c 'sleep 2; echo x > {}'; :", late.display());
+        #[cfg(windows)]
+        let waits = {
+            let inner = dir.join("inner.bat");
+            let lines = format!(
+                "@ping -n 3 127.0.0.1 > NUL\r\n@echo x> \"{}\"",
+                late.display()
+            );
+            std::fs::write(&inner, lines).unwrap();
+            format!("cmd /C \"{}\" & rem", inner.display())
+        };
+        let ran = run(&waits, Duration::from_millis(500)).await.unwrap();
+        assert!(ran.timed_out);
+        #[cfg(not(windows))]
+        let left = {
+            let left = dir.join("left");
+            let command = format!("(sleep 1; echo x > {}) &", left.display());
+            let ran = run(&command, Duration::from_millis(300)).await.unwrap();
+            assert!(ran.timed_out, "it holds the output open");
+            left
+        };
+        tokio::time::sleep(Duration::from_millis(3000)).await;
+        assert!(!late.exists(), "it went on after it was said to be stopped");
+        #[cfg(not(windows))]
+        assert!(left.exists(), "left in the background, it goes on");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn spec(name: &str, command: &str) -> TaskSpec {
         TaskSpec {

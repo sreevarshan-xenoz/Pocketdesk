@@ -4,10 +4,7 @@
 use pocketdesk_core::protocol::connection::{ConnectionManager, ControlDuplex};
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, TcpDeviceSender};
 use pocketdesk_core::protocol::transfer::{self, Pace, TransferError};
-use pocketdesk_core::protocol::v2::{ALPN_V2, IdentityPacketV2, perform_v2_handshake};
-use pocketdesk_core::streaming::QuinnConnection;
 use pocketdesk_core::streaming::StreamingClient;
-use pocketdesk_core::tailscale::TailscaleClient;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -206,15 +203,6 @@ pub enum ConnectionState {
     Disconnected,
     Connecting,
     Error(PocketdeskErrorDto),
-}
-
-/// Peer information for display in the client.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct PeerInfoDto {
-    pub name: String,
-    pub dns_name: String,
-    pub ips: Vec<String>,
-    pub online: bool,
 }
 
 /// Frame data transfer object for the client/MediaCodec.
@@ -446,53 +434,6 @@ fn relay_outcome(answer: Result<serde_json::Value, String>) -> Result<(), String
         .and_then(|v| v.as_str())
         .unwrap_or("no reason given");
     Err(format!("The relay computer refused: {reason}"))
-}
-
-/// Check Tailscale status
-pub async fn check_tailscale_status() -> Result<bool, String> {
-    let client = TailscaleClient::new().map_err(|e| e.to_string())?;
-    match tokio::time::timeout(
-        Duration::from_secs(5),
-        client.wait_for_ready(Duration::from_secs(3)),
-    )
-    .await
-    {
-        Ok(Ok(_)) => Ok(true),
-        _ => Ok(false),
-    }
-}
-
-/// Get list of peers on the tailnet and LAN
-pub async fn get_peers() -> Result<Vec<PeerInfoDto>, String> {
-    let mut all_peers = Vec::new();
-
-    // 1. Get Tailscale peers
-    if let Ok(client) = TailscaleClient::new()
-        && let Ok(peers) = client.get_peers().await
-    {
-        all_peers.extend(peers);
-    }
-
-    // 2. Get LAN peers via mDNS
-    crate::MDNS_ACTIVE.store(true, Ordering::Release);
-    let lan_peers = pocketdesk_core::tailscale::lan::scan_lan_once().await;
-    crate::MDNS_ACTIVE.store(false, Ordering::Release);
-    for lp in lan_peers {
-        // Avoid duplicates if a peer is found on both Tailscale and LAN
-        if !all_peers.iter().any(|p| p.name == lp.name) {
-            all_peers.push(lp);
-        }
-    }
-
-    Ok(all_peers
-        .into_iter()
-        .map(|p| PeerInfoDto {
-            name: p.name,
-            dns_name: p.dns_name,
-            ips: p.ips,
-            online: p.online,
-        })
-        .collect())
 }
 
 /// A control channel manager: this phone's certificate and its pins of
@@ -1796,6 +1737,22 @@ mod reply_tests {
             &json!({"request": "r1", "removed": true})
         ));
         assert!(!super::reply_answers(&ask, &json!({"devices": []})));
+        // Two power requests at once each take their own answer.
+        let sleep = json!({"action": "sleep", "request": "p2"});
+        assert!(!super::reply_answers(
+            &sleep,
+            &json!({"action": "sleep", "request": "p1", "ok": true})
+        ));
+        assert!(super::reply_answers(
+            &sleep,
+            &json!({"action": "sleep", "request": "p2", "ok": false})
+        ));
+        // Asked, then nothing heard; or never asked.
+        assert!(super::lost_after_asking("Connection closed by peer"));
+        assert!(super::lost_after_asking("Read error: reset"));
+        assert!(super::lost_after_asking("Timeout waiting for x response"));
+        assert!(!super::lost_after_asking("Connection failed: refused"));
+        assert!(!super::lost_after_asking("Failed to send x query: gone"));
         // Replies that name no action, and requests that name none, as before.
         assert!(super::reply_answers(&media, &json!({"volume": 40})));
         assert!(super::reply_answers(
@@ -1843,6 +1800,10 @@ pub(crate) async fn refused_request(address: &str, request: &NetworkPacket) -> b
         && oneshot.as_ref().err().map(String::as_str) == Some(crate::unpaired::REFUSED)
 }
 
+/// How [`oneshot_request`] says that its connection went after the request.
+const CLOSED: &str = "Connection closed by peer";
+const READ_ERROR: &str = "Read error: ";
+
 /// [`oneshot_request`], its connection given `dial` to come up.
 async fn oneshot_request_dialing(
     dial: Duration,
@@ -1887,8 +1848,8 @@ async fn oneshot_request_dialing(
                     break packet.body;
                 }
             }
-            Ok(Ok(None)) => return Err("Connection closed by peer".to_string()),
-            Ok(Err(e)) => return Err(format!("Read error: {e}")),
+            Ok(Ok(None)) => return Err(CLOSED.to_string()),
+            Ok(Err(e)) => return Err(format!("{READ_ERROR}{e}")),
             Err(_) => return Err(format!("Timeout waiting for {reply_type} response")),
         }
     };
@@ -2212,39 +2173,6 @@ pub fn transfer_progress() -> (u64, u64) {
     )
 }
 
-/// Send file to peer using KDE Share protocol.
-pub async fn send_file(address: String, port: u16, file_path: String) -> Result<(), String> {
-    let file = tokio::fs::File::open(&file_path)
-        .await
-        .map_err(|e| format!("Failed to open file: {}", e))?;
-    let file_size = file
-        .metadata()
-        .await
-        .map_err(|e| format!("Failed to read file metadata: {}", e))?
-        .len();
-    let filename = std::path::Path::new(&file_path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("unknown_file")
-        .to_string();
-    let modified = std::fs::metadata(&file_path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_millis());
-    let source = source_id(&format!("{file_path}\n{file_size}\n{modified}"));
-    send_stream(
-        address,
-        port,
-        filename,
-        file_size,
-        file,
-        Some(source),
-        ShareTags::default(),
-    )
-    .await
-}
-
 /// Where a file sits in a folder the phone sends (T6b): the send's id, the
 /// folder's name, and the file's path under it (its own name last).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2266,17 +2194,6 @@ pub struct ShareTags {
     /// [`FolderPart`] (its folder's stable id, name and path), it replaces
     /// its older copy there, in that folder's own place.
     pub keep: bool,
-}
-
-/// A file's source id (T6a): 32 hex digits naming the file at its source,
-/// the same on every attempt to send it, so the desktop continues what an
-/// earlier attempt left. `what` should change whenever the file might.
-pub fn source_id(what: &str) -> String {
-    use sha2::Digest;
-    sha2::Sha256::digest(what.as_bytes())[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// Send `size` bytes read from `fd` as `name`, taking ownership of the file
@@ -2825,12 +2742,6 @@ async fn dial_home(
             }
         }
     };
-
-    // Store for trust management UI
-    {
-        let mut cm_guard = crate::CERT_MANAGER.lock().unwrap();
-        *cm_guard = Some(cert_manager.clone());
-    }
 
     // F6: Trust revalidation logging
     let peer_label = addr.clone();
@@ -3601,179 +3512,6 @@ pub fn record_sample(kind: u8, value_us: u64) {
     }
 }
 
-/// Connect to a peer using the v2 multiplexed protocol (QUIC).
-pub async fn connect_v2(address: String, port: u16) -> Result<(), String> {
-    let addr_str = format!("{address}:{port}");
-    let addr: std::net::SocketAddr = addr_str
-        .parse()
-        .map_err(|e| format!("Invalid address {addr_str}: {e}"))?;
-
-    // Create a CertManager with persistent TOFU peer certificate verification.
-    let cert_manager = {
-        let guard = crate::CERT_DIR.lock().unwrap();
-        match guard.as_ref() {
-            Some(dir) => std::sync::Arc::new(
-                pocketdesk_core::streaming::transport::CertManager::load_or_create(dir)
-                    .map_err(|e| e.to_string())?,
-            ),
-            None => {
-                tracing::warn!("No data dir configured — cert trust is ephemeral");
-                std::sync::Arc::new(
-                    pocketdesk_core::streaming::transport::CertManager::new()
-                        .map_err(|e| e.to_string())?,
-                )
-            }
-        }
-    };
-
-    // Store for trust management UI
-    {
-        let mut cm_guard = crate::CERT_MANAGER.lock().unwrap();
-        *cm_guard = Some(cert_manager.clone());
-    }
-
-    *crate::SESSION_STATUS.lock().unwrap() = SessionStatus::Connecting;
-
-    let span = tracing::info_span!("connect_v2", peer = %addr_str);
-
-    let result = async {
-        let client_config = cert_manager
-            .client_config(vec![ALPN_V2.to_vec()])
-            .map_err(|e| format!("Failed to create QUIC config: {e}"))?;
-
-        let mut endpoint = quinn::Endpoint::client("0.0.0.0:0".parse().unwrap())
-            .map_err(|e| format!("Failed to create endpoint: {e}"))?;
-        endpoint.set_default_client_config(client_config);
-
-        let server_name = addr.ip().to_string();
-        let connection = endpoint
-            .connect(addr, &server_name)
-            .map_err(|e| format!("Failed to initiate connection: {e}"))?
-            .await
-            .map_err(|e| format!("Connection failed: {e}"))?;
-
-        tracing::info!("QUIC connection established, performing v2 handshake");
-
-        let (mut send0, mut recv0) = connection
-            .open_bi()
-            .await
-            .map_err(|e| format!("Failed to open stream 0: {e}"))?;
-
-        let identity = client_identity();
-        let local_identity = IdentityPacketV2 {
-            device_id: identity.device_id,
-            device_name: identity.device_name,
-            min_version: pocketdesk_core::protocol::v2::V2_MIN_VERSION,
-            max_version: pocketdesk_core::protocol::v2::V2_MAX_VERSION,
-            capabilities: vec!["streaming".to_string(), "input".to_string()],
-        };
-
-        let peer_identity = perform_v2_handshake(&mut send0, &mut recv0, &local_identity)
-            .await
-            .map_err(|e| format!("v2 Handshake failed: {e}"))?;
-
-        tracing::info!("v2 Handshake successful with {}", peer_identity.device_name);
-
-        // Create a broadcast channel for forwarding incoming packets to Flutter
-        let (packet_tx, _) = broadcast::channel(256);
-        {
-            let mut incoming = crate::INCOMING_PACKETS.lock().await;
-            *incoming = Some(packet_tx.clone());
-        }
-
-        let mut control_recv = recv0;
-        let task = tokio::spawn(async move {
-            loop {
-                let mut len_buf = [0u8; 4];
-                if control_recv.read_exact(&mut len_buf).await.is_err() {
-                    break;
-                }
-                let len = u32::from_be_bytes(len_buf) as usize;
-                if len > pocketdesk_core::protocol::v2::MAX_CONTROL_PAYLOAD_SIZE {
-                    tracing::error!("v2 payload exceeds limit: {}", len);
-                    break;
-                }
-                let mut buf = vec![0u8; len];
-                if control_recv.read_exact(&mut buf).await.is_err() {
-                    break;
-                }
-                if let Ok(json_str) = String::from_utf8(buf) {
-                    let _ = packet_tx.send(json_str);
-                }
-            }
-            tracing::warn!("v2 control stream closed");
-            let mut handle_guard = crate::V2_HANDLE.lock().await;
-            *handle_guard = None;
-            let mut incoming = crate::INCOMING_PACKETS.lock().await;
-            *incoming = None;
-        });
-
-        let mut handle_guard = crate::V2_HANDLE.lock().await;
-        *handle_guard = Some(crate::V2Handle {
-            connection,
-            control_send: Arc::new(Mutex::new(send0)),
-            task,
-        });
-
-        *crate::SESSION_STATUS.lock().unwrap() = SessionStatus::Active;
-        Ok(())
-    };
-
-    use tracing::Instrument;
-    match result.instrument(span).await {
-        Ok(_) => Ok(()),
-        Err(e) => {
-            let err_msg: String = e;
-            let err_dto =
-                PocketdeskErrorDto::from(pocketdesk_core::error::PocketdeskError::ProtocolError {
-                    detail: err_msg.clone(),
-                });
-            *crate::SESSION_STATUS.lock().unwrap() = SessionStatus::Error(err_dto);
-            Err(err_msg)
-        }
-    }
-}
-
-/// Reset the reconnection backoff timer (e.g. after a successful manual connect).
-pub fn reset_reconnect_backoff() {
-    crate::RECONNECT_BACKOFF.lock().unwrap().reset();
-}
-
-/// Attempt to reconnect the current streaming session using exponential backoff.
-pub async fn reconnect_streaming(
-    address: String,
-    port: u16,
-    monitor_index: Option<u32>,
-    attempt: u32,
-    codec_caps: u8,
-) -> Result<(), String> {
-    let next_retry = crate::RECONNECT_BACKOFF.lock().unwrap().next_delay();
-    let next_retry_ms = next_retry.as_millis() as u64;
-
-    {
-        let mut status_guard = crate::SESSION_STATUS.lock().unwrap();
-        *status_guard = SessionStatus::Reconnecting {
-            attempt,
-            next_retry_ms,
-        };
-    }
-
-    tracing::info!(attempt, next_retry_ms, "Reconnecting streaming session...");
-
-    // Perform the delay in Rust to own the timing semantics
-    tokio::time::sleep(next_retry).await;
-
-    // Delegate to idempotent connect_streaming
-    connect_streaming(
-        address,
-        port,
-        monitor_index,
-        codec_caps,
-        pocketdesk_core::streaming::SessionMode::Screen,
-    )
-    .await
-}
-
 /// The phone-as-a-remote session's state (T10i), as JSON: `{"ready"}` once
 /// the computer admitted it, `{"tooOld"}` when it streamed to it anyway,
 /// `{"none"}` with no input-only session.
@@ -4094,21 +3832,6 @@ mod cast_state_tests {
     }
 }
 
-/// Stop the v2 multiplexed connection and clear its handle.
-pub async fn stop_v2() -> Result<(), String> {
-    let handle = {
-        let mut guard = crate::V2_HANDLE.lock().await;
-        guard.take()
-    };
-    if let Some(handle) = handle {
-        handle.task.abort();
-        let _ = handle.task.await;
-        handle.connection.close(0u32.into(), b"Stopped");
-        tracing::info!("v2 session stopped");
-    }
-    Ok(())
-}
-
 /// Stop remote screen streaming.
 pub async fn stop_streaming() -> Result<(), String> {
     QUIET.lock().unwrap().reset();
@@ -4131,9 +3854,6 @@ pub async fn stop_streaming() -> Result<(), String> {
         teardown_streaming_handle(handle).await;
         tracing::info!("Streaming session stopped");
     }
-
-    // F4: Also clear v2 handle if it exists during stop_streaming
-    let _ = stop_v2().await;
 
     STREAMING_ACTIVE.store(false, std::sync::atomic::Ordering::Release);
     *STREAM_CLOSED_REASON.lock().unwrap() = None;
@@ -4182,11 +3902,6 @@ pub fn rtt_samples() -> usize {
     RTT_HISTORY.lock().unwrap().len()
 }
 
-/// Get the current high-level status of the streaming session.
-pub fn get_session_status() -> SessionStatus {
-    crate::SESSION_STATUS.lock().unwrap().clone()
-}
-
 /// Get detailed streaming session statistics.
 ///
 /// The rates are measured over the last [`crate::rates::RATE_WINDOW`], not
@@ -4223,34 +3938,6 @@ pub fn get_streaming_stats() -> StreamingStatsDto {
             _ if is_streaming_active() => "wan",
             _ => "none",
         },
-    }
-}
-
-/// List all trusted peers (certificate labels) from the active streaming session's
-/// CertManager. Returns an empty list if no streaming session is active.
-pub fn list_trusted_peers() -> Vec<String> {
-    let guard = crate::CERT_MANAGER.lock().unwrap();
-    match guard.as_ref() {
-        Some(cm) => {
-            // Can't access known_peers directly — it's behind Arc<Mutex<HashMap>>.
-            // We provide the list from a best-effort basis.
-            let peers = cm.known_peers();
-            peers.into_iter().map(|(label, _hash)| label).collect()
-        }
-        None => vec![],
-    }
-}
-
-/// Remove a trusted peer certificate by label. Returns true if the peer was
-/// found and removed, false otherwise. Persists the change to disk.
-pub fn forget_trusted_peer(label: String) -> bool {
-    let guard = crate::CERT_MANAGER.lock().unwrap();
-    match guard.as_ref() {
-        Some(cm) => cm.remove_peer(&label).unwrap_or_else(|e| {
-            tracing::warn!("Could not forget the certificate of {label}: {e}");
-            false
-        }),
-        None => false,
     }
 }
 
@@ -4306,11 +3993,6 @@ pub async fn get_monitors(address: String, port: u16) -> Result<Vec<MonitorInfoD
                 })
                 .collect()
         }))
-}
-
-/// Get the number of monitors available on the remote server (legacy).
-pub async fn get_monitor_count(address: String, port: u16) -> Result<u32, String> {
-    get_monitors(address, port).await.map(|m| m.len() as u32)
 }
 
 /// Desktop battery state as `{currentCharge, isCharging}`, or `noBattery` on
@@ -4459,38 +4141,64 @@ pub async fn get_windows(
     Ok((windows, active, screen))
 }
 
-/// Execute a power management command on the remote server.
-/// Supported actions: "sleep", "shutdown", "restart", "hibernate".
-pub async fn send_power_command(address: String, port: u16, action: String) -> Result<(), String> {
-    let packet = NetworkPacket::new("kdeconnect.pocketdesk.power")
-        .with_body(serde_json::json!({ "action": action }));
-    push_packet(&address, port, &packet).await?;
-    tracing::info!("Power command sent: {action}");
-    Ok(())
+/// Ask the computer for a power action ("sleep", "hibernate", "shutdown",
+/// "restart"): its answer `{action, ok, error?}`, or `{silent: true}` when it
+/// was asked and gave none, as one up to 0.9.1 does.
+pub async fn send_power_command(
+    address: String,
+    port: u16,
+    action: String,
+) -> Result<serde_json::Value, String> {
+    const POWER: &str = "kdeconnect.pocketdesk.power";
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let request =
+        NetworkPacket::new(POWER).with_body(serde_json::json!({ "action": action, "request": id }));
+    let wait = Duration::from_secs(6);
+    let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
+    let answered = match request_answer(&address, port, &request, POWER, wait, any).await {
+        Ok(Some(body)) => return Ok(body),
+        Ok(None) => oneshot_request(&address, port, &request, POWER, wait).await,
+        Err(Unanswered::Silent) => Ok(serde_json::json!({ "silent": true })),
+        Err(Unanswered::NotSent) => Err(NoReply.to_string()),
+    };
+    match answered {
+        // Asked on a connection of its own, which then said nothing.
+        Err(e) if lost_after_asking(&e) => Ok(serde_json::json!({ "silent": true })),
+        other => other,
+    }
 }
 
-/// Execute a shell command on the remote server and return stdout + stderr + exit code.
+/// Whether [`oneshot_request`] failed with its request sent: no answer in
+/// time, or the connection gone, as when the computer went down at once.
+fn lost_after_asking(error: &str) -> bool {
+    ["Timeout waiting for", CLOSED, READ_ERROR]
+        .iter()
+        .any(|after| error.starts_with(after))
+}
+
+/// Longer than the computer lets a command run (60 s), so its word on one it
+/// stopped arrives.
+const COMMAND_WAIT: Duration = Duration::from_secs(70);
+
+/// Run a command line on the computer: its answer `{stdout, stderr,
+/// exit_code, truncated?, timed_out?, refused?}`, matched by the id sent, so
+/// a late answer to an earlier command is not taken for this one's.
 pub async fn execute_remote_command(
     address: String,
     port: u16,
     command: String,
-) -> Result<String, String> {
+) -> Result<serde_json::Value, String> {
+    let id = uuid::Uuid::new_v4().simple().to_string();
     let request = NetworkPacket::new("kdeconnect.pocketdesk.exec")
-        .with_body(serde_json::json!({ "command": command }));
-    let body = query_peer(
+        .with_body(serde_json::json!({ "command": command, "request": id }));
+    query_peer(
         &address,
         port,
         &request,
         "kdeconnect.pocketdesk.exec",
-        Duration::from_secs(10),
+        COMMAND_WAIT,
     )
-    .await?;
-    let stdout = body.get("stdout").and_then(|v| v.as_str()).unwrap_or("");
-    let stderr = body.get("stderr").and_then(|v| v.as_str()).unwrap_or("");
-    let exit_code = body.get("exit_code").and_then(|v| v.as_i64()).unwrap_or(-1);
-    Ok(format!(
-        "{stdout}\n---END-OUTPUT---\n{stderr}\n---END-ERROR---\n{exit_code}"
-    ))
+    .await
 }
 
 /// Receive queued audio packets from the streaming client: each one raw
@@ -4596,14 +4304,7 @@ pub async fn send_mouse_event(
     // Try QUIC streaming channel first (lower latency, compact binary protocol)
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     if let Some(conn) = quic_conn {
@@ -4674,14 +4375,7 @@ pub async fn send_mouse_event(
 pub async fn send_mouse_abs(x_norm: u16, y_norm: u16) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn.ok_or_else(|| {
@@ -4805,14 +4499,7 @@ pub async fn send_pen(sample: pocketdesk_core::streaming::PenSample) -> Result<(
 pub async fn send_mouse_click(button: u8, pressed: bool) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn
@@ -4839,14 +4526,7 @@ pub async fn send_mouse_click(button: u8, pressed: bool) -> Result<(), String> {
 pub async fn send_scroll(dx: i16, dy: i16, fine: Option<(i16, i16)>) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn
@@ -4900,14 +4580,7 @@ pub async fn send_window_crop(
 ) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn
@@ -4953,14 +4626,7 @@ pub async fn send_window_crop(
 pub async fn send_view_only(enabled: bool) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn
@@ -4988,14 +4654,7 @@ pub async fn send_view_only(enabled: bool) -> Result<(), String> {
 pub async fn send_full_quality(enabled: bool) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn = quic_conn.ok_or_else(|| {
@@ -5024,14 +4683,7 @@ pub async fn send_full_quality(enabled: bool) -> Result<(), String> {
 pub async fn send_quality_preset(preset: u8) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let conn =
@@ -5121,14 +4773,7 @@ pub async fn send_keyboard_event(
     // Try QUIC streaming channel first (lower latency, compact binary protocol)
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     if let Some(conn) = quic_conn {
@@ -5272,14 +4917,7 @@ pub async fn send_keyboard_event(
 pub async fn send_gamepad_event(axes: Vec<i16>, buttons: u32) -> Result<(), String> {
     let quic_conn = {
         let guard = (*STREAMING_HANDLE).lock().await;
-        if let Some(h) = guard.as_ref() {
-            Some(h.connection.clone())
-        } else {
-            let v2_guard = (*crate::V2_HANDLE).lock().await;
-            v2_guard
-                .as_ref()
-                .map(|h| QuinnConnection::shared(h.connection.clone()))
-        }
+        guard.as_ref().map(|h| h.connection.clone())
     };
 
     let Some(conn) = quic_conn else {
@@ -5779,7 +5417,7 @@ mod wake_relay_tests {
 
 #[cfg(test)]
 mod send_file_tests {
-    use super::{presents_key, send_over, source_id, transfer_progress};
+    use super::{presents_key, send_over, transfer_progress};
     use pocketdesk_core::protocol::transfer::{self, Have, Memory, Pace};
     use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -5861,33 +5499,6 @@ mod send_file_tests {
         assert_eq!(from, 100_000);
         assert_eq!(transfer_progress(), (300_000, 300_000));
         assert_eq!(receiver.await.unwrap(), data);
-    }
-
-    #[test]
-    fn a_source_id_is_32_hex_digits_and_stable() {
-        let a = source_id(
-            "content://media/1
-300
-5",
-        );
-        assert_eq!(a.len(), 32);
-        assert!(pocketdesk_core::protocol::partials::valid_source(&a));
-        assert_eq!(
-            a,
-            source_id(
-                "content://media/1
-300
-5"
-            )
-        );
-        assert_ne!(
-            a,
-            source_id(
-                "content://media/1
-301
-5"
-            )
-        );
     }
 
     #[tokio::test]

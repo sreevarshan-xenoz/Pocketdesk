@@ -48,6 +48,8 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     tasks::answer_denied(packet, sender).await;
     peek::answer_denied(packet, sender).await;
     note::answer_denied(packet, sender).await;
+    power::answer_denied(packet, sender).await;
+    exec::answer_denied(packet, sender).await;
 }
 
 /// Packets the computer sends from outside its plugins: pushes and what a

@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1486 open items.
+1496 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 135 |
-| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 19 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 141 |
+| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 205 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
-| Away from home: another network, or through a router | 47 |
+| Away from home: another network, or through a router | 48 |
 | A second computer | 249 |
-| A Linux desktop (the Azure VM serves for some) | 269 |
+| A Linux desktop (the Azure VM serves for some) | 271 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 100 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
@@ -301,6 +301,18 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
 - A phone up to 0.9.1 shows all the buttons, as before. (where: here)
 
+**292. A received file is in its place before "saved"**
+
+- Send a file from the computer to the phone, into Downloads and into a picked folder: each arrives under its own name, opens from the notification, and the computer's Sent list says it arrived. (where: here)
+- The same into a folder shared as the phone drive, and with a transfer broken and continued. (where: here)
+- Delete the pending part (the picked folder's `.part`) as a large file is arriving: the computer's Sent list does not say it arrived. (where: here)
+
+**293. Power and Run a command, from the phone**
+
+- With "Lock, sleep, privacy and wake others" off for the phone, Power says it is turned off there. (where: here)
+- Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
+- The new rows in Tamil and Spanish fit the menus at a large font. (where: here)
+
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
 **2. Session shell + video (Tier 1 #5, R2#2, R2#5)**
@@ -357,6 +369,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **263. Phone apps in windows of their own, several at once (Settings, Separate windows (Shizuku))**
 
 - Lock rules: with a PIN lock on, an open for a window is refused like any open (the page says locked and to unlock or use Extend Unlock) and no display is made; after unlocking and opening a window, lock the phone: the window goes on. (where: OPPO)
+
+**293. Power and Run a command, from the phone**
+
+- On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: power)
 
 ## Needs the owner's OK on this box: input reaching Windows, or its display settings
 
@@ -1132,6 +1148,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **287. Frames side by side (BG3)**
 
 - Over the internet road with loss (the phone on a weak signal, or `POCKETDESK_CHAOS_*` on a throwaway): the picture recovers from a lost packet in about a round trip, without a keyframe each time, and a keyframe asked for does not cause a second one while it is on its way. (where: away)
+
+**293. Power and Run a command, from the phone**
+
+- Both from away, by the internet road. (where: away)
 
 ## A second computer
 
@@ -2206,6 +2226,14 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **290. Deck pages that follow the program (BF5)**
 
 - The same on Hyprland, by window class. (where: linux)
+
+**291. Notifications after the notification server restarts**
+
+- On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
+
+**293. Power and Run a command, from the phone**
+
+- The same on Linux under systemd, from the session menu; Hibernate on a computer with no swap for it says the computer cannot. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 

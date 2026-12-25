@@ -1,13 +1,72 @@
 use pocketdesk_core::error::Result;
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
-#[cfg(not(windows))]
-use tokio::process::Command;
+use serde_json::{Value, json};
 
-/// Power management plugin — handles sleep, shutdown, and restart commands.
-///
-/// Listens for `kdeconnect.pocketdesk.power` packets and executes the
-/// corresponding systemctl command on the host (on Windows: the power APIs,
-/// see [`windows_power`]).
+const POWER: &str = "kdeconnect.pocketdesk.power";
+
+/// Why a phone's request was refused, by its permissions.
+const NOT_PERMITTED: &str = "Power is turned off for this phone on the computer";
+
+/// Between the answer and the action, for the answer to leave.
+const ANSWER_LEAVES: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// What a phone may ask of the computer's power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Action {
+    Sleep,
+    Hibernate,
+    Shutdown,
+    Restart,
+}
+
+impl Action {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "sleep" => Some(Action::Sleep),
+            "hibernate" => Some(Action::Hibernate),
+            "shutdown" => Some(Action::Shutdown),
+            "restart" => Some(Action::Restart),
+            _ => None,
+        }
+    }
+}
+
+/// The answer to `request`: whether it is being done, or why not. It echoes
+/// the action and the `request` id it named, so a late one answers no other
+/// request.
+fn answer(request: &NetworkPacket, outcome: &std::result::Result<(), String>) -> NetworkPacket {
+    let mut body = json!({ "ok": outcome.is_ok() });
+    if let Some(action) = request.body.get("action").and_then(Value::as_str) {
+        body["action"] = json!(action.chars().take(32).collect::<String>());
+    }
+    if let Some(id) = request.body.get("request").and_then(Value::as_str)
+        && id.len() <= 64
+    {
+        body["request"] = json!(id);
+    }
+    if let Err(why) = outcome {
+        body["error"] = json!(why);
+    }
+    NetworkPacket::new(POWER).with_body(body)
+}
+
+/// An answer is never answered.
+fn is_answer(packet: &NetworkPacket) -> bool {
+    packet.body.get("ok").is_some()
+}
+
+/// Tell a phone without the Power permission so, rather than leave it
+/// waiting.
+pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
+    if packet.packet_type == POWER && !is_answer(packet) {
+        let said = answer(packet, &Err(NOT_PERMITTED.to_string()));
+        let _ = sender.send_packet(&said).await;
+    }
+}
+
+/// Power management plugin: sleep, hibernate, shut down and restart, as a
+/// phone with the Power permission asks (`kdeconnect.pocketdesk.power`).
+/// Answered `{action, request?, ok, error?}`: for one the computer would not do, why.
 pub struct PowerPlugin;
 
 impl Default for PowerPlugin {
@@ -29,100 +88,134 @@ impl Plugin for PowerPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &["kdeconnect.pocketdesk.power"]
+        &[POWER]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
-        &[]
+        &[POWER]
     }
 
-    async fn handle_packet(
-        &self,
-        packet: &NetworkPacket,
-        _sender: &dyn DeviceSender,
-    ) -> Result<()> {
-        if packet.packet_type.as_str() == "kdeconnect.pocketdesk.power" {
-            let body = &packet.body;
-            let action = body.get("action").and_then(|v| v.as_str()).unwrap_or("");
-
-            #[cfg(windows)]
-            if let Some(action) = windows_power::Action::parse(action) {
-                return tokio::task::spawn_blocking(move || windows_power::perform(action))
-                    .await
-                    .map_err(|e| pocketdesk_core::error::PocketdeskError::Other {
-                        detail: e.to_string(),
-                    })?;
-            }
-            match action {
-                #[cfg(not(windows))]
-                "sleep" => execute_systemctl("suspend").await,
-                #[cfg(not(windows))]
-                "shutdown" => execute_systemctl("poweroff").await,
-                #[cfg(not(windows))]
-                "restart" => execute_systemctl("reboot").await,
-                #[cfg(not(windows))]
-                "hibernate" => execute_systemctl("hibernate").await,
-                other => {
-                    tracing::warn!("Unknown power action: {other}");
-                    Ok(())
+    async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
+        if packet.packet_type != POWER || is_answer(packet) {
+            return Ok(());
+        }
+        let name = packet.body.get("action").and_then(Value::as_str);
+        let Some(action) = name.and_then(Action::parse) else {
+            tracing::warn!("Unknown power action");
+            let why = "the computer does not know that power action".to_string();
+            return sender.send_packet(&answer(packet, &Err(why))).await;
+        };
+        // Asked before it is answered, and done after: a computer going to
+        // sleep answers nothing.
+        let may = os::may(action).await;
+        if let Err(why) = &may {
+            tracing::warn!("Power action {action:?} refused: {why}");
+        }
+        // Done all the same when the answer does not get out.
+        let sent = sender.send_packet(&answer(packet, &may)).await;
+        if may.is_ok() {
+            tracing::info!("Executing power action: {action:?}");
+            tokio::spawn(async move {
+                tokio::time::sleep(ANSWER_LEAVES).await;
+                if let Err(e) = os::perform(action).await {
+                    tracing::warn!("Power action {action:?} failed: {e}");
                 }
+            });
+        }
+        sent
+    }
+}
+
+/// logind does it, for the person at this session, without asking for a
+/// password: nobody may be at the computer to type one.
+#[cfg(target_os = "linux")]
+mod os {
+    use super::Action;
+
+    /// logind's own words for whether it would ([`Action`]'s `Can…`).
+    pub(super) fn verdict(said: &str) -> Result<(), String> {
+        match said {
+            "yes" => Ok(()),
+            "challenge" => Err("the computer asks for a password for that".to_string()),
+            "na" => Err("the computer cannot do that".to_string()),
+            _ => Err("the computer does not allow that".to_string()),
+        }
+    }
+
+    fn method(action: Action) -> &'static str {
+        match action {
+            Action::Sleep => "Suspend",
+            Action::Hibernate => "Hibernate",
+            Action::Shutdown => "PowerOff",
+            Action::Restart => "Reboot",
+        }
+    }
+
+    async fn manager() -> zbus::Result<zbus::Proxy<'static>> {
+        let conn = zbus::Connection::system().await?;
+        zbus::Proxy::new(
+            &conn,
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+        )
+        .await
+    }
+
+    pub(super) async fn may(action: Action) -> Result<(), String> {
+        let ask = async {
+            let can = format!("Can{}", method(action));
+            manager().await?.call::<_, _, String>(can, &()).await
+        };
+        let asked = tokio::time::timeout(std::time::Duration::from_secs(3), ask).await;
+        match asked {
+            Ok(Ok(said)) => verdict(&said),
+            other => {
+                tracing::warn!("logind did not say whether it may {action:?}: {other:?}");
+                Err("the computer's login service did not answer".to_string())
             }
-        } else {
-            Ok(())
+        }
+    }
+
+    pub(super) async fn perform(action: Action) -> Result<(), String> {
+        let done = async {
+            // Not interactive: no password dialog.
+            manager()
+                .await?
+                .call::<_, _, ()>(method(action), &(false,))
+                .await
+        };
+        done.await.map_err(|e: zbus::Error| e.to_string())
+    }
+}
+
+#[cfg(windows)]
+mod os {
+    use super::{Action, windows_power};
+
+    /// Windows says only as it is done.
+    pub(super) async fn may(_action: Action) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub(super) async fn perform(action: Action) -> Result<(), String> {
+        match tokio::task::spawn_blocking(move || windows_power::perform(action)).await {
+            Ok(done) => done.map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
         }
     }
 }
 
-/// Execute a systemctl command with `pkexec` for privilege escalation
-/// (falls back to direct systemctl for passwordless sudo configurations).
-#[cfg(not(windows))]
-async fn execute_systemctl(action: &str) -> Result<()> {
-    tracing::info!("Executing power action: {action}");
+#[cfg(not(any(windows, target_os = "linux")))]
+mod os {
+    use super::Action;
 
-    // Try pkexec first (Ubuntu/GNOME default), then fall back to direct systemctl
-    let pkexec_result = match Command::new("pkexec").arg("systemctl").arg(action).spawn() {
-        Ok(mut child) => match child.wait().await {
-            Ok(status) => Some(status.success()),
-            Err(e) => {
-                tracing::warn!("pkexec wait error for '{action}': {e}");
-                None
-            }
-        },
-        Err(e) => {
-            tracing::warn!("pkexec not available for '{action}': {e}");
-            None
-        }
-    };
-
-    match pkexec_result {
-        Some(true) => {
-            tracing::info!("Power action '{action}' succeeded via pkexec");
-            return Ok(());
-        }
-        _ => {
-            // pkexec failed or unavailable — try direct systemctl
-            tracing::warn!("pkexec failed for '{action}', trying direct systemctl");
-        }
+    pub(super) async fn may(_action: Action) -> Result<(), String> {
+        Err("the computer cannot do that".to_string())
     }
 
-    // Fallback: try direct systemctl
-    let output = Command::new("systemctl")
-        .arg(action)
-        .output()
-        .await
-        .map_err(|e| pocketdesk_core::error::PocketdeskError::Io {
-            operation: "systemctl",
-            detail: e.to_string(),
-        })?;
-
-    if output.status.success() {
-        tracing::info!("Power action '{action}' succeeded via direct systemctl");
+    pub(super) async fn perform(_action: Action) -> Result<(), String> {
         Ok(())
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(pocketdesk_core::error::PocketdeskError::Other {
-            detail: format!("Power action '{action}' failed: {stderr}"),
-        })
     }
 }
 
@@ -131,6 +224,7 @@ async fn execute_systemctl(action: &str) -> Result<()> {
 /// `SeShutdownPrivilege` every interactive user holds but has disabled.
 #[cfg(windows)]
 mod windows_power {
+    use super::Action;
     use pocketdesk_core::error::{PocketdeskError, Result};
     use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
     use windows::Win32::Security::{
@@ -145,25 +239,7 @@ mod windows_power {
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     use windows::core::PCWSTR;
 
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(super) enum Action {
-        Sleep,
-        Hibernate,
-        Shutdown,
-        Restart,
-    }
-
     impl Action {
-        pub(super) fn parse(name: &str) -> Option<Self> {
-            match name {
-                "sleep" => Some(Action::Sleep),
-                "hibernate" => Some(Action::Hibernate),
-                "shutdown" => Some(Action::Shutdown),
-                "restart" => Some(Action::Restart),
-                _ => None,
-            }
-        }
-
         /// `ExitWindowsEx` flags for the actions that end the session.
         pub(super) fn exit_flags(self) -> Option<EXIT_WINDOWS_FLAGS> {
             match self {
@@ -200,7 +276,6 @@ mod windows_power {
     }
 
     pub(super) fn perform(action: Action) -> Result<()> {
-        tracing::info!("Executing power action: {action:?}");
         match action.exit_flags() {
             Some(flags) => {
                 enable_shutdown_privilege()?;
@@ -229,19 +304,6 @@ mod windows_power {
         use super::*;
 
         #[test]
-        fn every_phone_action_has_a_windows_meaning() {
-            for (name, action) in [
-                ("sleep", Action::Sleep),
-                ("hibernate", Action::Hibernate),
-                ("shutdown", Action::Shutdown),
-                ("restart", Action::Restart),
-            ] {
-                assert_eq!(Action::parse(name), Some(action));
-            }
-            assert_eq!(Action::parse("reboot-now"), None);
-        }
-
-        #[test]
         fn only_shutdown_and_restart_end_the_session() {
             assert_eq!(Action::Sleep.exit_flags(), None);
             assert_eq!(Action::Hibernate.exit_flags(), None);
@@ -250,6 +312,51 @@ mod windows_power {
                 Some(EWX_SHUTDOWN | EWX_POWEROFF)
             );
             assert_eq!(Action::Restart.exit_flags(), Some(EWX_REBOOT));
+        }
+    }
+}
+
+// Nothing here lets an action through: `os::perform` is never reached.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked(action: &str) -> NetworkPacket {
+        NetworkPacket::new(POWER).with_body(json!({ "action": action }))
+    }
+
+    #[test]
+    fn an_answer_names_its_action_and_why_not() {
+        let done = answer(&asked("sleep"), &Ok(()));
+        assert_eq!(done.body, json!({ "ok": true, "action": "sleep" }));
+        assert!(is_answer(&done), "never answered itself");
+        let refused = answer(&asked("shutdown"), &Err("no".into()));
+        assert_eq!(
+            refused.body,
+            json!({ "ok": false, "action": "shutdown", "error": "no" })
+        );
+        assert!(!is_answer(&asked("sleep")));
+    }
+
+    #[test]
+    fn only_known_actions_are_done() {
+        for (name, action) in [
+            ("sleep", Action::Sleep),
+            ("hibernate", Action::Hibernate),
+            ("shutdown", Action::Shutdown),
+            ("restart", Action::Restart),
+        ] {
+            assert_eq!(Action::parse(name), Some(action));
+        }
+        assert_eq!(Action::parse("reboot-now"), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_a_plain_yes_from_logind_is_one() {
+        assert!(os::verdict("yes").is_ok());
+        for said in ["no", "na", "challenge", "inhibited", ""] {
+            assert!(os::verdict(said).is_err(), "{said}");
         }
     }
 }

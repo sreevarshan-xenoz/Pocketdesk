@@ -103,13 +103,6 @@ pub(crate) static DEVICE_NAME: std::sync::Mutex<Option<String>> = std::sync::Mut
 /// mDNS discovery service status flag.
 pub(crate) static MDNS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// Exponential backoff state for reconnection.
-pub(crate) static RECONNECT_BACKOFF: LazyLock<
-    std::sync::Mutex<pocketdesk_core::protocol::backoff::ExponentialBackoff>,
-> = LazyLock::new(|| {
-    std::sync::Mutex::new(pocketdesk_core::protocol::backoff::ExponentialBackoff::default())
-});
-
 /// High-level session status for reconnection state machine.
 pub(crate) static SESSION_STATUS: LazyLock<std::sync::Mutex<api::SessionStatus>> =
     LazyLock::new(|| std::sync::Mutex::new(api::SessionStatus::Disconnected));
@@ -201,18 +194,9 @@ pub(crate) static AUDIO_RX: LazyLock<
     TokioMutex<Option<tokio::sync::mpsc::Receiver<pocketdesk_core::streaming::AudioPacket>>>,
 > = LazyLock::new(|| TokioMutex::new(None));
 
-/// Global handle for the active v2 unified connection.
-pub(crate) static V2_HANDLE: LazyLock<TokioMutex<Option<V2Handle>>> =
-    LazyLock::new(|| TokioMutex::new(None));
-
 /// Persistent cert directory set from Kotlin (std Mutex for sync access).
 pub(crate) static CERT_DIR: LazyLock<std::sync::Mutex<Option<PathBuf>>> =
     LazyLock::new(|| std::sync::Mutex::new(None));
-
-/// Currently active CertManager for trust management UI.
-pub(crate) static CERT_MANAGER: LazyLock<
-    std::sync::Mutex<Option<Arc<pocketdesk_core::streaming::transport::CertManager>>>,
-> = LazyLock::new(|| std::sync::Mutex::new(None));
 
 /// Broadcast channel for incoming KDE Connect packets from the control connection.
 /// Kotlin polls these via `poll_incoming_packets`.
@@ -566,16 +550,6 @@ pub(crate) struct StreamingHandle {
     /// Live iroh dial for WAN sessions — owns the endpoint and must be
     /// closed (not dropped) when the session ends.
     pub(crate) wan_dial: Option<pocketdesk_core::streaming::IrohDial>,
-}
-
-/// Holds the unified v2 connection and its persistent control streams.
-pub(crate) struct V2Handle {
-    pub(crate) connection: quinn::Connection,
-    /// Reserved control stream; the keepalive task holds its own clone, this
-    /// keeps the stream alive with the handle.
-    #[allow(dead_code)]
-    pub(crate) control_send: Arc<TokioMutex<quinn::SendStream>>,
-    pub(crate) task: tokio::task::JoinHandle<()>,
 }
 
 /// Record one RTT poll from the stats task.

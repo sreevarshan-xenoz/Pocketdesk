@@ -36,8 +36,6 @@ object RustCore {
     private external fun nativeForgetPeerCertificate(address: String): String
     private external fun nativeCloseControlLinkTo(address: String): Boolean
     private external fun nativeIsDiscoveryActive(): Boolean
-    private external fun nativeCheckTailscaleStatus(): String
-    private external fun nativeGetPeers(): String
     private external fun nativeConnectToPeer(address: String, port: Int, wanIdentity: String): String
 
     // The Bluetooth road (protocol.md 1.4a); the app's side dials RFCOMM and
@@ -75,7 +73,6 @@ object RustCore {
     ): String
     private external fun nativeFetchPeek(address: String, port: Int, path: String): String
     private external fun nativePollIncomingPackets(): String
-    private external fun nativeSessionStatus(): String
     private external fun nativeIsStreamingActive(): Boolean
     private external fun nativeTakesLive(address: String): Boolean
     private external fun nativeTakesKept(address: String): Boolean
@@ -83,19 +80,10 @@ object RustCore {
     private external fun nativeGetStreamingRtt(): Int
     private external fun nativeGetStreamingStats(): String
     private external fun nativeRecordSample(kind: Int, micros: Long)
-    private external fun nativeListTrustedPeers(): String
-    private external fun nativeForgetTrustedPeer(label: String): String
-    private external fun nativeStopV2(): String
     private external fun nativeStopStreaming(): String
     private external fun nativeConnectStreaming(
         address: String,
         port: Int,
-        monitorIndex: Int,
-        codecCaps: Int,
-    ): String
-    private external fun nativeConnectStreamingWan(
-        address: String,
-        identityJson: String,
         monitorIndex: Int,
         codecCaps: Int,
     ): String
@@ -142,13 +130,6 @@ object RustCore {
     private external fun nativeRunTask(address: String, port: Int, name: String, id: String): String
     private external fun nativeTaskResult(id: String): String
     private external fun nativeStopCast()
-    private external fun nativeReconnectStreaming(
-        address: String,
-        port: Int,
-        monitorIndex: Int,
-        attempt: Int,
-        codecCaps: Int,
-    ): String
 
     private external fun nativeConnectStreamingBluetooth(
         address: String,
@@ -157,8 +138,6 @@ object RustCore {
         codecCaps: Int,
     ): String
 
-    private external fun nativeResetReconnectBackoff()
-    private external fun nativeConnectV2(address: String, port: Int): String
     private external fun nativeReceiveFrames(timeoutMs: Int): ByteArray
     private external fun nativeReceiveAudio(timeoutMs: Int): ByteArray
     private external fun nativeSendMouseEvent(
@@ -187,7 +166,6 @@ object RustCore {
     ): String
 
     private external fun nativeSendGamepadEvent(axes: IntArray, buttons: Int): String
-    private external fun nativeSendFile(address: String, port: Int, filePath: String): String
     private external fun nativeSendFileFd(
         address: String,
         port: Int,
@@ -213,6 +191,7 @@ object RustCore {
         source: String,
         name: String,
         location: String,
+        place: java.util.function.BooleanSupplier,
     ): String
     private external fun nativePartialLocation(address: String, source: String): String
     private external fun nativeSweepPartials(maxAgeHours: Int): String
@@ -284,7 +263,6 @@ object RustCore {
         id: String,
         text: String,
     ): String
-    private external fun nativeGetMonitorCount(address: String, port: Int): String
     private external fun nativeGetWindows(address: String, port: Int): String
     private external fun nativeSendWindowCrop(
         x: Int,
@@ -415,11 +393,6 @@ object RustCore {
     val isDiscoveryActive: Boolean
         get() = nativeIsDiscoveryActive()
 
-    fun checkTailscaleStatus(): Result<String> = envelope(nativeCheckTailscaleStatus())
-
-    /** Raw JSON peer list: `[{name, dnsName, ips, ...}]`. */
-    fun getPeers(): Result<String> = envelope(nativeGetPeers())
-
     /**
      * The control link to [address]: TLS over TCP, else, with the computer's
      * cached [wanIdentity], over the internet (T10a), else by Bluetooth
@@ -492,9 +465,6 @@ object RustCore {
      * phone is not paired with it (BB1): what goes there is dropped.
      */
     fun unpairedBy(address: String): Boolean = runCatching { nativeUnpairedBy(address) }.getOrDefault(false)
-
-    /** One-shot JSON snapshot of the session state machine. */
-    fun sessionStatusJson(): String = nativeSessionStatus()
 
     /** Drain pending KDE Connect packets; each element is a JSON string. */
     fun pollIncomingPackets(): List<String> = parseStringArray(nativePollIncomingPackets())
@@ -631,11 +601,6 @@ object RustCore {
 
     // ---- Trust store ----
 
-    fun listTrustedPeers(): List<String> = parseStringArray(nativeListTrustedPeers())
-
-    fun forgetTrustedPeer(label: String): Boolean =
-        envelope(nativeForgetTrustedPeer(label)).getOrNull()?.toBooleanStrictOrNull() == true
-
     // ---- Streaming ----
 
     val isStreamingActive: Boolean
@@ -734,14 +699,6 @@ object RustCore {
     /** `monitorIndex = -1` selects the server default. */
     fun connectStreaming(address: String, port: Int, monitorIndex: Int = -1): Result<Unit> =
         envelope(nativeConnectStreaming(address, port, monitorIndex, videoCodecCaps())).map { }
-
-    /**
-     * Connect over the iroh WAN path using a cached endpoint identity — the
-     * `kdeconnect.pocketdesk.endpoint` body JSON announced by the desktop on
-     * the control channel (see [getWanIdentity]).
-     */
-    fun connectStreamingWan(address: String, identityJson: String, monitorIndex: Int = -1): Result<Unit> =
-        envelope(nativeConnectStreamingWan(address, identityJson, monitorIndex, videoCodecCaps())).map { }
 
     /**
      * Connect to the screen with the home and the internet road dialed at once (BG6), the first
@@ -910,9 +867,6 @@ object RustCore {
         }
     }.getOrNull()
 
-    fun reconnectStreaming(address: String, port: Int, attempt: Int, monitorIndex: Int = -1): Result<Unit> =
-        envelope(nativeReconnectStreaming(address, port, monitorIndex, attempt, videoCodecCaps())).map { }
-
     /**
      * Codec capability bits advertised to the server at stream connect
      * (R4 C1; mirrors `CODEC_CAP_HEVC` in core client.rs). Bit 0 = the
@@ -940,14 +894,7 @@ object RustCore {
         return caps
     }
 
-    fun resetReconnectBackoff() = nativeResetReconnectBackoff()
-
-    fun connectV2(address: String, port: Int): Result<Unit> =
-        envelope(nativeConnectV2(address, port)).map { }
-
     fun stopStreaming(): Result<Unit> = envelope(nativeStopStreaming()).map { }
-
-    fun stopV2(): Result<Unit> = envelope(nativeStopV2()).map { }
 
     /**
      * Drain encoded H.264 frames, ready for MediaCodec.
@@ -1101,9 +1048,6 @@ object RustCore {
 
     // ---- Files / device control ----
 
-    fun sendFile(address: String, port: Int, filePath: String): Result<Unit> =
-        envelope(nativeSendFile(address, port, filePath)).map { }
-
     /** Send [size] bytes from [fd], which the bridge takes over and closes (F7). */
     /**
      * Send [size] bytes from [fd] as [name]; [source] names the file so a
@@ -1165,7 +1109,8 @@ object RustCore {
     /**
      * Download into [fd] (opened read-write). With a [source], a broken
      * download keeps its part at [location], the place [fd] opens, and a
-     * retry continues it (T6a).
+     * retry continues it (T6a). [place] puts the whole file where it is kept
+     * and says whether it did: the computer hears "saved" only then.
      */
     fun fetchFile(
         address: String,
@@ -1176,8 +1121,9 @@ object RustCore {
         source: String,
         name: String,
         location: String,
+        place: java.util.function.BooleanSupplier,
     ): Result<Long> =
-        envelope(nativeFetchFile(address, port, isOffer, value, fd, source, name, location))
+        envelope(nativeFetchFile(address, port, isOffer, value, fd, source, name, location, place))
             .mapCatching { it.toLong() }
 
     /** Where an earlier download of [address]'s file [source] kept its part, if it did. */
@@ -1475,9 +1421,6 @@ object RustCore {
     fun getBattery(address: String, port: Int): Result<String> =
         envelope(nativeGetBattery(address, port))
 
-    fun getMonitorCount(address: String, port: Int): Result<String> =
-        envelope(nativeGetMonitorCount(address, port))
-
     /**
      * Desktop privacy mode (Tier-3 #15). [action]: "grab" blocks the desktop's
      * physical keyboard+mouse (and re-arms the auto-release TTL), "release"
@@ -1490,10 +1433,6 @@ object RustCore {
         action: String,
         lock: Boolean = false,
     ): Result<String> = envelope(nativeDesktopPrivacy(address, port, action, lock))
-
-    /** Convenience: give the desktop's local keyboard+mouse back (Tier-3 #15). */
-    fun releaseDesktopPrivacy(address: String, port: Int): Result<String> =
-        desktopPrivacy(address, port, "release")
 
     /**
      * Desktop audio control (Tier-3 #16). [bodyJson] is the
@@ -1677,9 +1616,11 @@ object RustCore {
     /** Close the mic channel; the server removes its virtual source. */
     fun stopMic(): Result<Unit> = envelope(nativeStopMic()).map { }
 
-    fun sendPowerCommand(address: String, port: Int, action: String): Result<Unit> =
-        envelope(nativeSendPowerCommand(address, port, action)).map { }
+    /** Ask for [action] ("sleep", "hibernate", "shutdown", "restart"): the answer's JSON, `{"silent":true}` for none. */
+    fun sendPowerCommand(address: String, port: Int, action: String): Result<String> =
+        envelope(nativeSendPowerCommand(address, port, action))
 
+    /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =
         envelope(nativeExecuteRemoteCommand(address, port, command))
 

@@ -836,6 +836,30 @@
     <string name="shortcut_failed">%1$s கணினியை அடையவில்லை: %2$s</string>
     <!-- U3: names for computers. -->
     <string name="lock_confirm_title_named">%1$s-ஐப் பூட்டவா?</string>
+    <!-- The computer's power, and a command line on it. -->
+    <string name="power_menu">மின்நிலை</string>
+    <string name="power_title">மின்நிலை: %1$s</string>
+    <string name="power_sleep">உறக்கம்</string>
+    <string name="power_hibernate">ஆழ்உறக்கம்</string>
+    <string name="power_restart">மறுதொடக்கம்</string>
+    <string name="power_shut_down">அணை</string>
+    <string name="power_sure_restart">%1$s-ஐ மறுதொடக்கம் செய்யவா?</string>
+    <string name="power_sure_shut_down">%1$s-ஐ அணைக்கவா?</string>
+    <string name="power_sure_message">அதில் திறந்துள்ள நிரல்கள் மூடப்படும்; சேமிக்காத வேலை இழக்கப்படலாம்.</string>
+    <string name="power_done_sleep">கணினி உறக்கத்திற்குச் செல்கிறது.</string>
+    <string name="power_done_hibernate">கணினி ஆழ்உறக்கத்திற்குச் செல்கிறது.</string>
+    <string name="power_done_restart">கணினி மறுதொடக்கம் ஆகிறது.</string>
+    <string name="power_done_shut_down">கணினி அணைகிறது.</string>
+    <string name="power_failed">கணினி அதைச் செய்யவில்லை: %1$s</string>
+    <string name="power_silent">கணினியைக் கேட்டோம், ஆனால் பதில் வரவில்லை. Pocketdesk 0.9.1 அல்லது அதற்கு முந்தையது பதில் தருவதில்லை.</string>
+    <string name="command_menu">கட்டளையை இயக்கு</string>
+    <string name="command_title">%1$s-இல் கட்டளையை இயக்கு</string>
+    <string name="command_hint">ஒரு கட்டளை வரி, அங்கு அதன் உரிமையாளராக இயங்கும். கணினியின் Devices-இல் இந்தத் தொலைபேசிக்கு \"Run commands\" இயக்கப்பட்டிருந்தால் மட்டுமே அனுமதிக்கும்; ஒரு நிமிடத்தில் நிறுத்திவிடும்.</string>
+    <string name="command_label">கட்டளை</string>
+    <string name="command_running">இயங்குகிறது…</string>
+    <string name="command_done">முடிந்தது (வெளியேறு குறியீடு %1$d)</string>
+    <string name="command_stopped">ஒரு நிமிட வரம்பில் நிறுத்தப்பட்டது</string>
+    <string name="command_not_run">இயங்கவில்லை, அல்லது பதில் இல்லை: %1$s</string>
     <string name="card_menu_on_computer">கணினியில்</string>
     <string name="card_menu_from_phone">இந்தத் தொலைபேசியிலிருந்து</string>
     <string name="card_menu_manage">நிர்வகி</string>

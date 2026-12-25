@@ -50,6 +50,7 @@ object LlIcons {
     val Lan = LlGlyph(R.drawable.ic_ll_lan)
     val Lock = LlGlyph(R.drawable.ic_ll_lock)
     val Power = LlGlyph(R.drawable.ic_ll_power)
+    val Terminal = LlGlyph(R.drawable.ic_ll_terminal)
     val Volume = LlGlyph(R.drawable.ic_ll_volume)
     val Mic = LlGlyph(R.drawable.ic_ll_mic)
     val Pin = LlGlyph(R.drawable.ic_ll_pin)

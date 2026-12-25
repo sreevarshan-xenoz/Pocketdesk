@@ -203,6 +203,8 @@ fun HomeScreen(
     var historyFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var deckFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    var powerFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    var commandFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var peekFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var allowedFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var devicesFor by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -643,6 +645,8 @@ fun HomeScreen(
                         onHistory = { historyFor = host },
                         onDeck = { deckFor = host },
                         onState = { stateFor = host },
+                        onPower = { powerFor = host },
+                        onCommand = { commandFor = host },
                         onPeek = { peekFor = host },
                         onAllowed = { allowedFor = host },
                         onDevices = { devicesFor = host },
@@ -868,6 +872,27 @@ fun HomeScreen(
         )
     }
 
+    powerFor?.let { host ->
+        PowerDialog(
+            name = HostStore.shownName(context, host.address),
+            onDismiss = { powerFor = null },
+            onPick = { action ->
+                scope.launch {
+                    wakeSaid = withContext(Dispatchers.IO) { askPower(context, host.address, host.controlPort, action) }
+                }
+            },
+        )
+    }
+
+    commandFor?.let { host ->
+        CommandSheet(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            onDismiss = { commandFor = null },
+        )
+    }
+
     // D3: the phone's clipboard history, outside a session: a picked copy
     // goes to that computer's clipboard.
     historyFor?.let { host ->
@@ -1061,6 +1086,8 @@ private fun HostCard(
     onHistory: () -> Unit,
     onDeck: () -> Unit,
     onState: () -> Unit,
+    onPower: () -> Unit,
+    onCommand: () -> Unit,
     onPeek: () -> Unit,
     onAllowed: () -> Unit,
     onDevices: () -> Unit,
@@ -1125,6 +1152,8 @@ private fun HostCard(
                                 CardMenu.Action.SOUND -> onSound()
                                 CardMenu.Action.DECK -> onDeck()
                                 CardMenu.Action.STATE -> onState()
+                                CardMenu.Action.POWER -> onPower()
+                                CardMenu.Action.COMMAND -> onCommand()
                                 CardMenu.Action.CAMERA -> onCamera()
                                 CardMenu.Action.PHONE_SOUND -> onPhoneSound()
                                 CardMenu.Action.EARLIER_COPY -> onHistory()
@@ -1290,6 +1319,8 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.SOUND -> R.string.sound_button
     CardMenu.Action.DECK -> R.string.card_deck
     CardMenu.Action.STATE -> R.string.card_state
+    CardMenu.Action.POWER -> R.string.power_menu
+    CardMenu.Action.COMMAND -> R.string.command_menu
     CardMenu.Action.CAMERA -> R.string.card_show_camera
     CardMenu.Action.PHONE_SOUND -> R.string.card_phone_sound
     CardMenu.Action.EARLIER_COPY -> R.string.card_send_earlier_copy

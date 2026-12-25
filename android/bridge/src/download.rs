@@ -121,7 +121,8 @@ pub fn take_file_offers() -> String {
 /// Download `target` from the desktop into `fd` (opened for reading and
 /// writing), which this takes over and closes, and return the file's size.
 /// With `resume`, it continues the part an earlier attempt kept there, and
-/// keeps what arrives if this attempt breaks too.
+/// keeps what arrives if this attempt breaks too. `place` puts the whole file
+/// where it is kept, `fd` closed; the desktop hears "saved" only if it did.
 #[cfg(unix)]
 pub async fn fetch_file_fd(
     address: String,
@@ -129,6 +130,7 @@ pub async fn fetch_file_fd(
     target: FetchTarget,
     fd: i32,
     resume: Option<Resume>,
+    place: impl FnOnce() -> bool,
 ) -> Result<u64, String> {
     use std::os::fd::FromRawFd;
     if fd < 0 {
@@ -137,8 +139,8 @@ pub async fn fetch_file_fd(
     // SAFETY: the caller gives up `fd` (ParcelFileDescriptor.detachFd), so
     // this File is its only owner and closes it.
     let file = unsafe { std::fs::File::from_raw_fd(fd) };
-    let mut out = tokio::fs::File::from_std(file);
-    fetch_into(&address, port, target, &mut out, resume).await
+    let out = tokio::fs::File::from_std(file);
+    fetch_into(&address, port, target, out, resume, place).await
 }
 
 #[cfg(not(unix))]
@@ -148,6 +150,7 @@ pub async fn fetch_file_fd(
     _target: FetchTarget,
     _fd: i32,
     _resume: Option<Resume>,
+    _place: impl FnOnce() -> bool,
 ) -> Result<u64, String> {
     Err("file descriptors are only passed on Android".to_string())
 }
@@ -159,8 +162,9 @@ async fn fetch_into<P: Partial>(
     address: &str,
     port: u16,
     target: FetchTarget,
-    out: &mut P,
+    out: P,
     resume: Option<Resume>,
+    place: impl FnOnce() -> bool,
 ) -> Result<u64, String> {
     // A clipboard image (N4) or a peek (BF2) leaves a file transfer's
     // progress alone.
@@ -191,7 +195,7 @@ async fn fetch_into<P: Partial>(
         _ => None,
     };
     await_and_receive_limited(
-        arrival, address, &key, refused, out, limit, counted, empty_ok, kept,
+        arrival, address, &key, refused, out, limit, counted, empty_ok, kept, place,
     )
     .await
 }
@@ -218,6 +222,7 @@ pub async fn fetch_clipboard_image(
         FetchTarget::ClipboardImage(id),
         &mut out,
         None,
+        || true,
     )
     .await;
     drop(out);
@@ -262,7 +267,7 @@ pub async fn fetch_peek(address: String, port: u16, path: String) -> Result<u64,
         .open(&path)
         .await
         .map_err(|e| format!("Could not create {path}: {e}"))?;
-    let got = fetch_into(&address, port, FetchTarget::Peek, &mut out, None).await;
+    let got = fetch_into(&address, port, FetchTarget::Peek, &mut out, None, || true).await;
     drop(out);
     if got.is_err() {
         let _ = tokio::fs::remove_file(&path).await;
@@ -472,6 +477,7 @@ where
         true,
         true,
         None,
+        || true,
     )
     .await
 }
@@ -484,11 +490,12 @@ async fn await_and_receive_limited<P, F>(
     address: &str,
     key: &str,
     refused: F,
-    out: &mut P,
+    out: P,
     limit: u64,
     counted: bool,
     empty_ok: bool,
     kept: Option<Kept<'_>>,
+    place: impl FnOnce() -> bool,
 ) -> Result<u64, String>
 where
     P: Partial,
@@ -502,19 +509,20 @@ where
         accepted = accept => accepted.map_err(|_| "The computer did not send the file".to_string())??,
         reason = refused => return Err(crate::api::refusal_text("download", &reason, by_link)),
     };
-    receive_into(&mut stream, out, limit, counted, empty_ok, kept).await
+    receive_into(&mut stream, out, limit, counted, empty_ok, kept, place).await
 }
 
 /// Receive one file from `stream` into `out` with the resumable exchange,
-/// continuing what `kept` recorded, then tell the desktop it was saved.
-/// Returns the file's size.
+/// continuing what `kept` recorded, close it, and `place` it where it is
+/// kept; then tell the desktop whether it was saved. Returns the file's size.
 async fn receive_into<S, P>(
     stream: &mut S,
-    out: &mut P,
+    mut out: P,
     limit: u64,
     counted: bool,
     empty_ok: bool,
     kept: Option<Kept<'_>>,
+    place: impl FnOnce() -> bool,
 ) -> Result<u64, String>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
@@ -568,9 +576,9 @@ where
         }
     };
     let outcome = if empty_ok {
-        transfer::receive_or_empty(stream, out, have, limit, pace, on_commit).await
+        transfer::receive_or_empty(stream, &mut out, have, limit, pace, on_commit).await
     } else {
-        transfer::receive(stream, out, have, None, limit, pace, on_commit).await
+        transfer::receive(stream, &mut out, have, None, limit, pace, on_commit).await
     };
     match outcome {
         Ok(offset) => {
@@ -580,7 +588,13 @@ where
             if offset > 0 {
                 tracing::info!("Download continued from {offset} of {total} bytes");
             }
-            transfer::finish(stream, true, pace).await;
+            // Closed first: a folder's app may take the file only then.
+            drop(out);
+            let placed = place();
+            transfer::finish(stream, placed, pace).await;
+            if !placed {
+                return Err("the phone could not save the file".to_string());
+            }
             Ok(total)
         }
         Err(e) => {
@@ -961,6 +975,26 @@ mod tests {
         assert_ne!(desktop.await.unwrap(), Some(1), "not saved");
     }
 
+    /// A file that arrived whole but could not be put in its place is not
+    /// "saved" at the desktop, and the file was closed before the try.
+    #[tokio::test]
+    async fn a_file_that_could_not_be_placed_is_not_said_saved() {
+        for placed in [true, false] {
+            let (mut desktop, mut phone) = tokio::io::duplex(1 << 20);
+            let sender = tokio::spawn(async move {
+                let mut reader: &[u8] = b"abc";
+                transfer::send(&mut reader, 3, &mut desktop, Pace::DEFAULT, |_| {}).await
+            });
+            let out = Memory::holding(&[]);
+            let got = receive_into(&mut phone, out, 10, false, false, None, || placed).await;
+            assert_eq!(got.is_ok(), placed);
+            match sender.await.unwrap() {
+                Ok(_) => assert!(placed),
+                Err(e) => assert!(!placed && matches!(e, transfer::TransferError::NotSaved)),
+            }
+        }
+    }
+
     /// A download that broke continues from what this phone kept, and only
     /// in the place it was kept.
     #[tokio::test]
@@ -993,9 +1027,17 @@ mod tests {
             resume: &resume,
         };
         assert!(
-            receive_into(&mut phone, &mut out, 1 << 30, false, false, Some(kept))
-                .await
-                .is_err()
+            receive_into(
+                &mut phone,
+                &mut out,
+                1 << 30,
+                false,
+                false,
+                Some(kept),
+                || true
+            )
+            .await
+            .is_err()
         );
         assert!(sender.await.unwrap().is_err());
         assert_eq!(
@@ -1019,7 +1061,16 @@ mod tests {
             resume: &resume,
         };
         assert_eq!(
-            receive_into(&mut phone, &mut out, 1 << 30, false, false, Some(kept)).await,
+            receive_into(
+                &mut phone,
+                &mut out,
+                1 << 30,
+                false,
+                false,
+                Some(kept),
+                || true
+            )
+            .await,
             Ok(300_000)
         );
         assert_eq!(sender.await.unwrap().unwrap(), 140_000, "continued");

@@ -845,6 +845,30 @@
     <string name="shortcut_failed">%1$s did not reach the computer: %2$s</string>
     <!-- U3: names for computers. -->
     <string name="lock_confirm_title_named">Lock %1$s?</string>
+    <!-- The computer's power, and a command line on it. -->
+    <string name="power_menu">Power</string>
+    <string name="power_title">Power: %1$s</string>
+    <string name="power_sleep">Sleep</string>
+    <string name="power_hibernate">Hibernate</string>
+    <string name="power_restart">Restart</string>
+    <string name="power_shut_down">Shut down</string>
+    <string name="power_sure_restart">Restart %1$s?</string>
+    <string name="power_sure_shut_down">Shut down %1$s?</string>
+    <string name="power_sure_message">The programs open on it close, and work not saved in them may be lost.</string>
+    <string name="power_done_sleep">The computer is going to sleep.</string>
+    <string name="power_done_hibernate">The computer is hibernating.</string>
+    <string name="power_done_restart">The computer is restarting.</string>
+    <string name="power_done_shut_down">The computer is shutting down.</string>
+    <string name="power_failed">The computer did not do that: %1$s</string>
+    <string name="power_silent">Asked the computer, but it did not answer. One with Pocketdesk 0.9.1 or older never does.</string>
+    <string name="command_menu">Run a command</string>
+    <string name="command_title">Run a command on %1$s</string>
+    <string name="command_hint">One command line, run there as its owner. The computer allows it only with \"Run commands\" on for this phone in Devices, and stops it after a minute.</string>
+    <string name="command_label">Command</string>
+    <string name="command_running">Running…</string>
+    <string name="command_done">Ended (exit code %1$d)</string>
+    <string name="command_stopped">Stopped at the one-minute limit</string>
+    <string name="command_not_run">Not run, or no answer: %1$s</string>
     <!-- UX2: the card menu's section headings. -->
     <string name="card_menu_on_computer">On the computer</string>
     <string name="card_menu_from_phone">From this phone</string>

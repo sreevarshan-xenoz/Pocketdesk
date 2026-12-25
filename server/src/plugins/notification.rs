@@ -419,6 +419,85 @@ fn forget_dbus_ids() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
+    given_by().lock().unwrap_or_else(|e| e.into_inner()).clear();
+}
+
+/// Forget the ids given by a notification server other than the one there
+/// now. Which gave the ids is read before asking who is there: one a new
+/// server gives meanwhile stays.
+#[cfg(target_os = "linux")]
+async fn forget_gone_servers(proxy: &zbus::Proxy<'static>) {
+    let gave: std::collections::HashSet<String> = given_by()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .cloned()
+        .collect();
+    let now = async {
+        let bus = zbus::fdo::DBusProxy::new(proxy.connection()).await.ok()?;
+        let name = zbus::names::BusName::try_from("org.freedesktop.Notifications").ok()?;
+        let owner = bus.get_name_owner(name).await.ok()?;
+        Some(owner.to_string())
+    }
+    .await;
+    forget_ids_of(&gave, now.as_deref());
+}
+
+/// Forget the ids that the servers `gave` but `now` handed out.
+#[cfg(target_os = "linux")]
+fn forget_ids_of(gave: &std::collections::HashSet<String>, now: Option<&str>) {
+    let mut given = given_by().lock().unwrap_or_else(|e| e.into_inner());
+    let gone: Vec<u32> = given
+        .iter()
+        .filter(|(_, server)| gave.contains(*server) && Some(server.as_str()) != now)
+        .map(|(id, _)| *id)
+        .collect();
+    for id in &gone {
+        given.remove(id);
+    }
+    answerable_ids()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(id, _)| !gone.contains(id));
+    shown_ids()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(_, id)| !gone.contains(id));
+}
+
+/// Which notification server (its D-Bus name) gave each id kept.
+#[cfg(target_os = "linux")]
+fn given_by() -> &'static Mutex<std::collections::HashMap<u32, String>> {
+    static GIVEN: std::sync::OnceLock<Mutex<std::collections::HashMap<u32, String>>> =
+        std::sync::OnceLock::new();
+    GIVEN.get_or_init(Default::default)
+}
+
+/// `server` gave `id`; the ids no longer kept are let go. A new server counts
+/// from 1 again: what an older one showed under the same id is forgotten, or
+/// its phone's cancel would close this one.
+#[cfg(target_os = "linux")]
+fn remember_server(id: u32, server: String) {
+    let mut given = given_by().lock().unwrap_or_else(|e| e.into_inner());
+    if given.len() > 2 * MAX_SHOWN {
+        let shown = shown_ids().lock().unwrap_or_else(|e| e.into_inner());
+        let answerable = answerable_ids().lock().unwrap_or_else(|e| e.into_inner());
+        given.retain(|id, _| {
+            shown.iter().any(|(_, kept)| kept == id)
+                || answerable.iter().any(|(kept, _)| kept == id)
+        });
+    }
+    let before = given.insert(id, server.clone());
+    if before.is_some_and(|before| before != server) {
+        answerable_ids()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(kept, _)| *kept != id);
+        shown_ids()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(_, kept)| *kept != id);
+    }
 }
 
 /// `ActionInvoked` (a button) and `NotificationReplied` (KDE's inline
@@ -455,13 +534,9 @@ async fn answer_signals() -> Result<()> {
             // Before the signals: one from a new server is not read by the
             // old one's ids.
             biased;
-            // Gone (`None`). A new owner is not a reason by itself: it may
-            // be the server our own first notification started.
-            Some(owner) = owner.next() => {
-                if owner.is_none() {
-                    forget_dbus_ids();
-                }
-            }
+            // Heard late, it may tell of an older server than the one that
+            // gave the ids kept: only those of servers gone are forgotten.
+            Some(_) = owner.next() => forget_gone_servers(&proxy).await,
             Some(message) = invoked.next() => {
                 if let Ok((id, _)) = message.body().deserialize::<(u32, String)>() {
                     answered.insert(id, Instant::now());
@@ -1669,8 +1744,11 @@ async fn send_notification_dbus(
         5000
     };
     let pressable = !actions.is_empty();
-    proxy
-        .call::<_, _, u32>(
+    let failed = |e: zbus::Error| pocketdesk_core::error::PocketdeskError::Other {
+        detail: format!("D-Bus call failed: {e}"),
+    };
+    let reply = proxy
+        .call_method(
             "Notify",
             &(
                 "Pocketdesk", // app_name
@@ -1684,10 +1762,12 @@ async fn send_notification_dbus(
             ),
         )
         .await
-        .map(|id| (id, pressable))
-        .map_err(|e| pocketdesk_core::error::PocketdeskError::Other {
-            detail: format!("D-Bus call failed: {e}"),
-        })
+        .map_err(failed)?;
+    let id: u32 = reply.body().deserialize().map_err(failed)?;
+    if let Some(server) = reply.header().sender() {
+        remember_server(id, server.to_string());
+    }
+    Ok((id, pressable))
 }
 
 /// Show a phone's notification, known by `tag` so an update replaces it and
@@ -2075,6 +2155,44 @@ mod tests {
         assert_eq!(shown_id("t-bound-0"), None, "the oldest is forgotten");
         assert!(shown_id(&format!("t-bound-{}", MAX_SHOWN + 4)).is_some());
         assert!(shown_ids().lock().unwrap().len() <= MAX_SHOWN);
+        // A restart heard late forgets the old server's ids, not those the
+        // new one gave before it was heard. (Here for the same reason.)
+        #[cfg(target_os = "linux")]
+        {
+            remember_shown("t-old-server", 910_001);
+            remember_server(910_001, ":1.10".into());
+            remember_shown("t-new-server", 910_002);
+            remember_server(910_002, ":1.20".into());
+            let gave = [":1.10".to_string(), ":1.20".to_string()].into();
+            forget_ids_of(&gave, Some(":1.20"));
+            assert_eq!(shown_id("t-old-server"), None);
+            assert_eq!(shown_id("t-new-server"), Some(910_002));
+            // None there when asked, but one gave an id since: it stays.
+            forget_ids_of(&[":1.10".to_string()].into(), None);
+            assert_eq!(shown_id("t-new-server"), Some(910_002));
+            forget_ids_of(&gave, None);
+            assert_eq!(shown_id("t-new-server"), None);
+            // The new server gives an id the old one had given.
+            remember_server(910_003, ":1.10".into());
+            remember_shown("t-old-same-id", 910_003);
+            remember_server(910_003, ":1.20".into());
+            remember_shown("t-new-same-id", 910_003);
+            assert_eq!(shown_id("t-old-same-id"), None);
+            assert_eq!(shown_id("t-new-same-id"), Some(910_003));
+            // One with buttons, no longer among the ids shown, still goes
+            // with the server that gave it.
+            let pressable = Pressable {
+                answers: None,
+                app: "t-buttons".into(),
+            };
+            remember_answerable(920_000, pressable);
+            remember_server(920_000, ":1.30".into());
+            for id in 920_001..=920_002 + 2 * MAX_SHOWN as u32 {
+                remember_server(id, ":1.30".into());
+            }
+            forget_ids_of(&[":1.30".to_string()].into(), None);
+            assert!(answerable_for(920_000).is_none());
+        }
     }
 
     #[test]

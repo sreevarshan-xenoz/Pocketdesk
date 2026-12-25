@@ -4025,3 +4025,24 @@ Compiled and unit-tested; never run against a real desktop or phone.
 - [ ] The same on Hyprland, by window class. (where: linux)
 - [ ] The phone's "Deck follows the program" off: the pages show and change by tap alone. (where: here)
 - [ ] A phone up to 0.9.1 shows all the buttons, as before. (where: here)
+
+## 291. Notifications after the notification server restarts
+
+- [ ] On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
+
+## 292. A received file is in its place before "saved"
+
+- [ ] Send a file from the computer to the phone, into Downloads and into a picked folder: each arrives under its own name, opens from the notification, and the computer's Sent list says it arrived. (where: here)
+- [ ] The same into a folder shared as the phone drive, and with a transfer broken and continued. (where: here)
+- [ ] Delete the pending part (the picked folder's `.part`) as a large file is arriving: the computer's Sent list does not say it arrived. (where: here)
+
+## 293. Power and Run a command, from the phone
+
+Compiled and unit-tested; no action was ever performed. Save open work first.
+
+- [ ] On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: power)
+- [ ] The same on Linux under systemd, from the session menu; Hibernate on a computer with no swap for it says the computer cannot. (where: linux)
+- [ ] With "Lock, sleep, privacy and wake others" off for the phone, Power says it is turned off there. (where: here)
+- [ ] Run a command: with "Run commands" off it says so; on, `echo hello` shows its output and exit code 0, a wrong command its error in red, and one of two minutes (`ping -n 120 127.0.0.1`, `sleep 120`) is stopped at a minute (nothing it started is left in Task Manager), with the session's other controls working meanwhile. (where: here)
+- [ ] Both from away, by the internet road. (where: away)
+- [ ] The new rows in Tamil and Spanish fit the menus at a large font. (where: here)

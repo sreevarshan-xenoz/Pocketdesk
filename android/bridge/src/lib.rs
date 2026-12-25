@@ -222,26 +222,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeIsDisco
     api::is_discovery_active() as jboolean
 }
 
-/// Tailscale availability check: `{"ok": bool}` or `{"error": ...}`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeCheckTailscaleStatus(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
-    let json = envelope(RUNTIME.block_on(api::check_tailscale_status()));
-    to_jstring(&mut env, json)
-}
-
-/// Peer list from Tailscale: `{"ok": [PeerInfoDto, ...]}`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetPeers(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
-    let json = envelope(RUNTIME.block_on(api::get_peers()));
-    to_jstring(&mut env, json)
-}
-
 /// Open the KDE Connect control TCP connection. Returns the new connection
 /// state (Debug formatting) in the envelope.
 #[unsafe(no_mangle)]
@@ -492,17 +472,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePollInc
     to_jstring(&mut env, json)
 }
 
-/// High-level session status as JSON (SessionStatus enum).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSessionStatus(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
-    let status = api::get_session_status();
-    let json = serde_json::to_string(&status).unwrap_or_else(|e| format!(r#"{{"error":"{e}"}}"#));
-    to_jstring(&mut env, json)
-}
-
 /// Whether the computer at `address` shows a phone's ongoing updates as
 /// one card (N4), as it said when last heard.
 #[unsafe(no_mangle)]
@@ -566,39 +535,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetStre
     to_jstring(&mut env, json)
 }
 
-/// Labels of currently trusted server certificates.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeListTrustedPeers(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
-    let peers = api::list_trusted_peers();
-    let json = serde_json::to_string(&peers).unwrap_or_else(|_| "[]".to_string());
-    to_jstring(&mut env, json)
-}
-
-/// Remove a trusted peer by label. Returns `{"ok": bool}`.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeForgetTrustedPeer(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    label: JString<'_>,
-) -> jstring {
-    let label = jstring_to_string(&mut env, &label);
-    let json = envelope(Ok(api::forget_trusted_peer(label)));
-    to_jstring(&mut env, json)
-}
-
-/// Stop the unified v2 connection.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeStopV2(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
-    let json = envelope_unit(RUNTIME.block_on(api::stop_v2()));
-    to_jstring(&mut env, json)
-}
-
 /// Stop the active streaming session.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeStopStreaming(
@@ -629,35 +565,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnect
     let json = envelope_unit(RUNTIME.block_on(api::connect_streaming(
         address,
         port as u16,
-        monitor,
-        codec_caps as u8,
-        pocketdesk_core::streaming::SessionMode::Screen,
-    )));
-    to_jstring(&mut env, json)
-}
-
-/// Connect to the streaming server over the iroh WAN path using a cached
-/// endpoint identity (the `kdeconnect.pocketdesk.endpoint` body JSON learned
-/// from the desktop over the control channel).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectStreamingWan(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    address: JString<'_>,
-    identity_json: JString<'_>,
-    monitor_index: jint,
-    codec_caps: jint,
-) -> jstring {
-    let address = jstring_to_string(&mut env, &address);
-    let identity = jstring_to_string(&mut env, &identity_json);
-    let monitor = if monitor_index < 0 {
-        None
-    } else {
-        Some(monitor_index as u32)
-    };
-    let json = envelope_unit(RUNTIME.block_on(api::connect_streaming_wan(
-        address,
-        identity,
         monitor,
         codec_caps as u8,
         pocketdesk_core::streaming::SessionMode::Screen,
@@ -1106,55 +1013,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetWanI
     to_jstring(&mut env, json)
 }
 
-/// Reconnect a dropped streaming session with backoff state.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeReconnectStreaming(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    address: JString<'_>,
-    port: jint,
-    monitor_index: jint,
-    attempt: jint,
-    codec_caps: jint,
-) -> jstring {
-    let address = jstring_to_string(&mut env, &address);
-    let monitor = if monitor_index < 0 {
-        None
-    } else {
-        Some(monitor_index as u32)
-    };
-    let json = envelope_unit(RUNTIME.block_on(api::reconnect_streaming(
-        address,
-        port as u16,
-        monitor,
-        attempt.max(0) as u32,
-        codec_caps as u8,
-    )));
-    to_jstring(&mut env, json)
-}
-
-/// Reset the reconnection backoff (after a successful manual connect).
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeResetReconnectBackoff(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
-    api::reset_reconnect_backoff();
-}
-
-/// Connect via the v2 multiplexed QUIC protocol.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectV2(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    address: JString<'_>,
-    port: jint,
-) -> jstring {
-    let address = jstring_to_string(&mut env, &address);
-    let json = envelope_unit(RUNTIME.block_on(api::connect_v2(address, port as u16)));
-    to_jstring(&mut env, json)
-}
-
 /// Drain up to 16 encoded H.264 frames as a binary blob for MediaCodec.
 ///
 /// Wire format (all big-endian):
@@ -1548,25 +1406,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendGam
     to_jstring(&mut env, json)
 }
 
-/// Push a local file to the remote device.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFile(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    address: JString<'_>,
-    port: jint,
-    file_path: JString<'_>,
-) -> jstring {
-    let address = jstring_to_string(&mut env, &address);
-    let file_path = jstring_to_string(&mut env, &file_path);
-    let json = envelope_unit(RUNTIME.block_on(cancel::cancellable(api::send_file(
-        address,
-        port as u16,
-        file_path,
-    ))));
-    to_jstring(&mut env, json)
-}
-
 /// Send a file from a file descriptor the caller gives up (F7), naming it by
 /// `source` so a retry continues it (T6a), and, for a file of a folder send,
 /// where it sits (`folder_id`, `folder`, `path_json` a JSON array of names;
@@ -1660,8 +1499,9 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTransfe
 /// Download a file from the desktop into `fd`, which the bridge takes over
 /// (F7b): a browsed `value` path, or an offer id when `is_offer`. With a
 /// `source`, a broken download keeps its part at `location` (the place `fd`
-/// opens) for a retry to continue (T6a). `{"ok": bytes}` or
-/// `{"error": "..."}`.
+/// opens) for a retry to continue (T6a). `place` (a `BooleanSupplier`) puts
+/// the whole file where it is kept, before the desktop hears it is saved.
+/// `{"ok": bytes}` or `{"error": "..."}`.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFile(
@@ -1675,6 +1515,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
     source: JString<'_>,
     name: JString<'_>,
     location: JString<'_>,
+    place: JObject<'_>,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let value = jstring_to_string(&mut env, &value);
@@ -1693,6 +1534,15 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
         name,
         location,
     });
+    // The app's own call, on this thread; one that throws did not place it.
+    let place = || {
+        let placed = env.call_method(&place, "getAsBoolean", "()Z", &[]);
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+            return false;
+        }
+        placed.and_then(|v| v.z()).unwrap_or(false)
+    };
     let json = envelope(
         RUNTIME.block_on(cancel::cancellable(download::fetch_file_fd(
             address,
@@ -1700,6 +1550,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
             target,
             fd,
             resume,
+            place,
         ))),
     );
     to_jstring(&mut env, json)
@@ -2297,19 +2148,6 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetMoni
     to_jstring(&mut env, json)
 }
 
-/// Number of remote monitors.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetMonitorCount(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    address: JString<'_>,
-    port: jint,
-) -> jstring {
-    let address = jstring_to_string(&mut env, &address);
-    let json = envelope(RUNTIME.block_on(api::get_monitor_count(address, port as u16)));
-    to_jstring(&mut env, json)
-}
-
 /// Desktop battery state JSON (`{currentCharge, isCharging}` / `{noBattery}`).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetBattery(
@@ -2688,7 +2526,8 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetWind
     to_jstring(&mut env, json)
 }
 
-/// Send a power command (action strings defined by the server protocol).
+/// Ask for a power action: `{"ok": {action, ok, error?}}`, or `{"ok":
+/// {"silent": true}}` when the computer said nothing.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPowerCommand(
     mut env: JNIEnv<'_>,
@@ -2699,12 +2538,11 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPow
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let action = jstring_to_string(&mut env, &action);
-    let json =
-        envelope_unit(RUNTIME.block_on(api::send_power_command(address, port as u16, action)));
+    let json = envelope(RUNTIME.block_on(api::send_power_command(address, port as u16, action)));
     to_jstring(&mut env, json)
 }
 
-/// Execute a shell command remotely; `{"ok": "<stdout>"}`.
+/// Run a command line on the computer; its answer as `{"ok": {json}}`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeExecuteRemoteCommand(
     mut env: JNIEnv<'_>,
