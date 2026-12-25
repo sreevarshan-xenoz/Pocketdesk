@@ -1378,4 +1378,10 @@
     <string name="kept_refused">El equipo no guarda carpetas de este teléfono: revisa sus ajustes</string>
     <string name="kept_held_many">Borrados retenidos: casi todos los archivos han desaparecido a la vez, parece una tarjeta ausente</string>
     <string name="kept_held_part">Borrados retenidos: no se pudo leer parte de la carpeta</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">Qué hacen las flechas</string>
+    <string name="tv_mode_pointer">Puntero</string>
+    <string name="tv_mode_scroll">Desplazar</string>
+    <string name="tv_mode_keys">Teclas de flecha</string>
+    <string name="tv_hint">Las flechas mueven el puntero. OK hace clic; mantenido, clic derecho. Atrás muestra los controles.</string>
 </resources>

@@ -196,6 +196,9 @@ fun HomeScreen(
     // after add/remove recomposes this screen fresh, and the new last-host
     // ordering must show.
     var hosts by remember { mutableStateOf(HostStore.hosts(context)) }
+    val hasCamera = remember(context) {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+    }
     var autoConnect by remember { mutableStateOf(HostStore.autoConnect(context)) }
     var removing by remember { mutableStateOf<HostStore.Host?>(null) }
     // U3: the card being renamed, and a count that redraws names.
@@ -519,12 +522,19 @@ fun HomeScreen(
                 Spacer(Modifier.height(16.dp))
                 FirstRunExplainer(centered = true)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onScan) {
-                    Text(stringResource(R.string.scan_pairing_code))
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onAdd) {
-                    Text(stringResource(R.string.add_computer))
+                if (hasCamera) {
+                    Button(onClick = onScan) {
+                        Text(stringResource(R.string.scan_pairing_code))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onAdd) {
+                        Text(stringResource(R.string.add_computer))
+                    }
+                } else {
+                    // A TV: the computer by its address, or found on the network.
+                    Button(onClick = onAdd) {
+                        Text(stringResource(R.string.add_computer))
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 GetDesktopAppButton()
@@ -659,8 +669,10 @@ fun HomeScreen(
                     // Wraps: a long label (Tamil's) takes a line of its own
                     // rather than breaking a word per line (U6).
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = onScan) {
-                            Text(stringResource(R.string.scan_pairing_code))
+                        if (hasCamera) {
+                            TextButton(onClick = onScan) {
+                                Text(stringResource(R.string.scan_pairing_code))
+                            }
                         }
                         TextButton(onClick = onAdd) {
                             Text(stringResource(R.string.add_computer))

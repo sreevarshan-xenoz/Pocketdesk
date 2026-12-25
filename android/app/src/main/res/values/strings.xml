@@ -1392,4 +1392,10 @@
     <string name="kept_refused">The computer does not keep folders for this phone: check its Settings</string>
     <string name="kept_held_many">Deletions held: most files are gone at once, which looks like a missing card</string>
     <string name="kept_held_part">Deletions held: part of the folder could not be read</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">What the arrows do</string>
+    <string name="tv_mode_pointer">Pointer</string>
+    <string name="tv_mode_scroll">Scroll</string>
+    <string name="tv_mode_keys">Arrow keys</string>
+    <string name="tv_hint">Arrows move the pointer. OK clicks, held it right-clicks. Back shows the controls.</string>
 </resources>

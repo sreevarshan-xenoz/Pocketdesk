@@ -1367,4 +1367,10 @@
     <string name="kept_refused">இந்த தொலைபேசிக்கான கோப்புறைகளை கணினி வைக்கவில்லை: அதன் அமைப்புகளைப் பார்க்கவும்</string>
     <string name="kept_held_many">நீக்கங்கள் நிறுத்தப்பட்டன: பெரும்பாலான கோப்புகள் ஒரே நேரத்தில் காணவில்லை, அட்டை இல்லாதது போல் தெரிகிறது</string>
     <string name="kept_held_part">நீக்கங்கள் நிறுத்தப்பட்டன: கோப்புறையின் ஒரு பகுதியைப் படிக்க முடியவில்லை</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">அம்புக்குறிகள் செய்வது</string>
+    <string name="tv_mode_pointer">சுட்டி</string>
+    <string name="tv_mode_scroll">உருட்டு</string>
+    <string name="tv_mode_keys">அம்பு விசைகள்</string>
+    <string name="tv_hint">அம்புக்குறிகள் சுட்டியை நகர்த்தும். OK கிளிக் செய்யும்; அழுத்திப் பிடித்தால் வலது கிளிக். பின் பொத்தான் கட்டுப்பாடுகளைக் காட்டும்.</string>
 </resources>

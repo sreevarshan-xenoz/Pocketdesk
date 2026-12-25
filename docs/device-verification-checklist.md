@@ -4141,3 +4141,16 @@ The setup.exe of a release after 0.9.2, on a Windows computer with an NVIDIA car
 - [ ] Settings, "NVIDIA encoder" on and the server started again: `ffmpeg.exe` runs for the video, as in 0.9.2. (where: here)
 - [ ] A laptop with an Intel or AMD card driving the screen and an NVIDIA one beside it: the picture comes, with the server's log saying the frames are read back. (where: other hardware)
 - [ ] An NVIDIA driver too old for it (before 530): the log says why and the session runs through `ffmpeg.exe`. (where: other hardware)
+
+## 303. The app on a TV
+
+An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro.product.cpu.abilist` names arm64-v8a), a release after 0.9.2 installed over adb. No finger, mouse or keyboard: the remote alone.
+
+- [ ] Pocketdesk is in the launcher's apps with its banner, and opens. (where: other hardware)
+- [ ] Home: the arrows reach every button, and the one they are on is plain to see across the room. No "Scan pairing code" is offered. (where: other hardware)
+- [ ] A computer found on the network is added and paired with its PIN, typed with the TV's keyboard. (where: other hardware)
+- [ ] In a session: the first message says what the keys do; a tap of an arrow moves the pointer a little, a held one crosses the screen in about two seconds and stops when let go; OK clicks, held it right-clicks. (where: other hardware)
+- [ ] Back shows the bar with a button chosen, and hides it again. Scroll turns the wheel the way the arrow points; Arrow keys turns a slide and moves in a menu, OK is Enter. (where: other hardware)
+- [ ] The keyboard from the bar types into the computer, and Back leaves it. The session menu opens and is walked with the arrows. Exit ends the session. (where: other hardware)
+- [ ] The computer's server stopped: the arrows reach Retry and Exit. (where: other hardware)
+- [ ] A game controller connected to the TV still plays, and its D-pad does not move the pointer twice. (where: other hardware)

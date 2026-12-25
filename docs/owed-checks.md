@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1545 open items.
+1553 open items.
 
 | Where | Items |
 |---|---|
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 49 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 103 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 111 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -2628,6 +2628,17 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - A laptop with an Intel or AMD card driving the screen and an NVIDIA one beside it: the picture comes, with the server's log saying the frames are read back. (where: other hardware)
 - An NVIDIA driver too old for it (before 530): the log says why and the session runs through `ffmpeg.exe`. (where: other hardware)
+
+**303. The app on a TV**
+
+- Pocketdesk is in the launcher's apps with its banner, and opens. (where: other hardware)
+- Home: the arrows reach every button, and the one they are on is plain to see across the room. No "Scan pairing code" is offered. (where: other hardware)
+- A computer found on the network is added and paired with its PIN, typed with the TV's keyboard. (where: other hardware)
+- In a session: the first message says what the keys do; a tap of an arrow moves the pointer a little, a held one crosses the screen in about two seconds and stops when let go; OK clicks, held it right-clicks. (where: other hardware)
+- Back shows the bar with a button chosen, and hides it again. Scroll turns the wheel the way the arrow points; Arrow keys turns a slide and moves in a menu, OK is Enter. (where: other hardware)
+- The keyboard from the bar types into the computer, and Back leaves it. The session menu opens and is walked with the arrows. Exit ends the session. (where: other hardware)
+- The computer's server stopped: the arrows reach Retry and Exit. (where: other hardware)
+- A game controller connected to the TV still plays, and its D-pad does not move the pointer twice. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 
