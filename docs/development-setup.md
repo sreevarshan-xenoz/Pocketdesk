@@ -155,7 +155,13 @@ as a PPM. The test refuses to run against this process's own session bus.
 
 `extension` (the stock Shell with the Pocketdesk GNOME Shell extension, §283,
 copied to the container user's `~/.local/share/gnome-shell/extensions/` and
-enabled with `gnome-extensions enable` before the Shell starts) lists and lends
+enabled with `gnome-extensions enable` before the Shell starts; the Shell
+needs a system bus too, and with no logind WirePlumber stops at once unless its
+Bluetooth part is turned off, and then no picture comes; a headless
+Shell opens on its overview, which must be closed: set `OverviewActive` of
+`org.gnome.Shell` to false; and it has no mouse or keyboard, so
+`PD_GNOME_RIG=1 scripts/rig_desk_devices.py` must run beside the test, or the
+first click is lost) lists and lends
 as `open` does, and then drives the lent window through the real guard against
 overlapping `wev` windows: a click aimed where another window is on top is
 dropped while the lent window cannot be raised, is sent and lands in the lent

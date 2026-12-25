@@ -48,4 +48,5 @@ gdbus call --session --dest dev.pocketdesk.Windows \
 
 ## Licence
 
-MIT or Apache-2.0, as the rest of Pocketdesk (both are GPL-compatible).
+AGPL-3.0-only, as the rest of Pocketdesk (see LICENSE and NOTICE at the top of
+the repository).

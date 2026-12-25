@@ -2612,7 +2612,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **283. A GNOME computer lends a window to use, through the Pocketdesk GNOME Shell extension (phase 6b of the window handoff)**
 
-- The extension on GNOME 45, 46, 47, 48, 49 and 50 as well as 51: does it load and answer (`Version` is 1), is `Meta.WindowActor`, `global.stage.get_actor_at_pos` and `Main.activateWindow` still what it uses. Disable it: the bus name goes and the other computer's picker is back to the install words. (where: other hardware)
+- The extension on GNOME 45, 47, 48, 49, 50 and 51 (46 ran, above): does it load and answer (`Version` is 1), is `Meta.WindowActor`, `global.stage.get_actor_at_pos` and `Main.activateWindow` still what it uses. Disable it: the bus name goes and the other computer's picker is back to the install words. (where: other hardware)
 
 **289. The 2026-12-24 UI audit, the phone's side**
 

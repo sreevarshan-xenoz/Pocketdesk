@@ -405,8 +405,9 @@ fn cover_app() -> String {
     std::env::var("PD_GNOME_RIG_COVER_APP").unwrap_or_else(|_| "wev".to_string())
 }
 
-/// The last `surface_x: .., surface_y: ..` place in a `wev` log (its `enter`
-/// and `motion` lines), in the window's own coordinates.
+/// The last place in a `wev` log, in the window's own coordinates: a
+/// `surface_x: 1.0, surface_y: 2.0` in newer ones, `x, y: 1.0, 2.0` in 1.0.0
+/// (its `enter` and `motion` lines).
 fn last_surface_point(path: &str) -> Option<(f64, f64)> {
     let log = std::fs::read_to_string(path).ok()?;
     log.lines().rev().find_map(|line| {
@@ -417,7 +418,15 @@ fn last_surface_point(path: &str) -> Option<(f64, f64)> {
                 .unwrap_or(rest.len());
             rest[..end].parse().ok()
         };
-        Some((number("surface_x: ")?, number("surface_y: ")?))
+        let pair = || -> Option<(f64, f64)> {
+            let (_, rest) = line.split_once("y: ")?;
+            let (x, y) = rest.split_once(", ")?;
+            let y = y.split([',', ' ', ';']).next()?;
+            Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+        };
+        number("surface_x: ")
+            .zip(number("surface_y: "))
+            .or_else(pair)
     })
 }
 

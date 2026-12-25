@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 //
 // Pocketdesk windows: a GNOME Shell extension that answers four questions
 // about this desktop's windows on the session bus, and nothing else.
