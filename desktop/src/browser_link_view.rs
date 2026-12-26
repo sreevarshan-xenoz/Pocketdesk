@@ -107,13 +107,18 @@ impl BrowserLinkCard {
             return;
         };
         let answer = self.status.as_ref().filter(|s| s.request == asked.id);
+        let over = answer.is_none() && wire::take_over(state_dir, &asked.id);
         let done = if asked.start {
             answer.is_some()
         } else {
             self.status.is_none() && !wire::is_waiting(state_dir, &asked.id)
         };
-        if done {
-            self.error = answer.and_then(|s| s.error.clone());
+        if done || over {
+            self.error = if over && asked.start {
+                Some(wire::REPLACED.into())
+            } else {
+                answer.and_then(|s| s.error.clone())
+            };
         } else if asked.at.elapsed() >= ANSWER_WITHIN {
             self.error = Some("The server did not answer.".into());
         } else {
@@ -397,6 +402,31 @@ mod tests {
             }]
         ));
         assert!(ui.query_by_label(&status.urls[0]).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Another ask took the link's place before its address was seen.
+    #[test]
+    fn a_link_ended_before_it_was_shown_says_so() {
+        let dir = std::env::temp_dir().join(format!("pd-blink-over-{}", std::process::id()));
+        let start = Action::Start {
+            files: Vec::new(),
+            receive: true,
+            minutes: 10,
+        };
+        let mut card = BrowserLinkCard::default();
+        for (action, why) in [
+            (start, Some(wire::REPLACED.to_string())),
+            (Action::Stop, None),
+        ] {
+            assert!(card.ask(&dir, action, 100));
+            card.answered(&dir);
+            let id = card.asked.as_ref().expect("not answered yet").id.clone();
+            wire::note_over(&dir, &id);
+            card.answered(&dir);
+            assert!(card.asked.is_none());
+            assert_eq!(card.error, why);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

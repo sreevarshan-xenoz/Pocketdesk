@@ -714,37 +714,45 @@ pub async fn run() {
         crate::inbox::wait_at_most(BROWSER_LINK_DIR, TICK, TICK).await;
         let now = pocketdesk_core::local::pin::now_unix();
         let on = crate::events::current_config().browser_link;
-        for request in wire::take_all(&dir, now) {
+        let mut asks = wire::take_all(&dir, now);
+        // Only the last of several counts; each other asker is told.
+        let last_ask = asks.pop();
+        for earlier in &asks {
+            wire::note_over(&dir, &earlier.id);
+        }
+        if let Some(request) = last_ask {
             if let Some(last) = active.take() {
+                wire::note_over(&dir, &last.request);
                 last.end(true);
                 tracing::info!("The browser link ended");
             }
             wire::clear_status(&dir);
-            let Action::Start {
+            if let Action::Start {
                 files,
                 receive,
                 minutes,
             } = request.action
-            else {
-                continue;
-            };
-            let started = if on {
-                Active::start(&dir, &request.id, &files, receive, minutes, now).await
+            {
+                let started = if on {
+                    Active::start(&dir, &request.id, &files, receive, minutes, now).await
+                } else {
+                    Err("Links for a browser are turned off in Settings.".into())
+                };
+                match started {
+                    Ok(started) => {
+                        tracing::info!(
+                            "A browser link is on for {minutes} minutes ({} files, takes files: {receive})",
+                            started.link.files.len()
+                        );
+                        active = Some(started);
+                    }
+                    Err(why) => {
+                        tracing::info!("No browser link: {why}");
+                        let _ = wire::write_status(&dir, &Status::failed(&request.id, why, now));
+                    }
+                }
             } else {
-                Err("Links for a browser are turned off in Settings.".into())
-            };
-            match started {
-                Ok(started) => {
-                    tracing::info!(
-                        "A browser link is on for {minutes} minutes ({} files, takes files: {receive})",
-                        started.link.files.len()
-                    );
-                    active = Some(started);
-                }
-                Err(why) => {
-                    tracing::info!("No browser link: {why}");
-                    let _ = wire::write_status(&dir, &Status::failed(&request.id, why, now));
-                }
+                wire::note_over(&dir, &request.id);
             }
         }
         if active

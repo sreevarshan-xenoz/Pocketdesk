@@ -29,6 +29,9 @@ pub const REQUEST_TTL_SECS: u64 = 60;
 /// runs (it rewrites one every few seconds while a link is on).
 pub const STATUS_FRESH_SECS: u64 = 15;
 
+/// What the asker of a link ended by a later ask is told.
+pub const REPLACED: &str = "The link ended at once: another was asked for, or it was stopped.";
+
 /// What the owner asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -88,7 +91,7 @@ pub fn request(state_dir: &Path, request: &Request) -> io::Result<()> {
 
 /// Take every waiting ask, oldest first (the server's side). Each file is
 /// removed once read; a stale or unreadable one is dropped, and so is one
-/// whose writer ended half way.
+/// whose writer ended half way, and a [`note_over`] nobody read.
 pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
     let Ok(entries) = std::fs::read_dir(state_dir.join(BROWSER_LINK_DIR)) else {
         return Vec::new();
@@ -98,7 +101,7 @@ pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
         .filter_map(|entry| {
             let path = entry.path();
             let Some(stem) = path.file_name()?.to_str()?.strip_suffix(".json") else {
-                // A temporary file is one being written, unless it is old.
+                // One being written or not yet read, unless it is old.
                 let age = entry.metadata().ok()?.modified().ok()?.elapsed().ok()?;
                 if age.as_secs() > REQUEST_TTL_SECS {
                     let _ = std::fs::remove_file(&path);
@@ -115,6 +118,24 @@ pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
         .collect();
     taken.sort_by_key(|r| (r.created_unix, r.created_nanos));
     taken
+}
+
+/// Say that the ask `id` is over: a stop done, or a link ended by a later
+/// ask, perhaps before its asker saw the address (the server's side). The
+/// word goes with the asker's look, or after a while ([`take_all`]).
+pub fn note_over(state_dir: &Path, id: &str) {
+    if is_valid_id(id) {
+        let _ = std::fs::write(over_file(state_dir, id), "");
+    }
+}
+
+/// Whether the server said that the ask `id` is over; said once.
+pub fn take_over(state_dir: &Path, id: &str) -> bool {
+    is_valid_id(id) && std::fs::remove_file(over_file(state_dir, id)).is_ok()
+}
+
+fn over_file(state_dir: &Path, id: &str) -> PathBuf {
+    state_dir.join(BROWSER_LINK_DIR).join(format!("{id}.over"))
 }
 
 /// Whether the ask `id` still waits for the server.
@@ -255,6 +276,12 @@ mod tests {
         drop(file);
         assert_eq!(take_all(&dir, 101), vec![]);
         assert!(!half.exists());
+        // The word that an ask is over is no ask, and is read once.
+        assert!(!take_over(&dir, "z"));
+        note_over(&dir, "z");
+        assert_eq!(take_all(&dir, 101), vec![]);
+        assert!(take_over(&dir, "z"));
+        assert!(!take_over(&dir, "z"));
         let mut bad = Request::new(Action::Stop, 100);
         bad.id = "../x".into();
         assert!(request(&dir, &bad).is_err());

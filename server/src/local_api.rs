@@ -1559,8 +1559,10 @@ pub fn run_browser_link(
         std::thread::sleep(std::time::Duration::from_millis(100));
         let status = link::read_status(&dir);
         if stop {
-            // Ended: the ask was taken, and nothing is on.
-            if !link::is_waiting(&dir, &request.id) && status.is_none() {
+            // Ended: the server said so, or took the ask and nothing is on.
+            if link::take_over(&dir, &request.id)
+                || (!link::is_waiting(&dir, &request.id) && status.is_none())
+            {
                 if as_json {
                     print(&versioned(json!({ "on": false })));
                 } else {
@@ -1572,6 +1574,9 @@ pub fn run_browser_link(
         }
         // Until then an earlier link's.
         let Some(status) = status.filter(|s| s.request == request.id) else {
+            if link::take_over(&dir, &request.id) {
+                return say(link::REPLACED, exit::FAILED);
+            }
             continue;
         };
         if let Some(why) = &status.error {
