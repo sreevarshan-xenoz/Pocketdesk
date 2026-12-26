@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1578 open items.
+1583 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 193 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 197 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 49 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 113 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 114 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -403,6 +403,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A deck button does its action and says so. (where: here)
 - The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
 - Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)
+
+**308. The phone's Settings in pages**
+
+- Settings opens on the list of topics; each opens its page, Back and the arrow come back to the list where it was, then Home. (where: here)
+- "ring" typed in the search finds rows of several topics under their names; Back empties it. (where: here)
+- "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
+- TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -2682,6 +2689,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **306. Files taken with Quick Share**
 
 - A Samsung phone, and Windows' own Quick Share app, as the sender. (where: other hardware)
+
+**308. The phone's Settings in pages**
+
+- On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 

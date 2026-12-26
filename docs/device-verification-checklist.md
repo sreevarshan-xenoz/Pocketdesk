@@ -4193,3 +4193,11 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] A deck button does its action and says so. (where: here)
 - [ ] The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
 - [ ] Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)
+
+## 308. The phone's Settings in pages
+
+- [ ] Settings opens on the list of topics; each opens its page, Back and the arrow come back to the list where it was, then Home. (where: here)
+- [ ] "ring" typed in the search finds rows of several topics under their names; Back empties it. (where: here)
+- [ ] "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
+- [ ] TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
+- [ ] On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
