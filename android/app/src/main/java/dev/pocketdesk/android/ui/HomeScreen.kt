@@ -1,6 +1,7 @@
 package dev.pocketdesk.android.ui
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CardDefaults
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,9 +60,6 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -210,6 +210,7 @@ fun HomeScreen(
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
     // The desk panel comes back after a turn of the phone on its stand.
     var dockFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var filesFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var powerFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var commandFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var peekFor by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -516,12 +517,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LlIcon(
-                    LlIcons.Desktop,
-                    null,
-                    size = 72.dp,
-                    tint = MaterialTheme.colorScheme.primaryContainer,
-                )
+                IconPlate(LlIcons.Desktop, size = 96.dp)
                 Spacer(Modifier.height(16.dp))
                 FirstRunExplainer(centered = true)
                 Spacer(Modifier.height(16.dp))
@@ -658,6 +654,7 @@ fun HomeScreen(
                         onRename = { renaming = host },
                         onHistory = { historyFor = host },
                         onDeck = { deckFor = host },
+                        onFiles = { filesFor = host },
                         onState = { stateFor = host },
                         onPower = { powerFor = host },
                         onCommand = { commandFor = host },
@@ -902,6 +899,16 @@ fun HomeScreen(
         )
     }
 
+    // The computer's files, with no session.
+    filesFor?.let { host ->
+        RemoteFilesSheet(
+            address = host.address,
+            controlPort = host.controlPort,
+            inSession = false,
+            onDismiss = { filesFor = null },
+        )
+    }
+
     powerFor?.let { host ->
         PowerDialog(
             name = HostStore.shownName(context, host.address),
@@ -1083,9 +1090,9 @@ private fun GetDesktopAppButton() {
 }
 
 /**
- * A saved computer (U4): its name with a status line under it, a filled
- * Connect with Remote and Show screen beside it, and the rest in a menu,
- * Remove last. The whole card still connects, and says so to TalkBack.
+ * A saved computer (U4): its name with how it is reached under it, a wide
+ * Connect, a row of icons for what people open most, and the rest in a
+ * menu, Remove last. The whole card still connects, and says so to TalkBack.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1115,6 +1122,7 @@ private fun HostCard(
     onRename: () -> Unit,
     onHistory: () -> Unit,
     onDeck: () -> Unit,
+    onFiles: () -> Unit,
     onState: () -> Unit,
     onPower: () -> Unit,
     onCommand: () -> Unit,
@@ -1137,11 +1145,16 @@ private fun HostCard(
             .clickable(onClickLabel = connectLabel, onClick = onConnect),
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
+            val parts = HostStatus.parts(host, name != null, online, paired, isAuto, unpairedByIt, lastUsed, bluetooth)
+            val reach = HostStatus.reach(parts)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f).padding(top = 4.dp)) {
+                IconPlate(LlIcons.Desktop, size = 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f).padding(vertical = 4.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
+                    ReachLine(reach)
                     Text(
-                        statusLine(HostStatus.parts(host, name != null, online, paired, isAuto, unpairedByIt, lastUsed, bluetooth), now),
+                        statusLine(parts - listOfNotNull(reach).toSet(), now),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1180,10 +1193,9 @@ private fun HostCard(
                                 CardMenu.Action.WAKE -> onWake()
                                 CardMenu.Action.PEEK -> onPeek()
                                 CardMenu.Action.SOUND -> onSound()
-                                CardMenu.Action.DECK -> onDeck()
                                 CardMenu.Action.STATE -> onState()
-                                CardMenu.Action.POWER -> onPower()
                                 CardMenu.Action.COMMAND -> onCommand()
+                                CardMenu.Action.CAST -> onCast()
                                 CardMenu.Action.CAMERA -> onCamera()
                                 CardMenu.Action.PHONE_SOUND -> onPhoneSound()
                                 CardMenu.Action.EARLIER_COPY -> onHistory()
@@ -1272,55 +1284,73 @@ private fun HostCard(
                         .padding(top = 4.dp, end = 12.dp),
                 )
             }
-            val buttons = HostStatus.buttons(paired, unpairedByIt)
-            val labels = buttons.map { button ->
+            val (wide, others) = HostStatus.buttons(paired, unpairedByIt).partition {
+                it == HostStatus.Button.CONNECT || it == HostStatus.Button.PAIR_AGAIN || it == HostStatus.Button.REMOVE
+            }
+            wide.forEachIndexed { i, button ->
+                val full = Modifier.fillMaxWidth().padding(top = if (i == 0) 12.dp else 0.dp, end = 12.dp)
                 when (button) {
-                    HostStatus.Button.CONNECT -> connectLabel
-                    HostStatus.Button.REMOTE -> stringResource(R.string.remote_button)
-                    HostStatus.Button.CAST -> stringResource(R.string.cast_button)
-                    HostStatus.Button.PAIR_AGAIN -> stringResource(R.string.repair_pairing)
-                    HostStatus.Button.REMOVE -> stringResource(R.string.remove_host)
+                    HostStatus.Button.REMOVE ->
+                        OutlinedButton(onClick = onRemove, modifier = full) { Text(stringResource(R.string.remove_host)) }
+                    // The computer unpaired this phone: its next steps on the card.
+                    HostStatus.Button.PAIR_AGAIN ->
+                        Button(onClick = onPairAgain, modifier = full) { Text(stringResource(R.string.repair_pairing)) }
+                    else -> Button(onClick = onConnect, modifier = full) { Text(connectLabel) }
                 }
             }
-            val measurer = rememberTextMeasurer()
-            val labelStyle = MaterialTheme.typography.labelLarge
-            val density = LocalDensity.current
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, end = 12.dp),
-            ) {
-                // Narrower than Material's 24 dp sides, so the three fit one row
-                // on a 360 dp phone (UX1: at 16 dp "Show screen" wrapped to a
-                // second row, cut off at the fold), and narrower still when
-                // only that fits (review N7: Spanish's wrapped at 12 dp).
-                val side = remember(labels, labelStyle, maxWidth, density) {
-                    val widths = labels.map {
-                        with(density) { measurer.measure(it, labelStyle).size.width.toDp().value }
-                    }
-                    CardButtonFit.sideDp(widths, maxWidth.value)
-                }
-                val pad = PaddingValues(horizontal = side.dp, vertical = 8.dp)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    buttons.forEachIndexed { i, button ->
-                        val label = labels[i]
-                        when (button) {
-                            HostStatus.Button.CONNECT -> Button(onClick = onConnect, contentPadding = pad) { Text(label) }
+            if (others.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp)) {
+                    others.forEach { button ->
+                        val (icon, label, run) = when (button) {
                             // The phone as a remote (T10i): trackpad and keys, no picture.
-                            HostStatus.Button.REMOTE -> OutlinedButton(onClick = onRemote, contentPadding = pad) { Text(label) }
-                            // This phone's screen on the computer (T10k).
-                            HostStatus.Button.CAST -> OutlinedButton(onClick = onCast, contentPadding = pad) { Text(label) }
-                            // The computer unpaired this phone: its next steps on the card.
-                            HostStatus.Button.PAIR_AGAIN -> Button(onClick = onPairAgain, contentPadding = pad) { Text(label) }
-                            HostStatus.Button.REMOVE -> OutlinedButton(onClick = onRemove, contentPadding = pad) { Text(label) }
+                            HostStatus.Button.REMOTE -> Triple(LlIcons.Mouse, R.string.remote_button, onRemote)
+                            HostStatus.Button.DECK -> Triple(LlIcons.Grid, R.string.card_deck, onDeck)
+                            HostStatus.Button.FILES -> Triple(LlIcons.Folder, R.string.card_files, onFiles)
+                            else -> Triple(LlIcons.Power, R.string.power_menu, onPower)
                         }
+                        CardShortcut(icon, stringResource(label), run, Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
+}
+
+/** How the computer is reached now, with a dot; without one, that it is not seen on this network. */
+@Composable
+private fun ReachLine(reach: HostStatus.Part?) {
+    val color = if (reach == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(
+                when (reach) {
+                    HostStatus.Part.OnThisNetwork -> R.string.found_on_network
+                    HostStatus.Part.OverBluetooth -> R.string.status_bluetooth
+                    else -> R.string.status_not_seen
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (reach == null) MaterialTheme.colorScheme.onSurfaceVariant else color,
+        )
+    }
+}
+
+/** What people open most on a computer: an icon over its name, one button for TalkBack. */
+@Composable
+private fun CardShortcut(icon: LlGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LlIcon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(4.dp))
+        // More lines at a large text: the shortcuts share the width evenly.
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 3)
     }
 }
 
@@ -1347,10 +1377,9 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.WAKE -> R.string.wake
     CardMenu.Action.PEEK -> R.string.card_peek
     CardMenu.Action.SOUND -> R.string.sound_button
-    CardMenu.Action.DECK -> R.string.card_deck
     CardMenu.Action.STATE -> R.string.card_state
-    CardMenu.Action.POWER -> R.string.power_menu
     CardMenu.Action.COMMAND -> R.string.command_menu
+    CardMenu.Action.CAST -> R.string.cast_button
     CardMenu.Action.CAMERA -> R.string.card_show_camera
     CardMenu.Action.PHONE_SOUND -> R.string.card_phone_sound
     CardMenu.Action.EARLIER_COPY -> R.string.card_send_earlier_copy
@@ -1363,10 +1392,9 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.REMOVE -> R.string.remove_host
 }
 
-/** The card's status line: [HostStatus]'s parts in words, "On this network" or "Over Bluetooth" in the accent colour. */
+/** The card's small line: [HostStatus]'s parts in words, but for how it is reached ([ReachLine]). */
 @Composable
 private fun statusLine(parts: List<HostStatus.Part>, now: Long): AnnotatedString {
-    val accent = MaterialTheme.colorScheme.primary
     val error = MaterialTheme.colorScheme.error
     val words = parts.map { part ->
         when (part) {
@@ -1390,9 +1418,7 @@ private fun statusLine(parts: List<HostStatus.Part>, now: Long): AnnotatedString
     return buildAnnotatedString {
         parts.forEachIndexed { i, part ->
             if (i > 0) append(" · ")
-            if (part == HostStatus.Part.OnThisNetwork || part == HostStatus.Part.OverBluetooth) {
-                withStyle(SpanStyle(color = accent)) { append(words[i]) }
-            } else if (part == HostStatus.Part.UnpairedByIt) {
+            if (part == HostStatus.Part.UnpairedByIt) {
                 withStyle(SpanStyle(color = error)) { append(words[i]) }
             } else {
                 append(words[i])

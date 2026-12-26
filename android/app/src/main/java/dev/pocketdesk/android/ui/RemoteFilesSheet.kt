@@ -80,13 +80,22 @@ fun parseRemoteFolder(json: String): RemoteFolder {
 }
 
 /**
- * The computer's home folder, browsed from the session (F7b). Folders open
+ * The computer's home folder, browsed from the session (F7b) or Home. Folders open
  * in place, Up goes back, and a file is downloaded to Downloads/Pocketdesk
  * after a confirm that shows its size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
+fun RemoteFilesSheet(
+    address: String,
+    controlPort: Int,
+    /**
+     * A whole folder is offered by the computer file by file, and only a
+     * session takes the offers: from Home there is no such row.
+     */
+    inSession: Boolean = true,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     // "" is the home folder.
     var path by remember { mutableStateOf("") }
@@ -151,7 +160,7 @@ fun RemoteFilesSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
                     modifier = Modifier.clickable { path = parent },
                 )
             }
-            folder?.takeIf(RemoteFiles::canDownloadWhole)?.let { here ->
+            folder?.takeIf { inSession && RemoteFiles.canDownloadWhole(it) }?.let { here ->
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.files_download_folder)) },
                     supportingContent = { Text(stringResource(R.string.files_download_folder_summary)) },

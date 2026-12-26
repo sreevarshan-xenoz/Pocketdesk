@@ -8,6 +8,7 @@
     <string name="host_address_example">Por ejemplo, 192.168.1.20 o mipc.local</string>
     <string name="home_subtitle">Tus equipos guardados</string>
     <string name="found_on_network">En esta red</string>
+    <string name="status_not_seen">No se ve en esta red</string>
     <string name="saved_computers">Guardados</string>
     <string name="found_subtitle">%1$s · sin verificar hasta emparejar; toca para conectar</string>
     <string name="found_confirm_title">¿Conectar con este equipo?</string>
@@ -1068,6 +1069,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Enviar desde el historial del portapapeles</string>
     <string name="card_deck">Botonera</string>
+    <string name="card_files">Archivos</string>
     <string name="deck_dock">Panel de escritorio, para un soporte</string>
     <string name="dock_close">Cerrar el panel de escritorio</string>
     <string name="row_deck">Botonera</string>

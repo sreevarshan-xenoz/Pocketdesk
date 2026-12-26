@@ -4201,3 +4201,11 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
 - [ ] TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
 - [ ] On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
+
+## 309. Home's cards with shortcuts
+
+- [ ] A computer at home shows "On this network" with a coloured dot; turned off, or with the phone on mobile data, "Not seen on this network", and Connect still works away from home. (where: here)
+- [ ] Remote, Deck, Files and Power open from the card, with no session. (where: here)
+- [ ] Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
+- [ ] Show screen from the card's menu puts the phone's screen on the computer. (where: here)
+- [ ] TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)

@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1583 open items.
+1588 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 197 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 202 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
 | A phone with a SIM | 42 |
@@ -410,6 +410,14 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - "ring" typed in the search finds rows of several topics under their names; Back empties it. (where: here)
 - "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
 - TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
+
+**309. Home's cards with shortcuts**
+
+- A computer at home shows "On this network" with a coloured dot; turned off, or with the phone on mobile data, "Not seen on this network", and Connect still works away from home. (where: here)
+- Remote, Deck, Files and Power open from the card, with no session. (where: here)
+- Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
+- Show screen from the card's menu puts the phone's screen on the computer. (where: here)
+- TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

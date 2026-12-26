@@ -17,6 +17,7 @@
     <string name="host_address_example">For example 192.168.1.20 or mypc.local</string>
     <string name="home_subtitle">Your saved computers</string>
     <string name="found_on_network">On this network</string>
+    <string name="status_not_seen">Not seen on this network</string>
     <string name="saved_computers">Saved</string>
     <string name="found_subtitle">%1$s · unverified until you pair; tap to connect</string>
     <string name="found_confirm_title">Connect to this computer?</string>
@@ -1069,6 +1070,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Send from clipboard history</string>
     <string name="card_deck">Deck</string>
+    <string name="card_files">Files</string>
     <string name="deck_dock">Desk panel, for a stand</string>
     <string name="dock_close">Close the desk panel</string>
     <string name="row_deck">Deck</string>

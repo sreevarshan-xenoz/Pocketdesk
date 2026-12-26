@@ -8,6 +8,7 @@
     <string name="host_address_example">எ.கா. 192.168.1.20 அல்லது mypc.local</string>
     <string name="home_subtitle">உங்கள் சேமித்த கணினிகள்</string>
     <string name="found_on_network">இந்த நெட்வொர்க்கில்</string>
+    <string name="status_not_seen">இந்த நெட்வொர்க்கில் காணப்படவில்லை</string>
     <string name="saved_computers">சேமித்தவை</string>
     <string name="found_subtitle">%1$s · இணைக்கும் வரை சரிபார்க்கப்படவில்லை; இணைக்கத் தட்டவும்</string>
     <string name="found_confirm_title">இந்தக் கணினியுடன் இணைக்கவா?</string>
@@ -1058,6 +1059,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">கிளிப்போர்டு வரலாற்றிலிருந்து அனுப்பு</string>
     <string name="card_deck">பொத்தான் பலகை</string>
+    <string name="card_files">கோப்புகள்</string>
     <string name="deck_dock">மேசைப் பலகம் (தாங்கியில் வைக்க)</string>
     <string name="dock_close">மேசைப் பலகத்தை மூடு</string>
     <string name="row_deck">பொத்தான் பலகை</string>
