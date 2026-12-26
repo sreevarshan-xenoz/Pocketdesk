@@ -52,6 +52,9 @@ object LlIcons {
     val Lan = LlGlyph(R.drawable.ic_ll_lan)
     val Lock = LlGlyph(R.drawable.ic_ll_lock)
     val Power = LlGlyph(R.drawable.ic_ll_power)
+    val Restart = LlGlyph(R.drawable.ic_ll_refresh)
+    /** Hibernate: off, with everything kept. */
+    val Snowflake = LlGlyph(R.drawable.ic_ll_snowflake)
     val Terminal = LlGlyph(R.drawable.ic_ll_terminal)
     val Volume = LlGlyph(R.drawable.ic_ll_volume)
     val Mic = LlGlyph(R.drawable.ic_ll_mic)
