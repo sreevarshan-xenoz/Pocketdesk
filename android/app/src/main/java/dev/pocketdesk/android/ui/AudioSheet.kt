@@ -5,9 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -305,27 +309,23 @@ fun AudioControlSheet(
                             },
                         )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(stringResource(R.string.mute), style = MaterialTheme.typography.bodyMedium)
-                            Switch(
-                                checked = s.muted,
-                                onCheckedChange = { m ->
+                            // The whole row is the switch, and one stop for TalkBack.
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = s.muted, role = Role.Switch) { m ->
                                     clearError()
                                     scope.launch {
-                                        if (
-                                            call(
-                                                JSONObject()
-                                                    .put("action", "setMuted")
-                                                    .put("muted", m),
-                                            ) != null
-                                        ) {
+                                        if (call(JSONObject().put("action", "setMuted").put("muted", m)) != null) {
                                             refreshAll()
                                         }
                                     }
-                                },
-                            )
+                                }
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.mute), style = MaterialTheme.typography.bodyLarge)
+                            Switch(checked = s.muted, onCheckedChange = null)
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         Text(
@@ -369,24 +369,14 @@ fun AudioControlSheet(
                                         null
                                     },
                                     leadingContent = { LlIcon(LlIcons.Volume, null) },
-                                    trailingContent = {
-                                        RadioButton(
-                                            selected = sink.isDefault,
-                                            onClick = {
-                                                clearError()
-                                                scope.launch {
-                                                    if (
-                                                        call(
-                                                            JSONObject()
-                                                                .put("action", "selectSink")
-                                                                .put("name", sink.name),
-                                                        ) != null
-                                                    ) {
-                                                        refreshAll()
-                                                    }
-                                                }
-                                            },
-                                        )
+                                    trailingContent = { RadioButton(selected = sink.isDefault, onClick = null) },
+                                    modifier = Modifier.selectable(selected = sink.isDefault, role = Role.RadioButton) {
+                                        clearError()
+                                        scope.launch {
+                                            if (call(JSONObject().put("action", "selectSink").put("name", sink.name)) != null) {
+                                                refreshAll()
+                                            }
+                                        }
                                     },
                                 )
                                 HorizontalDivider()
