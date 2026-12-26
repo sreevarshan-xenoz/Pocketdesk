@@ -120,6 +120,7 @@ fun CommandSheet(address: String, controlPort: Int, computer: String, onDismiss:
             ) { Text(stringResource(R.string.tasks_run)) }
             if (Prefs.terminal(context)) {
                 ListItem(
+                    colors = onSheet(),
                     headlineContent = { Text(stringResource(R.string.terminal_open)) },
                     supportingContent = { Text(stringResource(R.string.terminal_open_summary)) },
                     leadingContent = { LlIcon(LlIcons.Terminal, null) },

@@ -99,6 +99,7 @@ fun MonitorPickerSheet(
                 modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).titled(),
             )
             ListItem(
+                colors = onSheet(),
                 headlineContent = {
                     Text(stringResource(R.string.auto_primary), style = MaterialTheme.typography.bodyLarge)
                 },
@@ -109,6 +110,7 @@ fun MonitorPickerSheet(
             // A second screen at this phone's shape (T10j).
             if (onAddScreen != null) {
                 ListItem(
+                    colors = onSheet(),
                     headlineContent = {
                         Text(stringResource(R.string.add_phone_screen), style = MaterialTheme.typography.bodyLarge)
                     },
@@ -143,6 +145,7 @@ fun MonitorPickerSheet(
                     items(monitors!!, key = { it.index }) { m ->
                         val picked = m.index == selected
                         ListItem(
+                            colors = onSheet(),
                             headlineContent = {
                                 Text(
                                     m.name,

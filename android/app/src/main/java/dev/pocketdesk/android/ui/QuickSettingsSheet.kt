@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -287,7 +285,7 @@ private fun ChoiceList(options: List<String>, selected: Int, onSelect: (Int) -> 
             ListItem(
                 headlineContent = { Text(option, style = MaterialTheme.typography.bodyLarge) },
                 leadingContent = { RadioButton(selected = i == selected, onClick = null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                colors = onSheet(),
                 modifier = Modifier.selectable(selected = i == selected, role = Role.RadioButton) { onSelect(i) },
             )
         }
@@ -301,7 +299,7 @@ private fun ToggleRow(icon: LlGlyph, label: String, checked: Boolean, onToggle: 
         headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge) },
         leadingContent = { LlIcon(icon, null) },
         // The sheet's own colour: the list's default painted bands across it.
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        colors = onSheet(),
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onToggle),
     )
@@ -314,7 +312,7 @@ private fun OpenRow(icon: LlGlyph, label: String, value: String?, onClick: () ->
         headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge) },
         leadingContent = { LlIcon(icon, null) },
         // The sheet's own colour: the list's default painted bands across it.
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        colors = onSheet(),
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (value != null) {
@@ -341,7 +339,7 @@ private fun ActionRow(icon: LlGlyph, label: String, onClick: () -> Unit) {
         headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge) },
         leadingContent = { LlIcon(icon, null) },
         // The sheet's own colour: the list's default painted bands across it.
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        colors = onSheet(),
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }

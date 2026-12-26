@@ -19,6 +19,14 @@ object ChoiceFit {
     fun fits(segmentWidthPx: Float, wordWidthsPx: List<Float>): Boolean =
         segmentWidthPx > 0f && wordWidthsPx.all { it <= segmentWidthPx }
 
+    /**
+     * How many of [count] buttons stand side by side in a row [rowPx] wide,
+     * each with [sidesPx] of its own at its sides: all, else half, else one,
+     * the most whose share holds every word of their names.
+     */
+    fun perRow(count: Int, rowPx: Float, sidesPx: Float, wordWidthsPx: List<Float>): Int =
+        listOf(count, (count + 1) / 2, 1).first { it <= 1 || fits(rowPx / it - sidesPx, wordWidthsPx) }
+
     /** How a row of choices is drawn. */
     enum class Layout {
         /** Each choice on one line, the chosen one with a check. */

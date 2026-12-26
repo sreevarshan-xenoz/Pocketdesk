@@ -50,6 +50,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.ui.theme.PocketdeskTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -124,36 +125,38 @@ fun DockScreen(address: String, controlPort: Int, computer: String, onDismiss: (
             }
         }
         val (x, y) = Dock.shift(now / 60_000L)
-        CompositionLocalProvider(LocalContentColor provides Color(0xFFD5D9DF)) {
-            Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
-                BoxWithConstraints(Modifier.fillMaxSize().offset(x.dp, y.dp).padding(16.dp)) {
-                    val wide = maxWidth > maxHeight
-                    val glance: @Composable (Modifier) -> Unit = {
-                        Column(it, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Clock(now, computer)
-                            DockState(address, controlPort)
-                            DockMedia(address, controlPort)
+        PocketdeskTheme(alwaysDark = true) {
+            CompositionLocalProvider(LocalContentColor provides Color(0xFFD5D9DF)) {
+                Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    BoxWithConstraints(Modifier.fillMaxSize().offset(x.dp, y.dp).padding(16.dp)) {
+                        val wide = maxWidth > maxHeight
+                        val glance: @Composable (Modifier) -> Unit = {
+                            Column(it, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Clock(now, computer)
+                                DockState(address, controlPort)
+                                DockMedia(address, controlPort)
+                            }
                         }
-                    }
-                    if (wide) {
-                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            glance(Modifier.weight(1f).verticalScroll(rememberScrollState()))
-                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 20.dp)) {
+                        if (wide) {
+                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                glance(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 20.dp)) {
+                                    DeckPane(address, controlPort)
+                                }
+                            }
+                        } else {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(24.dp),
+                            ) {
+                                glance(Modifier.fillMaxWidth())
                                 DeckPane(address, controlPort)
                             }
                         }
-                    } else {
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-                            glance(Modifier.fillMaxWidth())
-                            DeckPane(address, controlPort)
-                        }
                     }
-                }
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd)) {
-                    LlIcon(LlIcons.Close, stringResource(R.string.dock_close))
+                    IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd)) {
+                        LlIcon(LlIcons.Close, stringResource(R.string.dock_close))
+                    }
                 }
             }
         }

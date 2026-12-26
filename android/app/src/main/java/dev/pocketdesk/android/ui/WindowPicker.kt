@@ -154,6 +154,7 @@ fun WindowPickerSheet(
                 modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).titled(),
             )
             ListItem(
+                colors = onSheet(),
                 headlineContent = {
                     Text(stringResource(R.string.whole_desktop), style = MaterialTheme.typography.bodyLarge)
                 },
@@ -186,6 +187,7 @@ fun WindowPickerSheet(
                         val label = w.title.ifBlank { w.app.ifBlank { w.address } }
                         val picked = w == selected
                         ListItem(
+                            colors = onSheet(),
                             headlineContent = {
                                 Text(
                                     label,

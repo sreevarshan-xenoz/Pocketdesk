@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -189,7 +193,11 @@ fun DeckPane(address: String, controlPort: Int) {
             )
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Deck.rows(shown, columns).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // As tall as the row's tallest: a long name takes three lines.
+                    Row(
+                        modifier = Modifier.height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         row.forEach { button ->
                             val note = said[button]
                             FilledTonalButton(
@@ -225,14 +233,20 @@ fun DeckPane(address: String, controlPort: Int) {
                                 },
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .heightIn(min = 72.dp)
                                     // "Done", or why not, is said too.
                                     .semantics {
                                         contentDescription = note?.let { "${button.label}: $it" } ?: button.label
                                         liveRegion = LiveRegionMode.Polite
                                     },
+                                shape = MaterialTheme.shapes.large,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
                                     LlIcon(kindIcon(button.kind), null, size = 20.dp)
                                     Text(
                                         note ?: button.label,
