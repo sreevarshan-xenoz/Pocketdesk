@@ -72,12 +72,16 @@ private val TvFocus = RippleConfiguration(
  * when enabled. Reading [Prefs.observedVersion] re-composes on pref changes.
  */
 @Composable
-fun PocketdeskTheme(content: @Composable () -> Unit) {
+fun PocketdeskTheme(
+    /** Dark whatever is chosen: what stands on black (the desk panel). */
+    alwaysDark: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     Prefs.observedVersion()
 
     val systemDark = isSystemInDarkTheme()
-    val dark = when (Prefs.themeMode(context)) {
+    val dark = alwaysDark || when (Prefs.themeMode(context)) {
         Prefs.THEME_LIGHT -> false
         Prefs.THEME_DARK -> true
         else -> systemDark
