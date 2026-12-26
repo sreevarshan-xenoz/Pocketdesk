@@ -176,6 +176,8 @@ pub async fn run(config: Config) -> Result<()> {
     tokio::spawn(crate::wake_helper::run_watcher());
     // The Pair page's direct link: this computer's own Wi-Fi for a phone.
     tokio::spawn(crate::direct_link::run());
+    tokio::spawn(crate::browser_link::run());
+    tokio::spawn(crate::quick_share::run());
     // D2: mutes for phones, and what the phones said before this run.
     crate::quiet_phone::load();
     tokio::spawn(crate::quiet_phone::run_watcher());
@@ -496,6 +498,10 @@ pub async fn run(config: Config) -> Result<()> {
     let streaming_config = config.video_quality.to_streaming_config();
     // Read as each session opens its encoder.
     pocketdesk_core::streaming::keyframes::set_smooth(config.smooth_keyframes);
+    // Read as each session opens its encoder (Windows, BG8).
+    pocketdesk_core::streaming::encoder_detect::set_nvenc_through_ffmpeg(
+        config.nvenc_through_ffmpeg,
+    );
     // Read as each capture starts (Linux's wlroots capture; no effect where
     // the capture has no DMA-BUFs).
     #[cfg(target_os = "linux")]
@@ -728,8 +734,8 @@ pub async fn run(config: Config) -> Result<()> {
     });
 
     // The Bluetooth road (the fallback): it listens while
-    // `bluetooth_fallback` is on and a radio is present (Windows only for
-    // now), and its control links and stream sessions come to the loop
+    // `bluetooth_fallback` is on and a radio is present (Windows and
+    // Linux), and its control links and stream sessions come to the loop
     // below.
     let (bluetooth_control_tx, mut bluetooth_control) = tokio::sync::mpsc::channel(4);
     let (bluetooth_session_tx, mut bluetooth_sessions) = tokio::sync::mpsc::channel(4);

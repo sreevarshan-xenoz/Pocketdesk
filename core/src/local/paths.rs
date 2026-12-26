@@ -98,6 +98,19 @@ pub const SHARED_INPUT_STATUS_FILE: &str = "shared_input_status.json";
 /// The desktop app's requests for the shared keyboard and mouse
 /// (Identify), one file each.
 pub const SHARED_INPUT_DIR: &str = "shared_input_out";
+/// The owner's asks to make or end a link for a browser, one file each,
+/// taken by the server.
+pub const BROWSER_LINK_DIR: &str = "browser_link_out";
+/// The server's word on that link (owner-only: it holds the address).
+pub const BROWSER_LINK_FILE: &str = "browser_link.json";
+/// Files coming in through it, until they are whole.
+pub const BROWSER_LINK_PARTS_DIR: &str = "browser_link_parts";
+/// Files offered with Quick Share that wait for the owner's yes.
+pub const QUICK_SHARE_OFFERS_FILE: &str = "quick_share_offers.json";
+/// The owner's answers to them, one file each.
+pub const QUICK_SHARE_ANSWERS_DIR: &str = "quick_share_answers";
+/// Files coming in through it, until they are whole.
+pub const QUICK_SHARE_PARTS_DIR: &str = "quick_share_parts";
 /// The desktop app's asks to make or remove a direct link (a hotspot for one
 /// phone), one file each, taken by the server.
 pub const DIRECT_LINK_DIR: &str = "direct_link_out";

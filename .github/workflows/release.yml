@@ -187,8 +187,9 @@ jobs:
             release/pocketdesk-*.deb
 
   # The Windows server and the desktop app are self-contained exes importing
-  # only system DLLs and the Windows 10+ UCRT. FFmpeg is not bundled (the
-  # encoder sidecar finds it on PATH; docs/guide.md says how to get it).
+  # only system DLLs and the Windows 10+ UCRT. The server has a small FFmpeg
+  # inside it for NVENC; every other encoder runs ffmpeg.exe, which is not
+  # bundled (found on PATH; docs/guide.md says how to get it).
   build-windows:
     needs: version
     runs-on: windows-latest
@@ -214,16 +215,58 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-nasm
+            make
+            diffutils
 
       - name: Put MinGW on PATH
         shell: pwsh
         run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
 
+      # The FFmpeg libraries the server has inside it, for NVENC with no
+      # ffmpeg.exe in between: packaging/windows/build-ffmpeg.sh.
+      - name: Keep the built FFmpeg between runs
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-windows
+          key: ffmpeg-windows-${{ hashFiles('packaging/windows/build-ffmpeg.sh') }}
+
+      - name: Build FFmpeg (NVENC only, static)
+        shell: msys2 {0}
+        run: sh packaging/windows/build-ffmpeg.sh ffmpeg-windows
+
+      # bindgen reads FFmpeg's headers with the image's LLVM and MinGW's
+      # headers; the defines are explained in docs/development-setup.md 4a.
+      - name: Point the build at FFmpeg
+        shell: pwsh
+        run: |
+          $llvm = "C:/Program Files/LLVM"
+          $clang = (Get-ChildItem "$llvm/lib/clang" | Select-Object -Last 1).FullName -replace '\\', '/'
+          $mingw = "${{ steps.msys2.outputs.msys2-location }}/ucrt64" -replace '\\', '/'
+          Add-Content $env:GITHUB_ENV "FFMPEG_DIR=$($env:GITHUB_WORKSPACE -replace '\\', '/')/ffmpeg-windows"
+          Add-Content $env:GITHUB_ENV "LIBCLANG_PATH=$llvm/bin"
+          Add-Content $env:GITHUB_ENV "BINDGEN_EXTRA_CLANG_ARGS=--target=x86_64-w64-mingw32 -D__IMMINTRIN_H -D__X86INTRIN_H -isystem '$clang/include' -isystem '$mingw/include'"
+
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
       - name: Build release binaries
-        run: cargo build --release --bin pocketdesk --bin pocketdesk-app --bin pocketdesk-tray
+        shell: bash
+        run: |
+          cargo build --release -p pocketdesk-server --bin pocketdesk --features inproc-windows
+          cargo build --release -p pocketdesk-desktop --bin pocketdesk-app --bin pocketdesk-tray
+
+      # FFmpeg is inside the program: a DLL of it would not be on a PC, and
+      # the server would not start.
+      - name: Check the server needs no FFmpeg DLL
+        shell: bash
+        run: |
+          objdump -p target/release/pocketdesk.exe | grep 'DLL Name' | tee /tmp/dlls.txt
+          if grep -qiE '(av|sw)[a-z]+-[0-9]+\.dll|libgcc|libstdc|winpthread' /tmp/dlls.txt; then
+            echo "pocketdesk.exe needs a DLL that is not part of Windows" >&2
+            exit 1
+          fi
+          # And that it starts with nothing but Windows' own on the path.
+          PATH=/c/Windows/System32:/c/Windows target/release/pocketdesk.exe --version
 
       - name: Run tests
         run: cargo test --workspace --exclude pocketdesk-android-bridge --exclude iroh-spike

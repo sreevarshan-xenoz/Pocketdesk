@@ -331,7 +331,10 @@ class MainActivity : ComponentActivity() {
     // restricted, and a controller's keys must be seen before any view's.
     @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
-        dev.pocketdesk.android.stream.ConnectedGamepad.key(event) || super.dispatchKeyEvent(event)
+        dev.pocketdesk.android.stream.ConnectedGamepad.key(event) ||
+            // Then a TV remote's arrows and OK, while a session on a TV takes them.
+            dev.pocketdesk.android.stream.TvRemote.key(event) ||
+            super.dispatchKeyEvent(event)
 
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean =
         dev.pocketdesk.android.stream.ConnectedGamepad.motion(event) || super.dispatchGenericMotionEvent(event)

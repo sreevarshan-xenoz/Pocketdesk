@@ -46,6 +46,12 @@ video_quality = "balanced"
 # server starts. (POCKETDESK_CAPTURE_COPY=1 does the same for one run.)
 # capture_copy = false
 
+# Run NVIDIA's encoder through ffmpeg.exe on Windows, as every release up to
+# 0.9.2 did, not inside the server. Inside, a lost picture is replaced at once
+# and the bitrate changes without a pause; turn this on if that ever
+# misbehaves with your driver. Default false. Read when the server starts.
+# nvenc_through_ffmpeg = false
+
 # How the screen is captured: "auto" finds what this desktop has and falls back.
 # To pin one: "screencopy" (Sway, Hyprland), "portal", "x11", or on Windows
 # "wgc" or "dxgi" (monitors only, no pointer).
@@ -323,6 +329,24 @@ video_quality = "balanced"
 # phone's link. Off by default.
 # phone_terminal = false
 
+# "Link for a browser" on the Files page (and `pocketdesk browser-link`): files
+# you choose given to any browser on the home network, or taken from one, at an
+# address made for the occasion that ends after this many minutes (1 to 120).
+# Nothing listens until you make one. Off, none can be made.
+# browser_link = true
+# browser_link_minutes = 10
+
+# Take files from phones and computers nearby that share with Google's Quick
+# Share. While on, this computer shows by its name to anyone sharing on the
+# home network; each offer asks here first, with a number both screens show.
+# quick_share = false
+
+# A phone allowed to use the keyboard (its Input permission) sees, in Remote,
+# the slideshow running here in PowerPoint (Windows) or LibreOffice Impress:
+# the slide's number and notes and the next slide's title, and moves it. Off by
+# default, since it reads the document's notes.
+# presenter_view = false
+
 # A link a phone hands over ("Open on computer"): opened in the default
 # browser, or, false, shown as a notification. Each phone's Links
 # permission (desktop app, Devices) still applies.
@@ -343,7 +367,9 @@ video_quality = "balanced"
 # or this server stops. On Windows there is no hidden screen: the window stays
 # where it is, is shown on the other computer, and is clicked and typed into
 # there. On GNOME (with gnome_unattended on, and a Shell that gives its window
-# list) the window stays where it is and the other computer only looks at it.
+# list, which the Pocketdesk GNOME Shell extension in contrib/ does once you
+# install and enable it) the window stays where it is; the other computer
+# clicks and types into it only with that extension, else it only looks at it.
 # On KDE Plasma (Wayland) it stays where it is too and is only looked at: it is
 # shown through the screen-sharing portal, which asks at this computer the
 # first time for each window, and a small KWin script is loaded while one is

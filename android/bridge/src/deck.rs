@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use pocketdesk_core::protocol::kdeconnect::NetworkPacket;
+use pocketdesk_core::protocol::slides::{SLIDES, Wish};
 
 const DECK: &str = "kdeconnect.pocketdesk.deck";
 const DECK_PRESS: &str = "kdeconnect.pocketdesk.deck_press";
@@ -24,6 +25,24 @@ pub async fn list_deck(address: String, port: u16) -> Result<String, String> {
 pub async fn system_state(address: String, port: u16) -> Result<String, String> {
     let request = NetworkPacket::new(SYSTEM).with_body(serde_json::json!({}));
     crate::api::query_peer(&address, port, &request, SYSTEM, Duration::from_secs(6))
+        .await
+        .map(|body| body.to_string())
+}
+
+/// One ask of the slideshow in flight at a time, for the reason
+/// [`PRESSING`] has: a press's answer must not go to a look.
+static SLIDING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::default);
+
+/// Make `wish` of the slideshow on the computer (the presenter view): what
+/// shows after it, or `{"showing": false, "why"}`. The first ask waits for
+/// the computer to reach the program that shows it.
+pub async fn slides(address: String, port: u16, wish: Wish) -> Result<String, String> {
+    let _alone = SLIDING.lock().await;
+    let mut body = wish.body();
+    // Named in the answer: one that comes late is not the next ask's.
+    body["request"] = uuid::Uuid::new_v4().simple().to_string().into();
+    let request = NetworkPacket::new(SLIDES).with_body(body);
+    crate::api::query_peer(&address, port, &request, SLIDES, Duration::from_secs(15))
         .await
         .map(|body| body.to_string())
 }

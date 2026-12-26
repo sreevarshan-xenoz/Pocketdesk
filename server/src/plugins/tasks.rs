@@ -385,7 +385,7 @@ async fn ask_owner(device_id: &str, task: &str, asker: &str) -> TaskVerdict {
 
 /// Send `packet` to `device_id` on the connection that asked
 /// (`connection_id`) while it is up, else on its newest connection.
-pub(super) async fn send_to(device_id: &str, connection_id: &str, packet: &NetworkPacket) {
+pub(crate) async fn send_to(device_id: &str, connection_id: &str, packet: &NetworkPacket) {
     // Only a connection the push filter lets through (AY1 review: a newer
     // one claiming the id with another key, kept only to pair again, would
     // else be given the command's output).

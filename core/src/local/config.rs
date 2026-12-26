@@ -61,6 +61,12 @@ pub struct Config {
     /// default. The server reads it at its start.
     #[serde(default)]
     pub capture_copy: bool,
+    /// Run NVIDIA's encoder through `ffmpeg.exe` on Windows, as every release
+    /// up to 0.9.2 did, not inside the server (BG8): a way back if the one
+    /// inside ever misbehaves with a driver. Off by default. The server reads
+    /// it at its start.
+    #[serde(default)]
+    pub nvenc_through_ffmpeg: bool,
     /// Draw a phone's laser dot (G4): the air mouse in Remote moves a red
     /// dot on the screen instead of the pointer. On by default; drawn on
     /// Windows and on wlroots compositors (N10).
@@ -96,6 +102,24 @@ pub struct Config {
     /// the owner's, on the phone's screen. Off by default.
     #[serde(default)]
     pub phone_terminal: bool,
+    /// "Link for a browser" on the Files page: files given to, and taken
+    /// from, any browser on the home network at a one-time address. On by
+    /// default: nothing listens until the owner makes one.
+    #[serde(default = "default_true")]
+    pub browser_link: bool,
+    /// How many minutes such a link lasts.
+    #[serde(default = "default_browser_link_minutes")]
+    pub browser_link_minutes: u32,
+    /// Files taken from phones and computers nearby that share with Google's
+    /// Quick Share, each offer asked about here; this computer shows by name
+    /// on the home network meanwhile.
+    #[serde(default)]
+    pub quick_share: bool,
+    /// A phone allowed to use the keyboard sees the slideshow running here
+    /// (its slide, notes and next slide) and moves it. Off by default: it
+    /// reads the document's notes.
+    #[serde(default)]
+    pub presenter_view: bool,
     /// Capture backend selection (R4 B3). `"auto"` (default) detects the
     /// display server and falls back (screencopy → portal on Wayland, X11 on
     /// bare X11). `"screencopy"`, `"portal"` or `"x11"` pins the pipeline —
@@ -799,6 +823,10 @@ fn default_direct_link_idle_minutes() -> u32 {
     super::direct_link::DEFAULT_IDLE_MINUTES
 }
 
+fn default_browser_link_minutes() -> u32 {
+    super::browser_link::DEFAULT_MINUTES
+}
+
 fn default_away_lock_minutes() -> u32 {
     5
 }
@@ -908,6 +936,7 @@ impl Default for Config {
             slow_link_frame_rate: true,
             smooth_keyframes: true,
             capture_copy: false,
+            nvenc_through_ffmpeg: false,
             laser_pointer: true,
             internet_files: true,
             bluetooth_fallback: true,
@@ -915,6 +944,10 @@ impl Default for Config {
             send_later: true,
             recent_files: true,
             phone_terminal: false,
+            browser_link: true,
+            browser_link_minutes: default_browser_link_minutes(),
+            quick_share: false,
+            presenter_view: false,
             capture_backend: CaptureBackend::Auto,
             mic_relay_device: None,
             lan_discovery: true,
@@ -1220,6 +1253,7 @@ impl Config {
         "slow_link_frame_rate",
         "smooth_keyframes",
         "capture_copy",
+        "nvenc_through_ffmpeg",
         "laser_pointer",
         "internet_files",
         "bluetooth_fallback",
@@ -1227,6 +1261,10 @@ impl Config {
         "send_later",
         "recent_files",
         "phone_terminal",
+        "browser_link",
+        "browser_link_minutes",
+        "quick_share",
+        "presenter_view",
         "capture_backend",
         "mic_relay_device",
         "lan_discovery",
@@ -2307,6 +2345,18 @@ phone_battery = \"x\"
         config.save_to(&path).unwrap();
         assert!(!Config::load_from(&path).unwrap().smooth_keyframes);
         assert!(Config::KNOWN_KEYS.contains(&"smooth_keyframes"));
+    }
+
+    #[test]
+    fn nvenc_through_ffmpeg_is_off_by_default_and_the_choice_saves() {
+        assert!(!Config::default().nvenc_through_ffmpeg);
+        let path = temp("nvenc-through-ffmpeg");
+        let mut config = Config::load_from(&path).unwrap();
+        assert!(!config.nvenc_through_ffmpeg, "a file without the key");
+        config.nvenc_through_ffmpeg = true;
+        config.save_to(&path).unwrap();
+        assert!(Config::load_from(&path).unwrap().nvenc_through_ffmpeg);
+        assert!(Config::KNOWN_KEYS.contains(&"nvenc_through_ffmpeg"));
     }
 
     #[test]

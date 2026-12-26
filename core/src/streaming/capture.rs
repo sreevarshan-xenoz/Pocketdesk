@@ -31,6 +31,10 @@ pub struct CaptureSession {
     /// good when its encoder or a crop needs the pixels. Only the wlroots
     /// capture has one.
     zero_copy: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Where a session of a lent GNOME window sends the packets its guard let
+    /// through: the capture's own RemoteDesktop session for that window, in
+    /// place of the shared injector (`capture_mutter::start_window_capture`).
+    window_input: Option<tokio::sync::mpsc::UnboundedSender<super::input_packet::InputPacket>>,
 }
 
 impl CaptureSession {
@@ -42,7 +46,26 @@ impl CaptureSession {
             cancel,
             input_refused: None,
             zero_copy: None,
+            window_input: None,
         }
+    }
+
+    /// Carry the channel a lent window's input goes into.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub(crate) fn with_window_input(
+        mut self,
+        input: tokio::sync::mpsc::UnboundedSender<super::input_packet::InputPacket>,
+    ) -> Self {
+        self.window_input = Some(input);
+        self
+    }
+
+    /// Where a lent GNOME window's guard-vetted input goes, for a capture
+    /// that has a RemoteDesktop session of its own for the window.
+    pub fn window_input(
+        &self,
+    ) -> Option<tokio::sync::mpsc::UnboundedSender<super::input_packet::InputPacket>> {
+        self.window_input.clone()
     }
 
     /// Carry the switch that lets the capture send DMA-BUFs.
@@ -249,10 +272,12 @@ pub async fn start_capture_auto(
     screen_grant: Option<std::path::PathBuf>,
     cursor: Option<super::cursor_feed::CursorFeed>,
     window_lease: Option<super::window_target::Lease>,
+    // Whether the session was told it may send the lent window input.
+    window_input: bool,
 ) -> Result<CaptureSession> {
     // Only Windows lends a window.
     #[cfg(not(windows))]
-    let _ = &window_lease;
+    let _ = (&window_lease, window_input);
     // An index past the monitors is a lent window, and only the session the
     // window was lent to (its lease) captures it: never a monitor in its
     // place, whatever the index, the config or a failure says.
@@ -266,7 +291,14 @@ pub async fn start_capture_auto(
     #[cfg(target_os = "linux")]
     {
         if let Some(lease) = window_lease.as_ref().filter(|l| !l.native.is_empty()) {
-            return start_native_window_capture(config, frame_tx, cancel, lease.clone()).await;
+            return start_native_window_capture(
+                config,
+                frame_tx,
+                cancel,
+                lease.clone(),
+                window_input,
+            )
+            .await;
         }
     }
     // Only the portal asks anyone; the other backends need no grant.
@@ -379,6 +411,7 @@ async fn start_native_window_capture(
     frame_tx: crate::streaming::latest_frame::FrameSender<VideoFrame>,
     cancel: CancellationToken,
     lease: super::window_target::Lease,
+    input: bool,
 ) -> Result<CaptureSession> {
     // A window of KDE (`kde:<n>`) is shown through the screen-sharing
     // portal, one window, matched to the lent one (`capture_kde`).
@@ -393,8 +426,11 @@ async fn start_native_window_capture(
             "A lent window is captured through GNOME's own screen cast, which needs \"Unattended on GNOME\" on and a GNOME session"
         );
     }
+    // With input where the session was told so (the Shell extension answered
+    // for the window then, `window_target::takes_input`). Asked again here, a
+    // "no" would leave a session that says it takes input and drops it all.
     let session =
-        super::capture_mutter::start_window_capture(config, frame_tx, cancel, lease).await?;
+        super::capture_mutter::start_window_capture(config, frame_tx, cancel, lease, input).await?;
     // The capture runs under the session's own token: one that dies once
     // started cancels it, which ends the session.
     info!("Capture started for a lent GNOME window");

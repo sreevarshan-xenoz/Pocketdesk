@@ -16,6 +16,9 @@ path = "src/main.rs"
 [dependencies]
 # Notifications' icons and pictures come as base64 (K3).
 base64 = "0.22"
+# Quick Share's messages are in AES-CBC, which `ring` leaves out.
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
 anyhow.workspace = true
 # Core's `inproc` (the in-process Linux encoders) comes through this crate's
 # own default feature, so the portable tarball can build without it.

@@ -158,6 +158,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Copy the screen through memory",
         Section::Phones,
     ),
+    ("nvenc_through_ffmpeg", "NVIDIA encoder", Section::Phones),
     (
         "laser_pointer",
         "Laser pointer from phones",
@@ -207,6 +208,18 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Phones,
     ),
     ("phone_terminal", "Terminal on the phone", Section::Phones),
+    ("browser_link", "Link for a browser", Section::Phones),
+    (
+        "browser_link_minutes",
+        "End the browser link after",
+        Section::Phones,
+    ),
+    ("quick_share", "Files with Quick Share", Section::Phones),
+    (
+        "presenter_view",
+        "Slides and notes on the phone",
+        Section::Phones,
+    ),
     (
         "phone_media_controls",
         "The phone's music in this computer's media controls",
@@ -762,6 +775,8 @@ pub(crate) fn drawn_here(key: &str) -> bool {
             cfg!(target_os = "linux")
         }
         "mic_relay_device" => cfg!(windows),
+        // BG8: only the Windows server has NVIDIA's encoder inside it.
+        "nvenc_through_ffmpeg" => cfg!(windows),
         // PC10: the window reads the microphone on Windows and Linux.
         "computer_view_mic_device" => cfg!(any(windows, target_os = "linux")),
         // The shared keyboard and mouse runs on Windows and Linux.
@@ -851,7 +866,8 @@ pub const BLUETOOTH_SWITCH: &str = "let a phone bonded to this computer reach it
 
 /// What the Bluetooth fallback's row says of the road now: the running
 /// server's last check, or nothing while no server says. Nothing either
-/// off Windows, where the row's note already says it is Windows only.
+/// where there is no listener (not Windows, not Linux), where the row's
+/// note already says so.
 pub fn bluetooth_line(road: Option<RoadState>) -> Option<String> {
     road.filter(|road| *road != RoadState::Unsupported)
         .map(|road| format!("Bluetooth: {}", road.words()))
@@ -961,6 +977,10 @@ pub fn applies_live(key: &str) -> bool {
             | "typing_hotkey"
             | "window_hotkey"
             | "phone_terminal"
+            | "browser_link"
+            | "browser_link_minutes"
+            | "quick_share"
+            | "presenter_view"
             | "phone_media_controls"
             | "phone_drive"
             | "phone_drive_write"
@@ -1578,8 +1598,10 @@ impl SettingsForm {
                         ui,
                         if cfg!(windows) {
                             "When neither this network nor the internet reaches this computer, a phone bonded to it in Windows' Bluetooth settings still can, for the light features (not the screen). Pairing and each phone's permissions still apply. The server follows the switch within about a second."
+                        } else if cfg!(target_os = "linux") {
+                            "When neither this network nor the internet reaches this computer, a phone bonded to it (in your desktop's Bluetooth settings, with bluetoothd running and the adapter on) still can, for the light features (not the screen). Pairing and each phone's permissions still apply. The server follows the switch within about a second."
                         } else {
-                            "When neither this network nor the internet reaches this computer, a phone bonded to it can still reach it over Bluetooth, for the light features (not the screen). Windows only for now: this computer does not listen yet."
+                            "When neither this network nor the internet reaches this computer, a phone bonded to it can still reach it over Bluetooth, for the light features (not the screen). Windows and Linux only for now: this system does not listen yet."
                         },
                     );
                 });
@@ -1689,6 +1711,16 @@ impl SettingsForm {
                          the picture ever misbehaves with your card or driver. Read when the \
                          server starts.",
                     );
+                });
+                row(ui, "nvenc_through_ffmpeg", |ui| {
+                    ui.checkbox(&mut e.nvenc_through_ffmpeg, "run it through ffmpeg.exe")
+                        .on_hover_text(
+                            "With an NVIDIA graphics card the video is encoded inside Pocketdesk: \
+                             a lost picture is replaced at once and the quality changes without \
+                             a pause. Turn this on to run it through ffmpeg.exe as before, if \
+                             the picture ever misbehaves with your driver. Read when the server \
+                             starts.",
+                        );
                 });
                 row(ui, "laser_pointer", |ui| {
                     ui.checkbox(
@@ -1938,6 +1970,43 @@ impl SettingsForm {
                     note(
                         ui,
                         "Your own shell, on the phone's screen: it can do whatever you can here. The phone also needs \"Run commands\" on the Devices page, which is off until you turn it on. It ends with the phone's link, and at once when either is turned off.",
+                    );
+                });
+                row(ui, "browser_link", |ui| {
+                    ui.checkbox(
+                        &mut e.browser_link,
+                        "offer a link that any browser on this network opens",
+                    );
+                    note(
+                        ui,
+                        "On the Files page: files you choose, or a page that sends files here, for a device with no Pocketdesk. Nothing is open until you make a link.",
+                    );
+                });
+                row(ui, "browser_link_minutes", |ui| {
+                    crate::widgets::number(ui, &mut e.browser_link_minutes, 1..=120, "min");
+                });
+                row(ui, "quick_share", |ui| {
+                    ui.checkbox(
+                        &mut e.quick_share,
+                        "take files sent with Google's Quick Share",
+                    );
+                    note(
+                        ui,
+                        "For a phone or computer with no Pocketdesk. While on, this computer shows by its name to anyone sharing on this network. Each offer asks here first, with a number both screens show.",
+                    );
+                });
+                row(ui, "presenter_view", |ui| {
+                    ui.checkbox(
+                        &mut e.presenter_view,
+                        "show a phone the slide and notes of the slideshow here",
+                    );
+                    note(
+                        ui,
+                        if cfg!(windows) {
+                            "In PowerPoint or LibreOffice Impress, under \"Slides\" in the phone's Remote, with buttons to move it. The phone needs Input on the Devices page."
+                        } else {
+                            "In LibreOffice Impress, under \"Slides\" in the phone's Remote, with buttons to move it. The phone needs Input on the Devices page. Some systems have LibreOffice's Python part in a package of its own (python3-uno, libreoffice-pyuno)."
+                        },
                     );
                 });
                 // Windows, and Linux through MPRIS (N10).
@@ -3047,7 +3116,7 @@ impl SettingsForm {
                     ui.checkbox(&mut e.lend_windows, name("lend_windows"));
                     note(
                         ui,
-                        "A computer of yours paired both ways, with Input allowed, can see which windows are open here (their titles too) and move one of them (Sway, Hyprland) to a hidden screen of its own size and show it there. The program keeps running here; the window leaves your screen until it is returned, the other computer goes away, the window is closed or this server stops. On GNOME the window stays where it is and the other computer only looks at it (it needs \u{201c}Unattended on GNOME\u{201d} on, and GNOME Shell must give a program its window list, which a stock one does not). On Windows no window moves: it stays where it is on your screen, is brought to the front and used with this computer\u{2019}s own pointer and keyboard by the other computer, may be resized to the window that shows it (not if it is maximised), and is put back as it was when it is returned. Turning this off puts every window lent back at once, and nothing is listed or lent.",
+                        "A computer of yours paired both ways, with Input allowed, can see which windows are open here (their titles too) and move one of them (Sway, Hyprland) to a hidden screen of its own size and show it there. The program keeps running here; the window leaves your screen until it is returned, the other computer goes away, the window is closed or this server stops. On GNOME the window stays where it is (it needs \u{201c}Unattended on GNOME\u{201d} on, and GNOME Shell must give a program its window list, which a stock one does not: install the Pocketdesk GNOME Shell extension, which does nothing until you install and enable it). With the extension the other computer can click and type into that window alone; without it, it only looks at it. On Windows no window moves: it stays where it is on your screen, is brought to the front and used with this computer\u{2019}s own pointer and keyboard by the other computer, may be resized to the window that shows it (not if it is maximised), and is put back as it was when it is returned. Turning this off puts every window lent back at once, and nothing is listed or lent.",
                     );
                 });
                 // The window handoff's resize: a borrowed window here takes the
@@ -4129,7 +4198,7 @@ mod tests {
         assert_eq!(
             bluetooth_line(Some(RoadState::Unsupported)),
             None,
-            "the note says it is Windows only"
+            "the note says it is not supported here"
         );
         assert_eq!(bluetooth_line(None), None, "no server, nothing said");
     }

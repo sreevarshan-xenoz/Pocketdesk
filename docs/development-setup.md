@@ -139,7 +139,13 @@ which the lend needs). The test binary is built on the host and reaches the
 container's session bus and PipeWire through `/proc/<gnome-shell pid>/root`:
 
 ```bash
-P=$(pgrep -u "$(id -u)" -f '^/usr/bin/gnome-shell' | head -1)
+# The container's Shell, never this desktop's: one in another mount namespace.
+rig_shell() {
+  for p in $(pgrep -u "$(id -u)" -f '^/usr/bin/gnome-shell'); do
+    [ "$(readlink /proc/$p/ns/mnt)" != "$(readlink /proc/self/ns/mnt)" ] && echo "$p" && return
+  done
+}
+P=$(rig_shell)
 PD_GNOME_RIG_BUS="unix:path=/proc/$P/root/run/user/$(id -u)/bus" \
 PD_GNOME_RIG_RUNTIME="/proc/$P/root/run/user/$(id -u)" \
 PD_GNOME_RIG_SHELL=stock \
@@ -152,6 +158,42 @@ extension) needs one `wev` window in the rig and lends it, counts the frames
 and checks they are the window's size; `PD_GNOME_RIG_CLOSE_CMD` closes the
 window to try the closed-window rule and `PD_GNOME_RIG_SNAP` writes the frame
 as a PPM. The test refuses to run against this process's own session bus.
+
+`extension` (the stock Shell with the Pocketdesk GNOME Shell extension, §283,
+copied to the container user's `~/.local/share/gnome-shell/extensions/` and
+enabled with `gnome-extensions enable` before the Shell starts; the Shell
+needs a system bus too, and with no logind WirePlumber stops at once unless its
+Bluetooth part is turned off, and then no picture comes; a headless
+Shell opens on its overview, which must be closed: set `OverviewActive` of
+`org.gnome.Shell` to false; and it has no mouse or keyboard, so
+`PD_GNOME_RIG=1 scripts/rig_desk_devices.py` must run beside the test, or the
+first click is lost) lists and lends
+as `open` does, and then drives the lent window through the real guard against
+overlapping `wev` windows: a click aimed where another window is on top is
+dropped while the lent window cannot be raised, is sent and lands in the lent
+window once it may be raised, a key reaches only that window, and nothing
+reaches the covering one. It needs two or three `wev` windows (user units run
+under `stdbuf -oL`, the first started being the lent one, each with its output
+in a file) and `PD_GNOME_RIG_LENT_LOG` and `PD_GNOME_RIG_COVER_LOG` naming the
+lent window's and the covering window's files as the test process sees them
+(through `/proc/<shell pid>/root`). The test also asserts where the click landed: the last `surface_x`/`surface_y`
+in the lent window's log must be the aimed pixel less the window frame's
+corner, within a pixel and a half (that is what shows whether mutter takes a
+window stream's coordinates relative to the window). Run it twice: with `wev`
+lent, and with the client-side decorated `scripts/rig_click_logger.py` (GTK4,
+header bar and shadows; app id `org.example.RigClicker`) lent and a `wev`
+over it, by setting `PD_GNOME_RIG_LENT_APP=org.example.RigClicker`,
+`PD_GNOME_RIG_COVER_APP=wev` and `PD_GNOME_RIG_LENT_LOG` to the logger's file.
+
+```bash
+P=$(rig_shell)   # again: the Shell was restarted
+PD_GNOME_RIG_BUS="unix:path=/proc/$P/root/run/user/$(id -u)/bus" \
+PD_GNOME_RIG_RUNTIME="/proc/$P/root/run/user/$(id -u)" \
+PD_GNOME_RIG_SHELL=extension \
+PD_GNOME_RIG_LENT_LOG="/proc/$P/root/tmp/wev-lent.log" \
+PD_GNOME_RIG_COVER_LOG="/proc/$P/root/tmp/wev-cover.log" \
+  cargo test -p pocketdesk-server --test lend_window_gnome_live -- --ignored --nocapture
+```
 
 ### 3a-2b. Lending a KDE window, live (headless KWin)
 
@@ -271,21 +313,22 @@ FFmpeg child process:
   500 ms without frames each time);
 - there is no pipe in the way.
 
-It is off by default, because it needs FFmpeg's development files to build
-and its DLLs to run. AMF and Quick Sync stay on the sidecar.
+A release has it (from the one after 0.9.2). A plain build does not, because
+it needs FFmpeg's libraries to build. AMF and Quick Sync stay on the sidecar,
+and so does finding the encoders, so `ffmpeg.exe` is still needed on `PATH`.
 
-1. **FFmpeg 8 development files.** A shared build with `include\`, `lib\`
-   (MinGW `lib*.dll.a`) and `bin\*.dll`, such as BtbN's
-   `ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip`, unpacked to e.g.
-   `C:\dev\ffmpeg-8`. Use an LGPL build for anything you hand to others: the
-   server links it dynamically, and the project is MIT or Apache-2.0.
+1. **FFmpeg's libraries**, made by
+   `sh packaging/windows/build-ffmpeg.sh C:/dev/pocketdesk-ffmpeg` in an MSYS2
+   UCRT64 shell with gcc, make, nasm, pkgconf and diffutils (a few minutes,
+   once). They hold NVIDIA's two encoders and nothing else, under the LGPL,
+   and are linked into `pocketdesk.exe`: it needs no FFmpeg DLL.
 2. **libclang**, for the bindings: `winget install LLVM.LLVM`.
 3. **The build environment**, with `<llvm>` for LLVM's folder,
    `<mingw64>` for WinLibs' `mingw64` folder and `<n>` for clang's version
    folder under `<llvm>\lib\clang`:
 
 ```sh
-export FFMPEG_DIR="C:/dev/ffmpeg-8"
+export FFMPEG_DIR="C:/dev/pocketdesk-ffmpeg"
 export LIBCLANG_PATH="<llvm>/bin"
 # MinGW's headers for bindgen. The two defines skip the x86 intrinsics
 # headers, whose AMX tile type bindgen cannot lay out.
@@ -293,8 +336,10 @@ export BINDGEN_EXTRA_CLANG_ARGS="--target=x86_64-w64-mingw32 -D__IMMINTRIN_H -D_
 cargo build -p pocketdesk-server --features inproc-windows
 ```
 
-4. **At run time**, FFmpeg's `bin\*.dll` go beside `pocketdesk.exe` or on
-   `PATH`. Without them the server does not start.
+4. **From Linux** the same script and feature cross-build it, with
+   `gcc-mingw-w64-x86-64-posix`, nasm and libclang from the distro and
+   `--target x86_64-pc-windows-gnu`; there `BINDGEN_EXTRA_CLANG_ARGS` names
+   `/usr/x86_64-w64-mingw32/include`.
 5. **The live test**, which needs an NVIDIA GPU:
    `cargo test -p pocketdesk-core --features inproc-windows --lib -- --ignored nvenc`
 6. **Frames on the GPU (BG10).** With this feature, a screen on an NVIDIA

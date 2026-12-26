@@ -2,15 +2,21 @@ package dev.pocketdesk.android.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import dev.pocketdesk.android.Prefs
+import dev.pocketdesk.android.ui.isTelevision
 
 private val LightScheme = lightColorScheme(
     primary = Pine40,
@@ -56,6 +62,10 @@ private val DarkScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark,
 )
 
+private val TvFocus = RippleConfiguration(
+    rippleAlpha = RippleAlpha(pressedAlpha = 0.5f, focusedAlpha = 0.45f, draggedAlpha = 0.3f, hoveredAlpha = 0.2f),
+)
+
 /**
  * App theme: follows the system light/dark setting unless the user pins a
  * mode in Settings, and uses Material You wallpaper colors on Android 12+
@@ -83,6 +93,13 @@ fun PocketdeskTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        content = content,
-    )
+    ) {
+        // On a TV the focused control is where the remote is: a tint made
+        // for a finger's phone is too faint to find across a room.
+        if (remember(context) { context.isTelevision() }) {
+            CompositionLocalProvider(LocalRippleConfiguration provides TvFocus, content = content)
+        } else {
+            content()
+        }
+    }
 }

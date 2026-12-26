@@ -28,7 +28,7 @@ identity.
 .TP
 .B status [\-\-json]
 Print the Tailscale status (or that it is not running), how the Bluetooth
-fallback stands (listening, no radio, off, or Windows only for now) and the
+fallback stands (listening, no radio, off, or Windows and Linux only for now) and the
 live streaming sessions; with
 .BR \-\-json ,
 the server, the phones in a session, the internet endpoint and the Bluetooth
@@ -136,6 +136,19 @@ arguments.
 Print what Pocketdesk does as it happens, until stopped;
 .B \-\-since\-start
 prints the events already in the log first.
+.TP
+.B browser\-link [\fIFILES\fR...] [\-\-receive] [\-\-minutes \fIN\fR] [\-\-stop] [\-\-json]
+Make a link that any browser on the home network opens, to take the named
+files or, with
+.BR \-\-receive ,
+to send some here, and print its address, which is the key to it: it is not
+encrypted. It ends after
+.I N
+minutes (1 to 120; else the
+.B browser_link_minutes
+setting), or at
+.BR \-\-stop .
+Exit codes: 0 done, 1 failed, 2 bad arguments, 3 no server running.
 .TP
 .B link \fIPHONE\fR \fIURL\fR [\-\-json]
 Hand a web link to a paired phone in a session, where it waits as a

@@ -1058,6 +1058,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Send from clipboard history</string>
     <string name="card_deck">Deck</string>
+    <string name="deck_dock">Desk panel, for a stand</string>
+    <string name="dock_close">Close the desk panel</string>
     <string name="row_deck">Deck</string>
     <string name="deck_title">Deck on %1$s</string>
     <string name="deck_hint">Buttons set up in Pocketdesk\'s Settings on the computer. Each runs there.</string>
@@ -1392,4 +1394,32 @@
     <string name="kept_refused">The computer does not keep folders for this phone: check its Settings</string>
     <string name="kept_held_many">Deletions held: most files are gone at once, which looks like a missing card</string>
     <string name="kept_held_part">Deletions held: part of the folder could not be read</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">What the arrows do</string>
+    <string name="tv_mode_pointer">Pointer</string>
+    <string name="tv_mode_scroll">Scroll</string>
+    <string name="tv_mode_keys">Arrow keys</string>
+    <string name="tv_hint">Arrows move the pointer. OK clicks, held it right-clicks. Back shows the controls.</string>
+    <string name="tv_hint_scroll">Arrows scroll. OK clicks, held it right-clicks. Back shows the controls.</string>
+    <string name="tv_hint_keys">Arrows are the arrow keys, OK is Enter. Back shows the controls.</string>
+    <string name="slides_open">Slides</string>
+    <string name="slides_close">Close slides</string>
+    <string name="slides_asking">Asking the computer…</string>
+    <string name="slides_at">Slide %1$d of %2$d</string>
+    <string name="slides_next_is">Next: %1$s</string>
+    <string name="slides_no_notes">No notes on this slide.</string>
+    <string name="slides_previous">Previous</string>
+    <string name="slides_next">Next</string>
+    <string name="slides_first">First slide</string>
+    <string name="slides_black">Black screen</string>
+    <string name="slides_black_off">Show again</string>
+    <string name="slides_end">End the show</string>
+    <string name="slides_stale">Not answering now: this is the last it said.</string>
+    <string name="slides_failed">Could not ask the computer: %1$s. Its Pocketdesk may be older than this.</string>
+    <string name="slides_nothing">No slideshow is running there. Start one in PowerPoint (Windows) or LibreOffice Impress; it shows here by itself. For other programs, the keys in Remote move the slides.</string>
+    <string name="slides_off">Off on the computer. Its Pocketdesk app turns it on in Settings, Slides and notes on the phone.</string>
+    <string name="slides_not_allowed">This phone may not use the computer\'s keyboard: its Pocketdesk app allows it under Devices, Input.</string>
+    <string name="slides_paused">Pocketdesk is paused on the computer.</string>
+    <string name="slides_no_python">LibreOffice is open there, but its Python part is missing: install python3-uno (Debian, Ubuntu) or libreoffice-pyuno (Fedora).</string>
+    <string name="slides_not_reached">The program with the slides is open there but does not answer. A dialog may be open in it, or it was installed as a Flatpak or Snap, which cannot be asked.</string>
 </resources>

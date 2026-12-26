@@ -112,6 +112,7 @@ import dev.pocketdesk.android.stream.StreamStatus
 import dev.pocketdesk.android.stream.StreamTransportKind
 import dev.pocketdesk.android.stream.keyboard.KeyAction
 import dev.pocketdesk.android.stream.keyboard.KeyboardBar
+import dev.pocketdesk.android.stream.TvMode
 import dev.pocketdesk.android.stream.keyboard.KeyboardSession
 import dev.pocketdesk.android.stream.keyboard.KeyboardSinkView
 import dev.pocketdesk.android.stream.keyboard.TextSend
@@ -190,10 +191,15 @@ fun RemoteScreen(
             }
         }
     }
-    var mode by remember { mutableStateOf(InputMode.DirectTouch) }
+    // On a TV a remote drives: its arrows are a trackpad's, and there is no
+    // second pane to touch.
+    val tv = remember(context) { context.isTelevision() }
+    var tvControls by remember { mutableStateOf(false) }
+    var tvMode by remember { mutableStateOf(TvMode.Pointer) }
+    var mode by remember { mutableStateOf(if (tv) InputMode.Trackpad else InputMode.DirectTouch) }
     // R4 E6: foldable / tablet dual-pane. Auto-follows the hinge posture (or a
     // large window); the "Pane" button cycles Auto → Dual → Single → Auto.
-    var paneMode by remember { mutableStateOf(PaneMode.Auto) }
+    var paneMode by remember { mutableStateOf(if (tv) PaneMode.Single else PaneMode.Auto) }
     val activity = remember(context) { context.findActivity() }
     val foldSplit = rememberFoldingSplit(activity)
     var clipboardSync by remember { mutableStateOf(true) }
@@ -636,6 +642,14 @@ fun RemoteScreen(
                 showGamepad = false
                 releaseGamepad()
             }
+            // A TV whose keyboard never showed has no other way out of it.
+            tv && keyboardOpen -> {
+                keyboardOpen = false
+                keyboard.close()
+            }
+            // A TV's Back is the only key left for the controls; they have
+            // Exit. With no picture up the screen's own buttons take over.
+            tv && status is StreamStatus.Up -> tvControls = !tvControls
             else -> onExit()
         }
     }
@@ -1358,7 +1372,8 @@ fun RemoteScreen(
             // group. AnimatedVisibility removes the subtree when hidden, so
             // invisible chrome never eats a desktop tap.
             AnimatedVisibility(
-                visible = chromeVisible,
+                // A TV has its own controls (TvSession): these take a finger.
+                visible = chromeVisible && !tv,
                 enter = fadeIn(tween(160)) + slideInVertically(tween(240)) { -it / 3 },
                 exit = fadeOut(tween(240)) + slideOutVertically(tween(240)) { -it / 3 },
                 modifier = Modifier
@@ -1480,7 +1495,7 @@ fun RemoteScreen(
             // QuickSettingsSheet, and (single-pane) the shortcut bar.
             AnimatedVisibility(
                 // The keyboard bar takes this place while the keyboard is open.
-                visible = chromeVisible && !keyboardOpen,
+                visible = chromeVisible && !keyboardOpen && !tv,
                 enter = fadeIn(tween(160)) + slideInVertically(tween(240)) { it / 3 },
                 exit = fadeOut(tween(240)) + slideOutVertically(tween(240)) { it / 3 },
                 modifier = Modifier
@@ -1645,6 +1660,32 @@ fun RemoteScreen(
                     keyboardOpen = false
                 },
                 onCompose = { showSendText = true },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        if (tv && !inPictureInPicture && status is StreamStatus.Up) {
+            TvSession(
+                address = address,
+                port = port,
+                driving = !tvControls && !keyboardOpen && !showGamepad && !blackout,
+                controls = tvControls,
+                mode = tvMode,
+                onMode = {
+                    tvMode = it
+                    tvControls = false
+                },
+                onKey = { keyboard.key(it) },
+                onKeyboard = {
+                    tvControls = false
+                    keyboardOpen = true
+                    keyboard.open()
+                },
+                onMenu = {
+                    tvControls = false
+                    showQuick = true
+                },
+                onExit = onExit,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }

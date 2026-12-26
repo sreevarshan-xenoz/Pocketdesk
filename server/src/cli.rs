@@ -82,6 +82,26 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Give files to any browser on the home network, or take some from one,
+    /// at an address made for the occasion: prints it, and leaves the link on
+    /// until its time is up or `--stop`. Exit codes: 0 done, 1 failed, 2 bad
+    /// arguments, 3 no server running
+    BrowserLink {
+        /// The files to give
+        files: Vec<std::path::PathBuf>,
+        /// Take files too: the page has a place to send them from
+        #[arg(long)]
+        receive: bool,
+        /// How long it lasts, 1 to 120 (Settings, "End the browser link after")
+        #[arg(long, value_name = "MINUTES")]
+        minutes: Option<u32>,
+        /// End the link that is on
+        #[arg(long, conflicts_with_all = ["files", "receive", "minutes"])]
+        stop: bool,
+        /// Print the local API's JSON (see docs/local-api.md)
+        #[arg(long)]
+        json: bool,
+    },
     /// Hand a web link to a paired phone in a session: it waits there as a
     /// notification that opens it. Exit codes: 0 sent, 1 failed, 2 bad
     /// arguments (not an http or https link), 3 no server running

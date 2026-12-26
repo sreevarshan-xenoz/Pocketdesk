@@ -1499,6 +1499,103 @@ pub fn run_send_menu(remove: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `pocketdesk browser-link`: ask the running server for a link and print
+/// where it is, or end the one that is on.
+pub fn run_browser_link(
+    files: &[std::path::PathBuf],
+    receive: bool,
+    minutes: Option<u32>,
+    stop: bool,
+    as_json: bool,
+) -> i32 {
+    use pocketdesk_core::local::browser_link::{self as link, Action, Request};
+    let say = |why: &str, code: i32| {
+        if as_json {
+            print(&error(why));
+        } else {
+            eprintln!("{why}");
+        }
+        code
+    };
+    let Ok(dir) = crate::state::state_dir() else {
+        return say("No state folder.", exit::FAILED);
+    };
+    let config = pocketdesk_core::local::config::Config::load().unwrap_or_default();
+    let minutes = minutes.unwrap_or(config.browser_link_minutes);
+    if !stop && files.is_empty() && !receive {
+        return say("Name the files to give, or --receive.", exit::BAD_ARGUMENTS);
+    }
+    if let Some(gone) = files.iter().find(|f| !f.is_file()) {
+        return say(
+            &format!("There is no file at {}", gone.display()),
+            exit::BAD_ARGUMENTS,
+        );
+    }
+    if !stop && !(link::MIN_MINUTES..=link::MAX_MINUTES).contains(&minutes) {
+        return say("A link lasts 1 to 120 minutes.", exit::BAD_ARGUMENTS);
+    }
+    if !pocketdesk_core::local::server::is_running(&dir) {
+        return say("No server is running.", exit::NO_SERVER);
+    }
+    let action = if stop {
+        Action::Stop
+    } else {
+        Action::Start {
+            // The server has a working folder of its own.
+            files: files
+                .iter()
+                .map(|f| std::path::absolute(f).unwrap_or_else(|_| f.clone()))
+                .collect(),
+            receive,
+            minutes,
+        }
+    };
+    let now = pocketdesk_core::local::pin::now_unix();
+    let request = Request::new(action, now);
+    if let Err(e) = link::request(&dir, &request) {
+        return say(&format!("Could not ask the server: {e}"), exit::FAILED);
+    }
+    for _ in 0..100 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let status = link::read_status(&dir);
+        if stop {
+            // Ended: the server said so, or took the ask and nothing is on.
+            if link::take_over(&dir, &request.id)
+                || (!link::is_waiting(&dir, &request.id) && status.is_none())
+            {
+                if as_json {
+                    print(&versioned(json!({ "on": false })));
+                } else {
+                    println!("No browser link is on.");
+                }
+                return exit::DONE;
+            }
+            continue;
+        }
+        // Until then an earlier link's.
+        let Some(status) = status.filter(|s| s.request == request.id) else {
+            if link::take_over(&dir, &request.id) {
+                return say(link::REPLACED, exit::FAILED);
+            }
+            continue;
+        };
+        if let Some(why) = &status.error {
+            return say(why, exit::FAILED);
+        }
+        if as_json {
+            print(&versioned(json!({
+                "on": true, "urls": status.urls, "until_unix": status.until_unix,
+            })));
+        } else {
+            for url in &status.urls {
+                println!("{url}");
+            }
+        }
+        return exit::DONE;
+    }
+    say("The server did not answer.", exit::FAILED)
+}
+
 /// `pocketdesk send`: prints the outcome and returns the exit code.
 pub fn run_send(
     query: &str,

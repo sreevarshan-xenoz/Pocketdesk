@@ -18,6 +18,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +55,9 @@ import kotlinx.coroutines.withContext
 /** How often an open deck asks which program is in front, for its pages (BF5). */
 private const val FOLLOW_MS = 2_000L
 
+/** How long after no answer the deck is asked for again. */
+private const val RETRY_MS = 5_000L
+
 /**
  * The computer's deck (F1): the buttons its owner set up in Pocketdesk's
  * Settings there, in a grid; a tap does the button's action on the
@@ -62,7 +66,46 @@ private const val FOLLOW_MS = 2_000L
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: () -> Unit) {
+fun DeckSheet(
+    address: String,
+    controlPort: Int,
+    computer: String,
+    /** Opens the desk panel; none during a session, which has the screen. */
+    onDock: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text(
+                stringResource(R.string.deck_title, computer),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.titled(),
+            )
+            Text(
+                stringResource(R.string.deck_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            DeckPane(address, controlPort)
+            onDock?.let { open ->
+                TextButton(onClick = open, modifier = Modifier.align(Alignment.End).padding(top = 8.dp)) {
+                    Text(stringResource(R.string.deck_dock))
+                }
+            }
+        }
+    }
+}
+
+/** The deck's pages and buttons, in the sheet and on the desk panel ([DockScreen]). */
+@Composable
+fun DeckPane(address: String, controlPort: Int) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val haptics = rememberLlHaptics()
@@ -95,126 +138,108 @@ fun DeckSheet(address: String, controlPort: Int, computer: String, onDismiss: ()
                     }
                     // One missed answer does not take the buttons away.
                     .onFailure { if (listing == null) failure = context.plainErrorText(it.message) }
-                if (!follow || listing?.pages.isNullOrEmpty()) break
-                delay(FOLLOW_MS)
+                // Not answered yet (it sleeps, or its Wi-Fi is off): again, less often.
+                if (listing != null && (!follow || listing?.pages.isNullOrEmpty())) break
+                delay(if (listing == null) RETRY_MS else FOLLOW_MS)
             }
         }
     }
 
     val columns = Deck.columns(Prefs.deckColumns(context))
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-        ) {
-            Text(
-                stringResource(R.string.deck_title, computer),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.titled(),
-            )
-            Text(
-                stringResource(R.string.deck_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-            val pages = listing?.pages.orEmpty()
-            if (pages.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    (listOf(null) + pages).forEach { name ->
-                        FilterChip(
-                            selected = page == name,
-                            onClick = { page = name },
-                            label = { Text(name ?: stringResource(R.string.deck_page_all)) },
-                        )
-                    }
+    Column {
+        val pages = listing?.pages.orEmpty()
+        if (pages.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (listOf(null) + pages).forEach { name ->
+                    FilterChip(
+                        selected = page == name,
+                        onClick = { page = name },
+                        label = { Text(name ?: stringResource(R.string.deck_page_all)) },
+                    )
                 }
             }
-            val shown = listing?.let { Deck.onPage(it.buttons, page) }
-            when {
-                failure != null -> Text(
-                    stringResource(R.string.deck_failed, failure.orEmpty()),
-                    color = MaterialTheme.colorScheme.error,
-                )
-                shown == null -> Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text(stringResource(R.string.deck_loading))
-                }
-                shown.isEmpty() -> Text(
-                    stringResource(if (page == null) R.string.deck_none else R.string.deck_page_empty),
-                )
-                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Deck.rows(shown, columns).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { button ->
-                                val note = said[button]
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (busy[button] == true) return@FilledTonalButton
-                                        haptics.tap()
-                                        busy[button] = true
-                                        scope.launch {
-                                            val answer = withContext(Dispatchers.IO) {
-                                                RustCore.pressDeck(address, controlPort, button.index, button.label)
-                                            }
-                                            val outcome = answer.mapCatching { Deck.outcome(it) }
-                                            val ok = outcome.getOrNull()?.ok == true
-                                            val text = outcome.fold(
-                                                onSuccess = {
-                                                    if (it.waiting) {
-                                                        resources.getString(R.string.deck_waiting)
-                                                    } else if (it.ok) {
-                                                        resources.getString(R.string.deck_done)
-                                                    } else {
-                                                        context.plainErrorText(it.reason)
-                                                    }
-                                                },
-                                                onFailure = { context.plainErrorText(it.message) },
-                                            )
-                                            said[button] = text
-                                            busy[button] = false
-                                            // A refusal stays long enough to read.
-                                            delay(if (ok) 1_500 else 4_000)
-                                            if (said[button] == text) said.remove(button)
+        }
+        val shown = listing?.let { Deck.onPage(it.buttons, page) }
+        when {
+            failure != null -> Text(
+                stringResource(R.string.deck_failed, failure.orEmpty()),
+                color = MaterialTheme.colorScheme.error,
+            )
+            shown == null -> Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+                Text(stringResource(R.string.deck_loading))
+            }
+            shown.isEmpty() -> Text(
+                stringResource(if (page == null) R.string.deck_none else R.string.deck_page_empty),
+            )
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Deck.rows(shown, columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { button ->
+                            val note = said[button]
+                            FilledTonalButton(
+                                onClick = {
+                                    if (busy[button] == true) return@FilledTonalButton
+                                    haptics.tap()
+                                    busy[button] = true
+                                    scope.launch {
+                                        val answer = withContext(Dispatchers.IO) {
+                                            RustCore.pressDeck(address, controlPort, button.index, button.label)
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 72.dp)
-                                        // "Done", or why not, is said too.
-                                        .semantics {
-                                            contentDescription = note?.let { "${button.label}: $it" } ?: button.label
-                                            liveRegion = LiveRegionMode.Polite
-                                        },
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        LlIcon(kindIcon(button.kind), null, size = 20.dp)
-                                        Text(
-                                            note ?: button.label,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 3,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.labelLarge,
+                                        val outcome = answer.mapCatching { Deck.outcome(it) }
+                                        val ok = outcome.getOrNull()?.ok == true
+                                        val text = outcome.fold(
+                                            onSuccess = {
+                                                if (it.waiting) {
+                                                    resources.getString(R.string.deck_waiting)
+                                                } else if (it.ok) {
+                                                    resources.getString(R.string.deck_done)
+                                                } else {
+                                                    context.plainErrorText(it.reason)
+                                                }
+                                            },
+                                            onFailure = { context.plainErrorText(it.message) },
                                         )
+                                        said[button] = text
+                                        busy[button] = false
+                                        // A refusal stays long enough to read.
+                                        delay(if (ok) 1_500 else 4_000)
+                                        if (said[button] == text) said.remove(button)
                                     }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 72.dp)
+                                    // "Done", or why not, is said too.
+                                    .semantics {
+                                        contentDescription = note?.let { "${button.label}: $it" } ?: button.label
+                                        liveRegion = LiveRegionMode.Polite
+                                    },
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    LlIcon(kindIcon(button.kind), null, size = 20.dp)
+                                    Text(
+                                        note ?: button.label,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
                                 }
                             }
-                            // The last row's gaps keep its buttons the size of the others.
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f).size(0.dp)) }
                         }
+                        // The last row's gaps keep its buttons the size of the others.
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f).size(0.dp)) }
                     }
                 }
             }

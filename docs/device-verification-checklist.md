@@ -3904,7 +3904,7 @@ Built 2026-11-03. The same `list`, `lend` and `return` and the same gate (paired
 - [ ] A third paired computer dialling the lent index (1000 to 1007, found by trying them) is refused at once with the words of a window not lent; the window is not shown to it. (where: second computer)
 - [ ] GNOME's screen-sharing indicator shows in the top bar while a window is lent and goes when it ends; the host's own pointer and keyboard are not affected at any moment. (where: owner)
 - [ ] The phone's apps and the computer's other captures run beside a lent window with no change (a screen session of the host's monitor while a window is lent; the index range does not collide). (where: second computer)
-- [ ] A Shell extension, once one exists (not built), that answers the list with places, stacking and focus: whether input can then be confined as it is on Windows; the window guard's questions it would answer. (where: owner)
+- [ ] A Shell extension that answers the list with places, stacking and focus: built in section 283 (the Pocketdesk GNOME Shell extension), its checks are there. (where: owner)
 - [ ] KDE Plasma (not built): the measured facts to confirm on a real Plasma 6 desk: an ordinary program can load a KWin script and read the windows, stacking and active window; whether `zkde_screencast_unstable_v1` and `org_kde_kwin_fake_input` are offered to a program with no desktop-file entry. (where: owner)
 
 ## 282. Zero-copy capture on the PipeWire path (low-latency window handoff, phase 2b: GNOME's and KDE's screen goes from the compositor to VA-API as a DMA-BUF)
@@ -3924,6 +3924,24 @@ Built 2026-11-03. With the in-process VA-API encoder, the PipeWire capture (the 
 - [ ] A hybrid laptop whose compositor renders on the discrete card while the encoder opens the integrated one: the card refuses the compositor's buffer, the log says once that the capture is back to copies, and the stream plays. (where: other hardware)
 - [ ] Cropping on the card (`scale_vaapi`'s crop, so a window pick or a lent window need not copy): not built. (where: linux)
 - [ ] The Settings row "Copy the screen through memory" on this Windows box's app: its help now names GNOME and KDE. (where: here)
+
+## 283. A GNOME computer lends a window to use, through the Pocketdesk GNOME Shell extension (phase 6b of the window handoff)
+
+Built 2026-11-05. An optional extension (`contrib/gnome-shell-extension/pocketdesk-windows@pocketdesk.dev`, GNOME 45 and later, off until the owner installs and enables it) serves `dev.pocketdesk.Windows` on the session bus (`List`, `HitTest`, `Activate`, `Layout`). With it the server lists windows through it before falling back to GNOME's own list, and a lent GNOME window takes input under the Windows guard's rules through a RemoteDesktop session of its own for that window's stream; without it nothing changes (stock GNOME lends nothing, an unsafe-mode Shell lends to look at). No real GNOME desk has run it.
+
+Run 2026-12-25 on a throwaway headless GNOME Shell 46.0 (Ubuntu 24.04, software drawing), by `server/tests/lend_window_gnome_live.rs`: the extension loads and lists; a click aimed at (185, 230) of the lent window was seen by it at (185, 230), in `wev` and in a GTK 4 window with a header bar and shadow; a click where another window covers it was sent to neither while it could not be raised, and once to the lent one alone when it could; a key reached only the lent window; a closed window's lend ended at the second look; without the extension the list and the lend are refused in the install words. `HitTest` over the top bar and the overview names no window, and disabled, its name leaves the bus. `List` took 1.5 ms (median) and `HitTest` 1.1 ms with three windows open.
+
+- [ ] A real GNOME desk (stock Shell, GNOME 45 or later), the extension copied into `~/.local/share/gnome-shell/extensions/` and enabled after logging out and in, "Let my computers borrow my windows" and "Unattended on GNOME" on: `gdbus call --session --dest dev.pocketdesk.Windows --object-path /dev/pocketdesk/Windows --method dev.pocketdesk.Windows.List` lists the open windows with titles, places and the focus flag; the other computer's "Borrow a window..." lists them (none of Pocketdesk's own, no hidden one) where before it said to install the extension. Say the GNOME version and whether the extension loaded without a Shell restart error (`journalctl --user -b | grep pocketdesk`). (where: owner)
+- [ ] The extension on GNOME 45, 47, 48, 49, 50 and 51 (46 ran, above): does it load and answer (`Version` is 1), is `Meta.WindowActor`, `global.stage.get_actor_at_pos` and `Main.activateWindow` still what it uses. Disable it: the bus name goes and the other computer's picker is back to the install words. (where: other hardware)
+- [ ] Clicking into the lent window from the other computer: the click lands in that window at the place pointed (within a pixel), the pointer does not move on the owner's own screen elsewhere, and the owner's own pointer and keyboard are not otherwise affected. Say where a click lands that is aimed at the window's edge and at its title bar. (where: second computer)
+- [ ] A window covering the lent one (open a browser over it, and the lent window's own dialog over it): the lent window is brought forward before the click is sent (the first click may be dropped; say how long it takes and whether the other computer's picture shows it), a click aimed at a spot another window covers is never sent when the lent window cannot be raised (an always-on-top window over it), and the lent window's own dialogs and popup menus take clicks as the window's own. (where: second computer)
+- [ ] The overview, a top-bar menu or the lock screen over the lent window: clicks and keys are dropped, none reaches the Shell. Typing into the lent window while another window has the keyboard: the lent window is brought forward and typed into once, and no key reaches the other window; a key held down when the window loses the keyboard is let go. (where: second computer)
+- [ ] The lent window on another workspace or minimised: input is dropped (there is no frame to place a click in); `Activate` brings it back to the owner's current workspace and says so: say whether the owner is warned, and how disturbing the workspace switch is. (where: owner)
+- [ ] The lent window moved or resized by its owner while the other computer is clicking: no click lands outside it (the place is dropped when the window no longer holds it); say how long the picture and the click take to follow. (where: second computer)
+- [ ] A monitor left of or above the primary (negative desktop coordinates), a fractional scale (125 percent, 150 percent) and two monitors of different scales: the click lands where it is aimed. The extension's frame is in logical pixels; the place sent to mutter is window-relative, so check that a scaled window is hit at the aimed place. (where: owner)
+- [ ] The latency of an answer: a click costs a `List` and a `HitTest` call (plus a `List` in the RemoteDesktop worker); say the delay between a tap on the other computer and the click on the window, and the owner's Shell load while the other computer moves the pointer across the window (a move asks both). (where: second computer)
+- [ ] A second computer's session on a monitor of this one, running beside a lent window with input: the monitor session's input does not reach the lent window's stream and the window's does not reach the monitor (the lent window has its own RemoteDesktop session). (where: second computer)
+- [ ] The extension while Wayland's Shell restarts or the session ends: the lent window's session ends within a moment (the extension's answers go), no click is sent. (where: owner)
 
 ## 284. A KDE Plasma computer lends a window to look at (phase 6 follow-up of the window handoff: KDE as the source)
 
@@ -3986,6 +4004,7 @@ Built 2026-11-06. When the phone reaches its computer neither at home nor over t
 - [ ] A refusal said: a phone paired with the throwaway at home, its key then changed (the app's data cleared and paired with another throwaway), Wi-Fi off: the throwaway's Activity shows "Refused over Bluetooth: not the key paired here" once, `pocketdesk events` holds one `bluetooth_refused` with `reason` `other_key` within the minute however often the phone dials, and one desktop notification shows. (where: here)
 - [ ] Not bonded: the OPPO's bond with this computer removed by hand in the phone's Bluetooth settings, Wi-Fi off: the phone's log says "not dialing the computer over Bluetooth: this phone is not bonded with it" once, not at each dial, and again only after a bond and its removal; `bt1-takeover` then SKIPs with "not bonded" before it cuts Wi-Fi. (where: here)
 - [ ] The screen over Bluetooth (phase 2, #664 to the app's side): the OPPO linked to a throwaway over Bluetooth (Wi-Fi off), a screen session opens over it (the server's log: `transport="bluetooth"`, a stream session), shows the throwaway's screen at about 540 lines and at most 15 frames a second, takes taps, and ends cleanly; the session rides the screen service of its own (`Pocketdesk screen`; the phone's log says which UUID it dialed), so a share from the phone during it does not wait for it (a small file crosses on the transfer service while the picture runs; say the picture's frame rate while it does, and whether the file's time changes), and the same for a file sent from the computer meanwhile; a phone app from before this (the transfer service dialed with the stream hello) still opens a screen session against this server, and then a share does wait for it; with a phone paired but its key changed, the session is refused. Say the frame rate and the delay. (where: here) *Partly checked 2026-11-13 on the OPPO, scripted as `bt7-screen`: main at bedab4a8 with the network-loss fix (#673), a throwaway at the fixed path, Wi-Fi off: on Bluetooth 5.9 s after the cut, Connect opened a stream session over Bluetooth, the encoder rebuilt at 540 lines, the session was up and ran 24 s (85 kbit/s, an idle desktop) and ended cleanly. With a moving picture (`bt8-screen-moving`: the throwaway's test pattern, every frame changed, 60 s), the session held for 63 s at 160 kbit/s, far under the low setting's 900 kbit/s cap, so the link and not the cap set the rate; capture to phone took 339 ms at the median, 370 ms at p95 and 401 ms at p99; 3606 frames were replaced before they were sent and none trimmed. Its first run did not take over within 60 s (the second took 36.5 s, `bt7` 12.8 s), so the takeover time still varies. Both records say `outcome lan_direct` for a Bluetooth session. Takeover times vary widely (bt1 on main plus the logging, seven runs 2026-11-13: 6.8, 9.3, 10.3, 22.5, 30.7, 40.0 and 45.9 s). The phone's own lines show where the time goes: in one run it saw its network go only 29.8 s after the cut; in another it saw it at 0.6 s and then waited 22 s for the link to end (`networkGone` waits up to 45 s, and the test's link rides `adb reverse`, which goes quiet slowly); in another it logged no network loss at all and Bluetooth came from the features' own tries at 46 s. Not fixed yet; the site should not promise a quick switch until it is. Still owed: taps, the frame rate the phone shows, a share each way during it, the older app, the changed key.*
+- [ ] The Linux listener (phase 3, BlueZ over D-Bus; built 2026-11-10, **nothing of it has run on a device**: CI only compiles it): on a Linux computer with Bluetooth and bluetoothd running, a throwaway server from this branch on a test service, the OPPO bonded with that computer in its desktop's Bluetooth settings and connected once at home: the log says "Listening over Bluetooth" and `pocketdesk status` says "Bluetooth: listening" (and "no radio" with the adapter switched off by `bluetoothctl power off`, listening again within 10 s of `power on`, "off" with the switch off, the profiles gone from BlueZ); `sdptool browse local` (or the phone's SDP lookup) shows the three records ("Pocketdesk", "Pocketdesk transfers", "Pocketdesk screen") each on an RFCOMM channel; with Wi-Fi off on the phone the link moves to Bluetooth (`transport="bluetooth"` in the log) and the control link, a transfer link and a screen session each reach their service; an unbonded device is refused or offered pairing by BlueZ, and Pocketdesk refuses it at TLS; `systemctl restart bluetooth` mid-link ends the link and the listener starts again; a ninth connection is refused. Also say whether `Channel` 0 has BlueZ pick a free channel and write it in the record it makes (as its 5.72 source does), whether an RFCOMM socket fd from `NewConnection` works through tokio's `UnixStream`, and what a clean close (the server done with a connection) does to the phone's side (RFCOMM shutdown ends both directions). (where: linux)
 
 ## 287. Frames side by side (BG3)
 
@@ -4112,3 +4131,65 @@ TalkBack on.
 - [ ] Peek: "Taking a still of the screen…", then the time of the still, and the words after "Get its text", are read without touching them. (where: here)
 - [ ] Files, a computer's devices, and the window and monitor lists with the computer's server stopped: why there is no list is read as it shows. (where: here)
 - [ ] Moving by headings reaches each sheet's title. (where: here)
+
+## 302. NVIDIA's encoder inside the Windows server, as a release has it (BG7, BG8)
+
+The setup.exe of a release after 0.9.2, on a Windows computer with an NVIDIA card. The encoder was measured on one in October (§BG8 of the history); what is new is that a release has it, from an FFmpeg of its own.
+
+- [ ] A session from the phone: Diagnostics' stream details say `in-process-nvenc`, no `ffmpeg.exe` runs for the video, and the picture is right in H.264 and, with H.265 allowed, in HEVC. (where: here)
+- [ ] The phone's Quality changed twice while a video plays: no pause and no second connection. (where: here)
+- [ ] Settings, "NVIDIA encoder" on and the server started again: `ffmpeg.exe` runs for the video, as in 0.9.2. (where: here)
+- [ ] A laptop with an Intel or AMD card driving the screen and an NVIDIA one beside it: the picture comes, with the server's log saying the frames are read back. (where: other hardware)
+- [ ] An NVIDIA driver too old for it (before 530): the log says why and the session runs through `ffmpeg.exe`. (where: other hardware)
+
+## 303. The app on a TV
+
+An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro.product.cpu.abilist` names arm64-v8a), a release after 0.9.2 installed over adb. No finger, mouse or keyboard: the remote alone.
+
+- [ ] Pocketdesk is in the launcher's apps with its banner, and opens. (where: other hardware)
+- [ ] Home: the arrows reach every button, and the one they are on is plain to see across the room. No "Scan pairing code" is offered. (where: other hardware)
+- [ ] A computer found on the network is added and paired with its PIN, typed with the TV's keyboard. (where: other hardware)
+- [ ] In a session: the first message says what the keys do; a tap of an arrow moves the pointer a little, a held one crosses the screen in about two seconds and stops when let go; OK clicks, held it right-clicks. (where: other hardware)
+- [ ] Back shows the bar with a button chosen, and hides it again. Scroll turns the wheel the way the arrow points; Arrow keys turns a slide and moves in a menu, OK is Enter. (where: other hardware)
+- [ ] The keyboard from the bar types into the computer, and Back leaves it. The session menu opens and is walked with the arrows. Exit ends the session. (where: other hardware)
+- [ ] The computer's server stopped: the arrows reach Retry and Exit. (where: other hardware)
+- [ ] A game controller connected to the TV still plays, and its D-pad does not move the pointer twice. (where: other hardware)
+
+## 304. Slides and notes on the phone
+
+"Slides and notes on the phone" on in the computer's Settings, the phone with Input. A deck of a few slides with notes, one slide hidden, one with a step that appears on a click.
+
+- [ ] Windows, PowerPoint: the slideshow started, then Remote, "Slides": the number, the notes and the next slide's title are right, an accent and a Tamil word among them; Next goes through the step, then past the hidden slide. (where: here)
+- [ ] The same: a slide passed with the computer's own keys shows on the phone within a second or two; Black screen and back, First slide, End the show; ended, the phone says no slideshow is running. (where: here)
+- [ ] PowerPoint's presenter view on a second screen open at the same time: both follow. (where: here)
+- [ ] LibreOffice Impress on Windows, then on Linux: the same. (where: here)
+- [ ] No window flashes on the computer as the phone opens it, and a minute after leaving it no `powershell.exe` or `python` of it runs. (where: here)
+- [ ] The setting off: the phone says where it is turned on. The phone's Input off: it says so. (where: here)
+- [ ] TalkBack reads the new slide's number as it changes, and the buttons by name; at the largest text the buttons are still on the screen. (where: here)
+
+## 305. A link for a browser
+
+- [ ] Files page, "Link for a browser…", two files added, "Make the link": the phone's camera reads the code, its browser lists both and each downloads whole. (where: here)
+- [ ] With "let the browser send files here too": a photo and a large video sent from the phone's browser, with the percentage counting; both arrive in the received files, with a notification each. (where: here)
+- [ ] The first link on Windows brings no firewall question, and another computer's browser opens it. (where: here)
+- [ ] "End the link" closes it: the page no longer opens. Left alone, it closes after its minutes, and a download that was going finishes. (where: here)
+- [ ] An iPhone's browser (Safari): the list, a download, a photo sent. (where: other hardware)
+
+## 306. Files taken with Quick Share
+
+- [ ] With `quick_share` on and both on one Wi-Fi, an Android phone's Quick Share list shows this computer by its name. (where: here)
+- [ ] A photo sent: the window comes up with the phone's name, the file and a number, the same as the phone's; "Take them" brings the file and the phone says it was sent. (where: here)
+- [ ] "No", and leaving it for a minute: the phone says it was declined, and nothing is kept. (where: here)
+- [ ] Ten photos and a video of 1 GB or more at once arrive whole. (where: here)
+- [ ] Cancelled on the phone half way: nothing is left in the received files. (where: here)
+- [ ] A Samsung phone, and Windows' own Quick Share app, as the sender. (where: other hardware)
+- [ ] The setting off: the computer leaves the phone's list within a few seconds. (where: here)
+
+## 307. The phone as a desk panel
+
+- [ ] Home, a computer's menu, Deck, "Desk panel": the time, the computer's line and its deck fill the screen, bars hidden; upright in one column, on its side in two. (where: here)
+- [ ] Turning the phone keeps the panel open; Back and the cross close it, and the screen may sleep again. (where: here)
+- [ ] Music on the computer shows with its buttons, which work; with none playing the row is gone. (where: here)
+- [ ] A deck button does its action and says so. (where: here)
+- [ ] The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
+- [ ] Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)

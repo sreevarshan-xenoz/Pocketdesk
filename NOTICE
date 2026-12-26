@@ -25,6 +25,21 @@ documentation, and in its "About" or credits screen, or its --version or
 Releases of Pocketdesk published before this change were licensed
 "MIT OR Apache-2.0"; copies of those releases keep that license.
 
+The Windows server (pocketdesk.exe) has parts of FFmpeg inside it:
+
+FFmpeg (libavcodec, libavformat, libavutil and libswscale)
+  Copyright (c) 2000-2025 the FFmpeg developers
+  https://ffmpeg.org
+  GNU Lesser General Public License, version 2.1 or later. Unmodified; the
+  version, where its source is, and how it is built are in
+  packaging/windows/build-ffmpeg.sh, with which anyone can build
+  pocketdesk.exe again with another FFmpeg.
+
+nv-codec-headers
+  Copyright (c) 2010-2023 NVIDIA Corporation
+  https://github.com/FFmpeg/nv-codec-headers
+  MIT license.
+
 This product depends on, or follows the technique of, the following Apache-2.0
 projects. No source of RustDesk (AGPL-3.0) or Sunshine (GPL-3.0) is included.
 

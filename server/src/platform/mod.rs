@@ -51,7 +51,14 @@ pub fn detach_console() {
 /// Linux: `notify-send` as "Pocketdesk", expiring after `expire`. Windows: a
 /// toast under the server's own AppUserModelID (registered per user on first
 /// use; Windows keeps toasts in the Action Center rather than expiring them).
+///
+/// Tests show none: not on the desktop they run on, and on Windows a toast
+/// needs COM held for the process ([`init_process`]), which a test's is not:
+/// the tests crashed in CI (0xc0000005) some seconds after one was shown.
 pub fn notify(summary: &str, body: &str, expire: Duration) -> bool {
+    if cfg!(test) {
+        return false;
+    }
     #[cfg(windows)]
     {
         let _ = expire;

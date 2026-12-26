@@ -148,8 +148,12 @@ fn main() {
                 );
             }
             let approvals: Vec<String> = snapshot.approvals.iter().map(|r| r.id.clone()).collect();
-            if seen.any_new(tray_watch::waiting(&state_dir, &approvals, now))
-                && let Err(e) = open_window(&state_dir, "overview", None)
+            if seen.any_new(tray_watch::waiting(
+                &state_dir,
+                &approvals,
+                snapshot.running,
+                now,
+            )) && let Err(e) = open_window(&state_dir, "overview", None)
             {
                 eprintln!("Pocketdesk tray: the window did not start ({e})");
             }

@@ -1047,6 +1047,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">கிளிப்போர்டு வரலாற்றிலிருந்து அனுப்பு</string>
     <string name="card_deck">பொத்தான் பலகை</string>
+    <string name="deck_dock">மேசைப் பலகம் (தாங்கியில் வைக்க)</string>
+    <string name="dock_close">மேசைப் பலகத்தை மூடு</string>
     <string name="row_deck">பொத்தான் பலகை</string>
     <string name="deck_title">%1$s இன் பொத்தான் பலகை</string>
     <string name="deck_hint">கணினியின் Pocketdesk அமைப்புகளில் அமைத்த பொத்தான்கள். ஒவ்வொன்றும் அங்கே இயங்கும்.</string>
@@ -1367,4 +1369,32 @@
     <string name="kept_refused">இந்த தொலைபேசிக்கான கோப்புறைகளை கணினி வைக்கவில்லை: அதன் அமைப்புகளைப் பார்க்கவும்</string>
     <string name="kept_held_many">நீக்கங்கள் நிறுத்தப்பட்டன: பெரும்பாலான கோப்புகள் ஒரே நேரத்தில் காணவில்லை, அட்டை இல்லாதது போல் தெரிகிறது</string>
     <string name="kept_held_part">நீக்கங்கள் நிறுத்தப்பட்டன: கோப்புறையின் ஒரு பகுதியைப் படிக்க முடியவில்லை</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">அம்புக்குறிகள் செய்வது</string>
+    <string name="tv_mode_pointer">சுட்டி</string>
+    <string name="tv_mode_scroll">உருட்டு</string>
+    <string name="tv_mode_keys">அம்பு விசைகள்</string>
+    <string name="tv_hint">அம்புக்குறிகள் சுட்டியை நகர்த்தும். OK கிளிக் செய்யும்; அழுத்திப் பிடித்தால் வலது கிளிக். பின் பொத்தான் கட்டுப்பாடுகளைக் காட்டும்.</string>
+    <string name="tv_hint_scroll">அம்புக்குறிகள் உருட்டும். OK கிளிக் செய்யும்; அழுத்திப் பிடித்தால் வலது கிளிக். பின் பொத்தான் கட்டுப்பாடுகளைக் காட்டும்.</string>
+    <string name="tv_hint_keys">அம்புக்குறிகள் அம்பு விசைகளாகும், OK என்பது Enter. பின் பொத்தான் கட்டுப்பாடுகளைக் காட்டும்.</string>
+    <string name="slides_open">ஸ்லைடுகள்</string>
+    <string name="slides_close">ஸ்லைடுகளை மூடு</string>
+    <string name="slides_asking">கணினியைக் கேட்கிறது…</string>
+    <string name="slides_at">ஸ்லைடு %1$d / %2$d</string>
+    <string name="slides_next_is">அடுத்தது: %1$s</string>
+    <string name="slides_no_notes">இந்த ஸ்லைடில் குறிப்புகள் இல்லை.</string>
+    <string name="slides_previous">முந்தையது</string>
+    <string name="slides_next">அடுத்தது</string>
+    <string name="slides_first">முதல் ஸ்லைடு</string>
+    <string name="slides_black">கருப்புத் திரை</string>
+    <string name="slides_black_off">மீண்டும் காட்டு</string>
+    <string name="slides_end">காட்சியை முடி</string>
+    <string name="slides_stale">இப்போது பதில் இல்லை: இது கடைசியாகச் சொன்னது.</string>
+    <string name="slides_failed">கணினியைக் கேட்க முடியவில்லை: %1$s. அதன் Pocketdesk இதற்குப் பழையதாக இருக்கலாம்.</string>
+    <string name="slides_nothing">அங்கே எந்த ஸ்லைடு காட்சியும் ஓடவில்லை. PowerPoint (Windows) அல்லது LibreOffice Impress இல் ஒன்றைத் தொடங்கவும்; அது தானாக இங்கே தெரியும். மற்ற நிரல்களில் ரிமோட்டின் விசைகள் ஸ்லைடுகளை நகர்த்தும்.</string>
+    <string name="slides_off">கணினியில் அணைக்கப்பட்டுள்ளது. அதன் Pocketdesk செயலியில் Settings, Slides and notes on the phone இல் இயக்கலாம்.</string>
+    <string name="slides_not_allowed">இந்த மொபைல் கணினியின் விசைப்பலகையைப் பயன்படுத்த முடியாது: அதன் Pocketdesk செயலியில் Devices, Input இல் அனுமதிக்கலாம்.</string>
+    <string name="slides_paused">கணினியில் Pocketdesk இடைநிறுத்தப்பட்டுள்ளது.</string>
+    <string name="slides_no_python">அங்கே LibreOffice திறந்துள்ளது, ஆனால் அதன் Python பகுதி இல்லை: python3-uno (Debian, Ubuntu) அல்லது libreoffice-pyuno (Fedora) ஐ நிறுவவும்.</string>
+    <string name="slides_not_reached">ஸ்லைடுகள் உள்ள நிரல் திறந்துள்ளது, ஆனால் பதிலளிக்கவில்லை. அதில் ஒரு உரையாடல் பெட்டி திறந்திருக்கலாம், அல்லது அது Flatpak அல்லது Snap ஆக நிறுவப்பட்டிருக்கலாம்; அவற்றைக் கேட்க முடியாது.</string>
 </resources>

@@ -6,7 +6,7 @@ Source: `server/src/local_api.rs`.
 
 ## The rules
 
-These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
+These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `browser-link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
 
 - **One JSON object per run** on stdout, on one line. Logs go to stderr.
 - **Every object carries `"api": 1`.** Within version 1, fields are only ever added, never renamed, removed or given another meaning. A field a script does not know should be ignored.
@@ -42,7 +42,7 @@ Whether the server runs, the phones in a session now, and how phones reach this 
  "bluetooth": "listening"}
 ```
 
-`sessions` is empty and `endpoint` null when no server runs. `pocketdesk_version` is this program's: a server started before an upgrade may still be an older one. `transport` is `lan` or `wan`. `driving` says which phone has the keyboard and pointer when several are connected. `control_only` is a phone used as a remote: input only, no screen sent. `cast` is a phone showing its own screen here. `sound_only` is a phone used as this computer's speaker and mic: sound both ways, no screen or input (N5). `phone_sound_only` is a phone playing its own sound here, with no screen (M7). `bluetooth` is how the Bluetooth fallback stands, as the server last checked (the switch each second, the radio every 10 s): `listening`, `no_radio` (the switch is on but there is no radio to listen on), `off` (`bluetooth_fallback` off) or `unsupported` (the switch is on, on a system that does not listen yet: Windows only for now); null when no server runs, or from a server before it.
+`sessions` is empty and `endpoint` null when no server runs. `pocketdesk_version` is this program's: a server started before an upgrade may still be an older one. `transport` is `lan` or `wan`. `driving` says which phone has the keyboard and pointer when several are connected. `control_only` is a phone used as a remote: input only, no screen sent. `cast` is a phone showing its own screen here. `sound_only` is a phone used as this computer's speaker and mic: sound both ways, no screen or input (N5). `phone_sound_only` is a phone playing its own sound here, with no screen (M7). `bluetooth` is how the Bluetooth fallback stands, as the server last checked (the switch each second, the radio every 10 s): `listening`, `no_radio` (the switch is on but there is no radio to listen on), `off` (`bluetooth_fallback` off) or `unsupported` (the switch is on, on a system that does not listen: Windows and Linux only for now); null when no server runs, or from a server before it.
 
 ### `pocketdesk devices --json`
 
@@ -163,6 +163,10 @@ Several phones or computers, with commas between (`pocketdesk send 0d7c3a,Desk r
 ### `pocketdesk link <phone> <url> --json`
 
 Hands a web link to a phone in a session; it waits there as a notification that opens it (T8a). Only `http` and `https` links of at most 2048 bytes, with no user name or password, and not to the phone's own `localhost`. `{"api": 1, "id": "…", "device_id": "…", "url": "…", "state": "queued"}`. Exit 2 for a link that may not be opened, 1 for a phone not in a session or with its Links permission off, 3 when no server runs.
+
+### `pocketdesk browser-link [FILES…] [--receive] [--minutes N] [--stop] --json`
+
+Makes a link any browser on the home network opens, to take the named files or, with `--receive`, send some here; a new one ends the last. `{"api": 1, "on": true, "urls": ["http://192.0.2.10:1739/…/"], "until_unix": 1792050600}`: the address is the key to it. `--stop` ends it: `{"api": 1, "on": false}`. Exit codes: 0, 1 (`error`), 2 (nothing named, a file that is not there, or minutes outside 1 to 120), 3.
 
 ### `pocketdesk window <phone> --json`
 

@@ -122,6 +122,7 @@ object RustCore {
     private external fun nativeListTasks(address: String, port: Int): String
     private external fun nativeListDeck(address: String, port: Int): String
     private external fun nativeSystemState(address: String, port: Int): String
+    private external fun nativeSlides(address: String, port: Int, wish: String): String
     private external fun nativeAllowed(address: String, port: Int): String
     private external fun nativeDevicesThere(address: String, port: Int, request: String): String
     private external fun nativeRemoveThere(address: String, port: Int, deviceId: String, request: String): String
@@ -832,6 +833,9 @@ object RustCore {
 
     /** The computer's state (F2): CPU, memory, disks, battery and uptime, or `{"off": true}`. */
     fun systemState(address: String, port: Int): Result<String> = envelope(nativeSystemState(address, port))
+
+    /** The presenter view: make [wish] (`{"do", "slide"}`) of the slideshow there, and what shows after it. */
+    fun slides(address: String, port: Int, wish: String): Result<String> = envelope(nativeSlides(address, port, wish))
 
     /** M2a: what the computer allows this phone, `{"allowed": {<feature>: {"permission", "setting"}}}`. */
     fun allowed(address: String, port: Int): Result<String> = envelope(nativeAllowed(address, port))

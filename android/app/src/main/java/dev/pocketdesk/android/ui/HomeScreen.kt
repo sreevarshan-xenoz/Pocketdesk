@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -196,6 +197,9 @@ fun HomeScreen(
     // after add/remove recomposes this screen fresh, and the new last-host
     // ordering must show.
     var hosts by remember { mutableStateOf(HostStore.hosts(context)) }
+    val hasCamera = remember(context) {
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+    }
     var autoConnect by remember { mutableStateOf(HostStore.autoConnect(context)) }
     var removing by remember { mutableStateOf<HostStore.Host?>(null) }
     // U3: the card being renamed, and a count that redraws names.
@@ -204,6 +208,8 @@ fun HomeScreen(
     var historyFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var deckFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    // The desk panel comes back after a turn of the phone on its stand.
+    var dockFor by rememberSaveable { mutableStateOf<String?>(null) }
     var powerFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var commandFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var peekFor by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -519,12 +525,19 @@ fun HomeScreen(
                 Spacer(Modifier.height(16.dp))
                 FirstRunExplainer(centered = true)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onScan) {
-                    Text(stringResource(R.string.scan_pairing_code))
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onAdd) {
-                    Text(stringResource(R.string.add_computer))
+                if (hasCamera) {
+                    Button(onClick = onScan) {
+                        Text(stringResource(R.string.scan_pairing_code))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onAdd) {
+                        Text(stringResource(R.string.add_computer))
+                    }
+                } else {
+                    // A TV: the computer by its address, or found on the network.
+                    Button(onClick = onAdd) {
+                        Text(stringResource(R.string.add_computer))
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 GetDesktopAppButton()
@@ -659,8 +672,10 @@ fun HomeScreen(
                     // Wraps: a long label (Tamil's) takes a line of its own
                     // rather than breaking a word per line (U6).
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton(onClick = onScan) {
-                            Text(stringResource(R.string.scan_pairing_code))
+                        if (hasCamera) {
+                            TextButton(onClick = onScan) {
+                                Text(stringResource(R.string.scan_pairing_code))
+                            }
                         }
                         TextButton(onClick = onAdd) {
                             Text(stringResource(R.string.add_computer))
@@ -818,6 +833,16 @@ fun HomeScreen(
         )
     }
 
+    // The phone as a panel beside the computer.
+    hosts.firstOrNull { it.address == dockFor }?.let { host ->
+        DockScreen(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            onDismiss = { dockFor = null },
+        )
+    }
+
     // BF2: one still of its screen, with no session.
     peekFor?.let { host ->
         PeekSheet(
@@ -869,6 +894,10 @@ fun HomeScreen(
             address = host.address,
             controlPort = host.controlPort,
             computer = HostStore.shownName(context, host.address),
+            onDock = {
+                deckFor = null
+                dockFor = host.address
+            },
             onDismiss = { deckFor = null },
         )
     }

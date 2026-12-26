@@ -1057,6 +1057,8 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Enviar desde el historial del portapapeles</string>
     <string name="card_deck">Botonera</string>
+    <string name="deck_dock">Panel de escritorio, para un soporte</string>
+    <string name="dock_close">Cerrar el panel de escritorio</string>
     <string name="row_deck">Botonera</string>
     <string name="deck_title">Botonera de %1$s</string>
     <string name="deck_hint">Botones preparados en los Ajustes de Pocketdesk del equipo. Cada uno se ejecuta allí.</string>
@@ -1378,4 +1380,32 @@
     <string name="kept_refused">El equipo no guarda carpetas de este teléfono: revisa sus ajustes</string>
     <string name="kept_held_many">Borrados retenidos: casi todos los archivos han desaparecido a la vez, parece una tarjeta ausente</string>
     <string name="kept_held_part">Borrados retenidos: no se pudo leer parte de la carpeta</string>
+    <!-- A session on a TV, driven with its remote. -->
+    <string name="tv_arrows_do">Qué hacen las flechas</string>
+    <string name="tv_mode_pointer">Puntero</string>
+    <string name="tv_mode_scroll">Desplazar</string>
+    <string name="tv_mode_keys">Teclas de flecha</string>
+    <string name="tv_hint">Las flechas mueven el puntero. OK hace clic; mantenido, clic derecho. Atrás muestra los controles.</string>
+    <string name="tv_hint_scroll">Las flechas desplazan. OK hace clic; mantenido, clic derecho. Atrás muestra los controles.</string>
+    <string name="tv_hint_keys">Las flechas son las teclas de flecha y OK es Intro. Atrás muestra los controles.</string>
+    <string name="slides_open">Diapositivas</string>
+    <string name="slides_close">Cerrar diapositivas</string>
+    <string name="slides_asking">Preguntando al equipo…</string>
+    <string name="slides_at">Diapositiva %1$d de %2$d</string>
+    <string name="slides_next_is">Siguiente: %1$s</string>
+    <string name="slides_no_notes">Esta diapositiva no tiene notas.</string>
+    <string name="slides_previous">Anterior</string>
+    <string name="slides_next">Siguiente</string>
+    <string name="slides_first">Primera</string>
+    <string name="slides_black">Pantalla negra</string>
+    <string name="slides_black_off">Mostrar otra vez</string>
+    <string name="slides_end">Terminar</string>
+    <string name="slides_stale">Ahora no responde: esto es lo último que dijo.</string>
+    <string name="slides_failed">No se pudo preguntar al equipo: %1$s. Puede que su Pocketdesk sea anterior a esto.</string>
+    <string name="slides_nothing">No hay ninguna presentación en marcha. Inicia una en PowerPoint (Windows) o LibreOffice Impress y aparecerá aquí sola. Con otros programas, las teclas del mando pasan las diapositivas.</string>
+    <string name="slides_off">Desactivado en el equipo. Su app Pocketdesk lo activa en Settings, Slides and notes on the phone.</string>
+    <string name="slides_not_allowed">Este teléfono no puede usar el teclado del equipo: su app Pocketdesk lo permite en Devices, Input.</string>
+    <string name="slides_paused">Pocketdesk está en pausa en el equipo.</string>
+    <string name="slides_no_python">LibreOffice está abierto, pero le falta su parte de Python: instala python3-uno (Debian, Ubuntu) o libreoffice-pyuno (Fedora).</string>
+    <string name="slides_not_reached">El programa de las diapositivas está abierto pero no responde. Puede que tenga un diálogo abierto, o que se instalara como Flatpak o Snap, a los que no se puede preguntar.</string>
 </resources>

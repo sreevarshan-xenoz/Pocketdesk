@@ -52,6 +52,7 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     power::answer_denied(packet, sender).await;
     exec::answer_denied(packet, sender).await;
     crate::terminal::answer_denied(packet, sender).await;
+    crate::slides::answer_denied(packet, sender).await;
 }
 
 /// Packets the computer sends from outside its plugins: pushes and what a
@@ -109,6 +110,7 @@ pub fn register_all() -> PluginSet {
     registry.register(crate::quiet_phone::PhoneQuietPlugin);
     registry.register(crate::virtual_screen::VirtualScreenPlugin);
     registry.register(crate::system_state::SystemPlugin);
+    registry.register(crate::slides::SlidesPlugin);
     registry.register(clipboard::ClipboardPlugin::new());
     registry.register(notification::NotificationPlugin::new());
     registry.register(share::SharePlugin::new());
