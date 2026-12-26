@@ -369,7 +369,7 @@ async fn meet<S: AsyncRead + AsyncWrite + Unpin>(
 }
 
 /// Take one connection to its end: whether the owner took what it offered.
-async fn receive<S: AsyncRead + AsyncWrite + Unpin>(stream: S, desk: &Desk) -> Result<bool> {
+async fn receive<S: AsyncRead + AsyncWrite + Unpin>(stream: S, desk: &Arc<Desk>) -> Result<bool> {
     let mut frames = Frames::new(stream);
     let (from, pin) = tokio::time::timeout(HANDSHAKE_WAIT, meet(&mut frames))
         .await
@@ -402,7 +402,9 @@ async fn receive<S: AsyncRead + AsyncWrite + Unpin>(stream: S, desk: &Desk) -> R
             }
             _ = look.tick(), if matches!(stage, Stage::Asking(..)) => {
                 let Stage::Asking(listed, _) = &stage else { continue };
-                let Some(reply) = listed.reply() else { continue };
+                // Paused since (K2a): no prompt stays over a shared screen.
+                let paused = crate::paused::now().then_some(Reply::Reject);
+                let Some(reply) = paused.or_else(|| listed.reply()) else { continue };
                 let Stage::Asking(listed, files) = std::mem::replace(&mut stage, Stage::Ending)
                 else { continue };
                 drop(listed);
@@ -462,7 +464,10 @@ async fn receive<S: AsyncRead + AsyncWrite + Unpin>(stream: S, desk: &Desk) -> R
             };
             let file = coming.get_mut(&id).context("a file that was not offered")?;
             file.write(at, body).await?;
-            deadline = Instant::now() + PIECE_WAIT;
+            // An empty piece is no progress: it buys no more time.
+            if last || !body.is_empty() {
+                deadline = Instant::now() + PIECE_WAIT;
+            }
             if last {
                 let file = coming.remove(&id).context("a file twice")?;
                 file.keep(desk, &from).await?;
@@ -584,15 +589,23 @@ impl Coming {
         Ok(())
     }
 
-    /// Whole, to its place.
-    async fn keep(mut self, desk: &Desk, from: &str) -> Result<()> {
+    /// Whole, to its place, in a task of its own: a connection cut now must
+    /// not stop the move half way, nor leave a file in Downloads that no
+    /// list has.
+    async fn keep(mut self, desk: &Arc<Desk>, from: &str) -> Result<()> {
         ensure!(self.written == self.size, "less than was offered");
         self.opened().await?.sync_all().await?;
         self.file = None;
-        let at = crate::plugins::share::place(&self.part.0, &desk.into, &self.name, None).await?;
+        let desk = desk.clone();
         // Never a bare name, which a sender could choose to be a phone's id.
-        crate::plugins::share::on_received(&at, self.size, &format!("{from} (Quick Share)"), None);
-        Ok(())
+        let from = format!("{from} (Quick Share)");
+        tokio::spawn(async move {
+            let at =
+                crate::plugins::share::place(&self.part.0, &desk.into, &self.name, None).await?;
+            crate::plugins::share::on_received(&at, self.size, &from, None);
+            Ok(())
+        })
+        .await?
     }
 }
 
@@ -714,15 +727,18 @@ pub async fn run() {
     };
     quick_share::clear(&state);
     let _ = std::fs::remove_dir_all(state.join(QUICK_SHARE_PARTS_DIR));
-    let mut now: Option<(Open, CancellationToken)> = None;
+    let mut now: Option<Open> = None;
+    // Ends every transfer, whichever listener took it: one is replaced when
+    // the computer is paused or its addresses change, and what it took goes on.
+    let mut cut = CancellationToken::new();
     let mut addresses = Vec::new();
     let mut said = false;
     let mut ticks = 0u32;
     loop {
         tokio::time::sleep(TICK).await;
         if !crate::events::current_config().quick_share {
-            if let Some((_, cut)) = now.take() {
-                cut.cancel();
+            std::mem::take(&mut cut).cancel();
+            if now.take().is_some() {
                 tracing::info!("Quick Share is off");
             }
             (ticks, said) = (0, false);
@@ -743,10 +759,7 @@ pub async fn run() {
             .unwrap_or_default();
         }
         ticks = ticks.wrapping_add(1);
-        if now
-            .as_ref()
-            .is_some_and(|(open, _)| open.addresses != addresses)
-        {
+        if now.as_ref().is_some_and(|open| open.addresses != addresses) {
             now = None;
         }
         if now.is_some() || addresses.is_empty() {
@@ -759,11 +772,10 @@ pub async fn run() {
             state: state.clone(),
             into,
         });
-        let cut = CancellationToken::new();
         match open(&addresses, desk, cut.clone()).await {
             Ok(open) => {
                 tracing::info!("Quick Share is on: this computer shows to senders nearby");
-                now = Some((open, cut));
+                now = Some(open);
                 said = false;
             }
             Err(e) if !std::mem::replace(&mut said, true) => {

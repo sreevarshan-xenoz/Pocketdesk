@@ -5,8 +5,16 @@
 
 use std::path::Path;
 
-/// What waits now, each by a key of its own.
-pub fn waiting(state_dir: &Path, approvals: &[String], now_unix: u64) -> Vec<String> {
+use pocketdesk_core::local::quick_share;
+
+/// What waits now, each by a key of its own. A server that stopped leaves
+/// its Quick Share offers on file: they are nobody's to answer.
+pub fn waiting(
+    state_dir: &Path,
+    approvals: &[String],
+    server_running: bool,
+    now_unix: u64,
+) -> Vec<String> {
     let mut keys: Vec<String> = approvals
         .iter()
         .map(|id| format!("approval:{id}"))
@@ -16,11 +24,14 @@ pub fn waiting(state_dir: &Path, approvals: &[String], now_unix: u64) -> Vec<Str
             .into_iter()
             .map(|r| format!("task:{}", r.id)),
     );
-    keys.extend(
-        pocketdesk_core::local::quick_share::read_offers(state_dir, now_unix)
-            .into_iter()
-            .map(|o| format!("quick_share:{}", o.id)),
-    );
+    if server_running {
+        keys.extend(
+            quick_share::read_offers(state_dir, now_unix)
+                .into_iter()
+                .filter(|o| !quick_share::is_answered(state_dir, &o.id))
+                .map(|o| format!("quick_share:{}", o.id)),
+        );
+    }
     if let Some(cast) = pocketdesk_core::local::cast::read(state_dir) {
         keys.push(format!("cast:{}", cast.session_id));
     }
@@ -69,7 +80,21 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pd-tray-watch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(waiting(&dir, &[], 100), Vec::<String>::new());
+        assert_eq!(waiting(&dir, &[], true, 100), Vec::<String>::new());
+        let offer = quick_share::Offer {
+            id: "o1".into(),
+            from: "A phone".into(),
+            pin: "0042".into(),
+            names: vec!["a.jpg".into()],
+            count: 1,
+            bytes: 5,
+            asked_unix: 100,
+        };
+        quick_share::write_offers(&dir, &[offer]).unwrap();
+        assert_eq!(waiting(&dir, &[], true, 100), keys(&["quick_share:o1"]));
+        assert_eq!(waiting(&dir, &[], false, 100), keys(&[]), "no server");
+        quick_share::answer(&dir, "o1", true, 100).unwrap();
+        assert_eq!(waiting(&dir, &[], true, 100), keys(&[]), "answered");
         pocketdesk_core::local::cast::write(
             &dir,
             &pocketdesk_core::local::cast::CastFile {
@@ -82,7 +107,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            waiting(&dir, &["r1".to_string()], 100),
+            waiting(&dir, &["r1".to_string()], true, 100),
             keys(&["approval:r1", "cast:7"])
         );
         let _ = std::fs::remove_dir_all(&dir);

@@ -85,6 +85,11 @@ pub fn answer(state_dir: &Path, id: &str, accept: bool, now_unix: u64) -> io::Re
     )
 }
 
+/// Whether an answer to the offer waits for the server.
+pub fn is_answered(state_dir: &Path, id: &str) -> bool {
+    answer_path(state_dir, id).is_ok_and(|path| path.exists())
+}
+
 /// Take the answer to an offer, if there is one (the server's side).
 pub fn take_answer(state_dir: &Path, id: &str, now_unix: u64) -> Option<bool> {
     let path = answer_path(state_dir, id).ok()?;
@@ -140,7 +145,9 @@ mod tests {
         assert_eq!(read_offers(&dir, 159), [offer]);
         assert!(read_offers(&dir, 160).is_empty());
         assert_eq!(take_answer(&dir, "a-1", 110), None);
+        assert!(!is_answered(&dir, "a-1"));
         answer(&dir, "a-1", true, 110).unwrap();
+        assert!(is_answered(&dir, "a-1"));
         assert_eq!(take_answer(&dir, "a-1", 111), Some(true));
         assert_eq!(take_answer(&dir, "a-1", 111), None, "once");
         answer(&dir, "a-1", true, 10).unwrap();

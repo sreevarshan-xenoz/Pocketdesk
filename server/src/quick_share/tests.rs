@@ -26,7 +26,7 @@ fn desk(dir: &Path) -> Desk {
 /// This computer taking a connection, and a phone that made one.
 async fn connected(dir: &Path) -> (tokio::task::JoinHandle<Result<bool>>, Phone) {
     let (here, there) = tokio::io::duplex(64 * 1024);
-    let desk = desk(dir);
+    let desk = Arc::new(desk(dir));
     let taking = tokio::spawn(async move { receive(here, &desk).await });
     let mut frames = Frames::new(there);
     let info = endpoint_info(NAME).unwrap();
@@ -236,10 +236,49 @@ async fn files_before_the_yes_or_past_their_size_end_it_with_nothing_kept() {
 }
 
 #[tokio::test]
+async fn a_pause_takes_the_question_down_and_says_no() {
+    let dir = folder("pause");
+    let (taking, mut phone) = connected(&dir).await;
+    phone.meet().await;
+    phone.offer(&[("a.txt", 1, 3)]).await;
+    let offer = listed(&dir).await;
+    let paused = crate::paused::paused_for_test();
+    assert_eq!(phone.reply().await, Reply::Reject as i64);
+    assert!(quick_share::read_offers(&dir, now_unix()).is_empty());
+    drop(paused);
+    // A yes given as it went is nobody's any more.
+    quick_share::answer(&dir, &offer.id, true, now_unix()).unwrap();
+    drop(phone);
+    assert!(!taking.await.unwrap().unwrap());
+    assert_eq!(std::fs::read_dir(dir.join("into")).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(start_paused = true)]
+async fn empty_pieces_do_not_hold_a_connection_open() {
+    let dir = folder("empty");
+    let (taking, mut phone) = connected(&dir).await;
+    phone.meet().await;
+    phone.offer(&[("a.txt", 1, 3)]).await;
+    let offer = listed(&dir).await;
+    quick_share::answer(&dir, &offer.id, true, now_unix()).unwrap();
+    assert_eq!(phone.reply().await, Reply::Accept as i64);
+    let began = Instant::now();
+    while !taking.is_finished() && began.elapsed() < PIECE_WAIT * 4 {
+        let nothing = piece(1, 2, 3, 0, &[], false);
+        let _ = phone.frames.send(&nothing).await;
+        tokio::time::sleep(PIECE_WAIT / 3).await;
+    }
+    assert!(taking.is_finished(), "still open");
+    assert!(taking.await.unwrap().is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
 async fn a_message_too_long_ends_it_at_its_length() {
     let dir = folder("long");
     let (here, mut there) = tokio::io::duplex(1024);
-    let desk = desk(&dir);
+    let desk = Arc::new(desk(&dir));
     there.write_all(&[0, 1, 0, 1]).await.unwrap();
     assert!(receive(here, &desk).await.is_err());
     let _ = std::fs::remove_dir_all(&dir);

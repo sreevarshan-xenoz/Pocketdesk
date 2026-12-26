@@ -88,11 +88,13 @@ impl OfferPrompt {
                 });
             });
         let accept = answer?;
+        // Kept until its answer is, so it can be answered again.
+        if let Err(e) = wire::answer(state_dir, &offer.id, accept, now_unix) {
+            return Some(format!("Could not answer the offer: {e}"));
+        }
         self.offers.remove(0);
-        self.answered.push(offer.id.clone());
-        wire::answer(state_dir, &offer.id, accept, now_unix)
-            .err()
-            .map(|e| format!("Could not answer the offer: {e}"))
+        self.answered.push(offer.id);
+        None
     }
 }
 
