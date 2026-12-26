@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-26: **A card's shortcuts in two rows where a word would break in one.** At a large text Tamil's "Deck" was cut in the middle of its first word, and so were Files and Power. Where a name's word is wider than a quarter of the card, Remote and Deck stand over Files and Power (`ChoiceFit.perRow`). **Checked:** unit tests and lint; drawn in Tamil at 1.3 and Spanish at 1.5, and in English, which keeps one row. **Not done:** a phone (checklist §309).
 - 2026-12-26: **No second full stop in Slides' error.** "Something went wrong reaching the computer.. Its Pocketdesk may be older": the reason brings a full stop of its own, and the sentence added another. **Checked:** unit tests and lint; drawn.
 - 2026-12-26: **Icons in a computer's "…" menu on Home.** Each of its choices has its icon before its words, as the card's own shortcuts and the computer app's side menu do; the words, their order and "Manage" are the same. **Checked:** unit tests and lint; drawn in English and Tamil at large text, and looked at. **Not done:** a phone (checklist §311).
 - 2026-12-26: **Power has an icon for each choice.** Sleep, Hibernate, Restart and Shut down were four bare words; each has its icon and a taller row. Restart and Shut down still ask first. **Checked:** unit tests and lint; drawn and looked at. **Not done:** a phone (checklist §311).

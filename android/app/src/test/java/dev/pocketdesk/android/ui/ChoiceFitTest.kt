@@ -33,4 +33,13 @@ class ChoiceFitTest {
         assertFalse("one word too wide: a list", ChoiceFit.fits(200f, listOf(120f, 230f)))
         assertFalse("no room at all", ChoiceFit.fits(0f, listOf(10f)))
     }
+
+    @Test
+    fun buttonsStandInAsFewRowsAsHoldTheirWords() {
+        assertEquals("each has 100 less its sides", 4, ChoiceFit.perRow(4, 400f, 10f, listOf(90f, 40f)))
+        assertEquals("a word of 91 needs half the row", 2, ChoiceFit.perRow(4, 400f, 10f, listOf(91f, 40f)))
+        assertEquals("three go two and one", 2, ChoiceFit.perRow(3, 300f, 10f, listOf(95f)))
+        assertEquals("none fits: one under the other", 1, ChoiceFit.perRow(4, 400f, 10f, listOf(500f)))
+        assertEquals(1, ChoiceFit.perRow(1, 400f, 10f, listOf(500f)))
+    }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,6 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
@@ -100,6 +102,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.lifecycle.repeatOnLifecycle
@@ -1306,16 +1309,33 @@ private fun HostCard(
                 }
             }
             if (others.isNotEmpty()) {
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp)) {
-                    others.forEach { button ->
-                        val (icon, label, run) = when (button) {
-                            // The phone as a remote (T10i): trackpad and keys, no picture.
-                            HostStatus.Button.REMOTE -> Triple(LlIcons.Mouse, R.string.remote_button, onRemote)
-                            HostStatus.Button.DECK -> Triple(LlIcons.Grid, R.string.card_deck, onDeck)
-                            HostStatus.Button.FILES -> Triple(LlIcons.Folder, R.string.card_files, onFiles)
-                            else -> Triple(LlIcons.Power, R.string.power_menu, onPower)
+                val shortcuts = others.map { button ->
+                    val (icon, label, run) = when (button) {
+                        // The phone as a remote (T10i): trackpad and keys, no picture.
+                        HostStatus.Button.REMOTE -> Triple(LlIcons.Mouse, R.string.remote_button, onRemote)
+                        HostStatus.Button.DECK -> Triple(LlIcons.Grid, R.string.card_deck, onDeck)
+                        HostStatus.Button.FILES -> Triple(LlIcons.Folder, R.string.card_files, onFiles)
+                        else -> Triple(LlIcons.Power, R.string.power_menu, onPower)
+                    }
+                    Triple(icon, stringResource(label), run)
+                }
+                val measurer = rememberTextMeasurer()
+                val face = MaterialTheme.typography.labelMedium
+                val density = LocalDensity.current
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp)) {
+                    // In two rows where a word would break in one (Tamil at a large text).
+                    val words = shortcuts.flatMap { ChoiceFit.words(it.second) }
+                        .map { measurer.measure(it, face).size.width.toFloat() }
+                    val across = with(density) {
+                        ChoiceFit.perRow(shortcuts.size, maxWidth.toPx(), (SHORTCUT_SIDE * 2).toPx(), words)
+                    }
+                    Column {
+                        shortcuts.chunked(across).forEach { row ->
+                            Row {
+                                row.forEach { (icon, label, run) -> CardShortcut(icon, label, run, Modifier.weight(1f)) }
+                                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
-                        CardShortcut(icon, stringResource(label), run, Modifier.weight(1f))
                     }
                 }
             }
@@ -1344,6 +1364,9 @@ private fun ReachLine(reach: HostStatus.Part?) {
     }
 }
 
+/** A shortcut's own room at each side of its name. */
+private val SHORTCUT_SIDE = 2.dp
+
 /** What people open most on a computer: an icon over its name, one button for TalkBack. */
 @Composable
 private fun CardShortcut(icon: LlGlyph, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -1351,7 +1374,7 @@ private fun CardShortcut(icon: LlGlyph, label: String, onClick: () -> Unit, modi
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 8.dp),
+            .padding(horizontal = SHORTCUT_SIDE, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         LlIcon(icon, null, tint = MaterialTheme.colorScheme.primary)
