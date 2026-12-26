@@ -140,6 +140,7 @@ private fun FindingRow(finding: Finding, action: FixAction, onAction: () -> Unit
         Status.INFO -> LlIcons.Info to MaterialTheme.colorScheme.onSurfaceVariant
     }
     ListItem(
+        colors = onSheet(),
         leadingContent = { LlIcon(glyph, null, tint = tint) },
         headlineContent = { Text(stringResource(finding.message)) },
         supportingContent = if (finding.fix == null && action == FixAction.NONE) {

@@ -149,6 +149,7 @@ fun RemoteFilesSheet(
                 )
             }
             ListItem(
+                colors = onSheet(),
                 headlineContent = { Text(stringResource(R.string.files_send_folder)) },
                 supportingContent = { Text(stringResource(R.string.files_send_folder_summary)) },
                 leadingContent = { LlIcon(LlIcons.Folder, null) },
@@ -157,6 +158,7 @@ fun RemoteFilesSheet(
             val parent = folder?.parent ?: if (failure != null) RemoteFiles.wayBack(path, lastGood) else null
             if (parent != null) {
                 ListItem(
+                    colors = onSheet(),
                     headlineContent = { Text(stringResource(R.string.files_up)) },
                     leadingContent = { LlIcon(LlIcons.ArrowBack, null) },
                     modifier = Modifier.clickable { path = parent },
@@ -164,6 +166,7 @@ fun RemoteFilesSheet(
             }
             folder?.takeIf { inSession && RemoteFiles.canDownloadWhole(it) }?.let { here ->
                 ListItem(
+                    colors = onSheet(),
                     headlineContent = { Text(stringResource(R.string.files_download_folder)) },
                     supportingContent = { Text(stringResource(R.string.files_download_folder_summary)) },
                     leadingContent = { LlIcon(LlIcons.Folder, null) },
@@ -194,6 +197,7 @@ fun RemoteFilesSheet(
                             val within = RemoteFiles.folderOf(entry, shown.path)
                             val size = RemoteFiles.humanSize(entry.size)
                             ListItem(
+                                colors = onSheet(),
                                 headlineContent = {
                                     Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 },
@@ -212,6 +216,7 @@ fun RemoteFilesSheet(
                     }
                     items(shown.entries, key = { it.path }) { entry ->
                         ListItem(
+                            colors = onSheet(),
                             headlineContent = {
                                 Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             },

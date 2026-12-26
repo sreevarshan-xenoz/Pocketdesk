@@ -133,6 +133,7 @@ fun TasksSheet(address: String, controlPort: Int, onDismiss: () -> Unit) {
                 else ->
                     tasks!!.forEach { task ->
                         ListItem(
+                            colors = onSheet(),
                             headlineContent = { Text(task.name) },
                             supportingContent = {
                                 if (task.asks) Text(stringResource(R.string.tasks_asks_first))

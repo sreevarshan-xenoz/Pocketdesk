@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1593 open items.
+1597 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 202 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 206 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 213 |
 | A phone with a SIM | 42 |
@@ -418,6 +418,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
 - Show screen from the card's menu puts the phone's screen on the computer. (where: here)
 - TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
+
+**311. The phone's sheets and menus, tidied**
+
+- Files, Tasks, Window, Monitor, Sound and Check connection: no paler box behind a row, in light and in dark, with the phone's own colours on and off. (where: here)
+- Sound: a tap anywhere on Mute's row or on an output's row works, and TalkBack says each as one switch or one choice. (where: here)
+- Deck: the buttons of a row are equally tall with a long name among them, and the desk panel's page names can be read in the dark. (where: here)
+- Power and a computer's "…" menu show an icon beside each choice, and TalkBack reads only the words. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 

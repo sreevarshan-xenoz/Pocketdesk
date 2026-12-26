@@ -4217,3 +4217,10 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
 - [ ] In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
 - [ ] With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
+
+## 311. The phone's sheets and menus, tidied
+
+- [ ] Files, Tasks, Window, Monitor, Sound and Check connection: no paler box behind a row, in light and in dark, with the phone's own colours on and off. (where: here)
+- [ ] Sound: a tap anywhere on Mute's row or on an output's row works, and TalkBack says each as one switch or one choice. (where: here)
+- [ ] Deck: the buttons of a row are equally tall with a long name among them, and the desk panel's page names can be read in the dark. (where: here)
+- [ ] Power and a computer's "…" menu show an icon beside each choice, and TalkBack reads only the words. (where: here)

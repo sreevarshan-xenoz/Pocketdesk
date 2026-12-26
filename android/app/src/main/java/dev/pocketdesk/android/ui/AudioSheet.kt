@@ -341,6 +341,7 @@ fun AudioControlSheet(
                         LazyColumn(modifier = Modifier.padding(bottom = 24.dp)) {
                             items(s.sinks, key = { it.name }) { sink ->
                                 ListItem(
+                                    colors = onSheet(),
                                     headlineContent = {
                                         Text(
                                             sink.description.ifBlank { sink.name },
