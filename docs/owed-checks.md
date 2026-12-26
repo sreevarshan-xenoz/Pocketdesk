@@ -421,7 +421,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **311. The phone's sheets and menus, tidied**
 
-- Files, Tasks, Window, Monitor, Sound and Check connection: no paler box behind a row, in light and in dark, with the phone's own colours on and off. (where: here)
+- Files, Tasks, Window, Monitor, Sound, Check connection and, with the terminal on in Settings, Run a command: no paler box behind a row, in light and in dark, with the phone's own colours on and off. (where: here)
 - Sound: a tap anywhere on Mute's row or on an output's row works, and TalkBack says each as one switch or one choice. (where: here)
 - Deck: the buttons of a row are equally tall with a long name among them, and the desk panel's page names can be read in the dark. (where: here)
 - Power and a computer's "…" menu show an icon beside each choice, and TalkBack reads only the words. (where: here)
