@@ -521,13 +521,19 @@ async fn start(
         .await
         .map_err(|_| io::Error::other("the system bus did not answer"))?
         .map_err(|e| word(&e))?;
+    // Before the profiles are: one that leaves (and maybe comes back) while
+    // they are registered takes them with it.
+    let changes = tokio::time::timeout(CALL_WAIT, owner_changes(&conn))
+        .await
+        .map_err(|_| io::Error::other("the system bus did not answer"))?
+        .map_err(|e| word(&e))?;
     all_or_none(
         specs.len(),
         |i| register(&conn, &specs[i]),
         |i| unregister(&conn, &specs[i]),
     )
     .await?;
-    let watcher = runtime.spawn(watch(conn.clone(), shared.clone()));
+    let watcher = runtime.spawn(watch(conn.clone(), changes, shared.clone()));
     Ok(BlueZListener {
         conn: Some(conn),
         specs,
@@ -537,30 +543,23 @@ async fn start(
     })
 }
 
-/// Say the listener is over when bluetoothd leaves the bus: its profiles
-/// went with it, and nothing else tells us.
-async fn watch(conn: Connection, shared: Arc<Shared>) {
-    use futures_lite::StreamExt;
-    let ended = || shared.ended.store(true, Ordering::SeqCst);
-    let Ok(dbus) = fdo::DBusProxy::new(&conn).await else {
-        return ended();
-    };
-    let Ok(mut changes) = dbus
+/// Every time bluetoothd leaves or takes its name from now on.
+async fn owner_changes(conn: &Connection) -> zbus::Result<fdo::NameOwnerChangedStream> {
+    fdo::DBusProxy::new(conn)
+        .await?
         .receive_name_owner_changed_with_args(&[(0, BLUEZ)])
         .await
-    else {
-        return ended();
-    };
+}
+
+/// Say the listener is over when bluetoothd leaves the bus, or another took
+/// its place: its profiles went with it, and nothing else tells us.
+async fn watch(conn: Connection, mut changes: fdo::NameOwnerChangedStream, shared: Arc<Shared>) {
+    use futures_lite::StreamExt;
     // It may have left before the watch was set.
-    if !running(&conn).await.unwrap_or(false) {
-        return ended();
+    if running(&conn).await.unwrap_or(false) {
+        let _ = changes.next().await;
     }
-    while let Some(change) = changes.next().await {
-        if change.args().is_ok_and(|args| args.new_owner().is_none()) {
-            break;
-        }
-    }
-    ended();
+    shared.ended.store(true, Ordering::SeqCst);
 }
 
 impl super::Listener for BlueZListener {
