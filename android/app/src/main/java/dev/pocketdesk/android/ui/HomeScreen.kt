@@ -1255,6 +1255,13 @@ private fun HostCard(
                                             color = if (remove) MaterialTheme.colorScheme.error else Color.Unspecified,
                                         )
                                     },
+                                    leadingIcon = {
+                                        LlIcon(
+                                            cardMenuIcon(action),
+                                            null,
+                                            tint = if (remove) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                        )
+                                    },
                                     onClick = { run(action) },
                                     // Room above and below the label, so an
                                     // item that wraps (Tamil or Spanish at a
@@ -1390,6 +1397,25 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.INTRODUCE -> R.string.card_introduce
     CardMenu.Action.RENAME -> R.string.card_rename
     CardMenu.Action.REMOVE -> R.string.remove_host
+}
+
+private fun cardMenuIcon(action: CardMenu.Action): LlGlyph = when (action) {
+    CardMenu.Action.WAKE -> LlIcons.Sun
+    CardMenu.Action.PEEK -> LlIcons.Eye
+    CardMenu.Action.SOUND -> LlIcons.Volume
+    CardMenu.Action.STATE -> LlIcons.Info
+    CardMenu.Action.COMMAND -> LlIcons.Terminal
+    CardMenu.Action.CAST -> LlIcons.Phone
+    CardMenu.Action.CAMERA -> LlIcons.Camera
+    CardMenu.Action.PHONE_SOUND -> LlIcons.Music
+    CardMenu.Action.EARLIER_COPY -> LlIcons.Clipboard
+    CardMenu.Action.CHECK -> LlIcons.Wifi
+    CardMenu.Action.WAKE_SETTINGS -> LlIcons.Bolt
+    CardMenu.Action.ALLOWED -> LlIcons.Lock
+    CardMenu.Action.DEVICES -> LlIcons.Desktop
+    CardMenu.Action.INTRODUCE -> LlIcons.Add
+    CardMenu.Action.RENAME -> LlIcons.Pen
+    CardMenu.Action.REMOVE -> LlIcons.Delete
 }
 
 /** The card's small line: [HostStatus]'s parts in words, but for how it is reached ([ReachLine]). */
