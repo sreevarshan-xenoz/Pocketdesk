@@ -272,10 +272,12 @@ pub async fn start_capture_auto(
     screen_grant: Option<std::path::PathBuf>,
     cursor: Option<super::cursor_feed::CursorFeed>,
     window_lease: Option<super::window_target::Lease>,
+    // Whether the session was told it may send the lent window input.
+    window_input: bool,
 ) -> Result<CaptureSession> {
     // Only Windows lends a window.
     #[cfg(not(windows))]
-    let _ = &window_lease;
+    let _ = (&window_lease, window_input);
     // An index past the monitors is a lent window, and only the session the
     // window was lent to (its lease) captures it: never a monitor in its
     // place, whatever the index, the config or a failure says.
@@ -289,7 +291,14 @@ pub async fn start_capture_auto(
     #[cfg(target_os = "linux")]
     {
         if let Some(lease) = window_lease.as_ref().filter(|l| !l.native.is_empty()) {
-            return start_native_window_capture(config, frame_tx, cancel, lease.clone()).await;
+            return start_native_window_capture(
+                config,
+                frame_tx,
+                cancel,
+                lease.clone(),
+                window_input,
+            )
+            .await;
         }
     }
     // Only the portal asks anyone; the other backends need no grant.
@@ -402,6 +411,7 @@ async fn start_native_window_capture(
     frame_tx: crate::streaming::latest_frame::FrameSender<VideoFrame>,
     cancel: CancellationToken,
     lease: super::window_target::Lease,
+    input: bool,
 ) -> Result<CaptureSession> {
     // A window of KDE (`kde:<n>`) is shown through the screen-sharing
     // portal, one window, matched to the lent one (`capture_kde`).
@@ -416,9 +426,9 @@ async fn start_native_window_capture(
             "A lent window is captured through GNOME's own screen cast, which needs \"Unattended on GNOME\" on and a GNOME session"
         );
     }
-    // With input where the Shell extension answers for the window (the
-    // session was told so before it started, `window_target::takes_input`).
-    let input = super::gnome_windows::blocking(|| super::window_target::takes_input(&lease));
+    // With input where the session was told so (the Shell extension answered
+    // for the window then, `window_target::takes_input`). Asked again here, a
+    // "no" would leave a session that says it takes input and drops it all.
     let session =
         super::capture_mutter::start_window_capture(config, frame_tx, cancel, lease, input).await?;
     // The capture runs under the session's own token: one that dies once

@@ -158,21 +158,28 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
 /// sends them only while the window has the keyboard) and pass.
 #[derive(Debug, Default)]
 pub struct Placement {
-    placed: bool,
+    /// The desktop's pixel the pointer was put at.
+    at: Option<(i32, i32)>,
 }
 
 impl Placement {
     /// A move the guard sent: `local` is where the window holds it now (`None`
     /// when it does not). Returns it, so the caller tells mutter only then;
-    /// a `None` leaves the pointer unplaced.
-    pub fn moved(&mut self, local: Option<(i32, i32)>) -> Option<(i32, i32)> {
-        self.placed = local.is_some();
+    /// a `None` leaves the pointer unplaced. `pixel` is the same place on the
+    /// desktop.
+    pub fn moved(&mut self, local: Option<(i32, i32)>, pixel: (i32, i32)) -> Option<(i32, i32)> {
+        self.at = local.map(|_| pixel);
         local
+    }
+
+    /// The desktop's pixel the pointer was put at, if it was.
+    pub fn at(&self) -> Option<(i32, i32)> {
+        self.at
     }
 
     /// The call that moved the pointer failed.
     pub fn failed(&mut self) {
-        self.placed = false;
+        self.at = None;
     }
 
     /// Whether `event` may be told to mutter now.
@@ -180,7 +187,7 @@ impl Placement {
         match event {
             PortalEvent::Button { pressed: true, .. }
             | PortalEvent::Scroll { .. }
-            | PortalEvent::FineScroll { .. } => self.placed,
+            | PortalEvent::FineScroll { .. } => self.at.is_some(),
             _ => true,
         }
     }
@@ -195,6 +202,29 @@ pub fn is_release(event: &PortalEvent) -> bool {
             | PortalEvent::Key { pressed: false, .. }
             | PortalEvent::Keysym { pressed: false, .. }
     )
+}
+
+/// Whether `event` goes where the keyboard is, not where the pointer is.
+pub fn needs_keyboard(event: &PortalEvent) -> bool {
+    matches!(event, PortalEvent::Key { .. } | PortalEvent::Keysym { .. })
+}
+
+/// Whether `event`, told to mutter now, lands in the lent `window` (`None`
+/// when the extension lists none): a key or text while it has the keyboard, a
+/// press or a turn while `chain`, what is under the pointer, belongs to it.
+/// What lets go always does.
+pub fn lands(event: &PortalEvent, window: Option<&Window>, chain: &[(u64, u32)]) -> bool {
+    if is_release(event) {
+        return true;
+    }
+    let Some(window) = window.filter(|w| visible(w) && w.pid != 0) else {
+        return false;
+    };
+    if needs_keyboard(event) {
+        window.focus
+    } else {
+        chain_belongs(chain, window.id)
+    }
 }
 
 /// What the guard needs of the extension. [`bus::Bus`] is the real one; the
@@ -1330,23 +1360,75 @@ mod tests {
         }
         // A move the window does not hold (dropped, the extension slow, the
         // window hidden) places nothing, and the answer says not to tell mutter.
-        assert_eq!(placement.moved(None), None);
+        assert_eq!(placement.moved(None, (9, 9)), None);
         assert!(!placement.allows(&press));
         // One that lands places the pointer.
-        assert_eq!(placement.moved(Some((3, 4))), Some((3, 4)));
+        assert_eq!(placement.moved(Some((3, 4)), (103, 204)), Some((3, 4)));
         for event in [&press, &scroll, &fine, &release, &key] {
             assert!(placement.allows(event), "{event:?}");
         }
+        assert_eq!(placement.at(), Some((103, 204)));
         // A later move that is dropped takes the placing back.
-        assert_eq!(placement.moved(None), None);
+        assert_eq!(placement.moved(None, (9, 9)), None);
         assert!(!placement.allows(&press));
         assert!(!placement.allows(&scroll));
         assert!(placement.allows(&release));
         // A move mutter did not take takes it back too.
-        placement.moved(Some((1, 1)));
+        placement.moved(Some((1, 1)), (1, 1));
         assert!(placement.allows(&press));
         placement.failed();
         assert!(!placement.allows(&press));
+    }
+
+    #[test]
+    fn what_is_applied_late_still_has_to_land_in_the_window() {
+        let press = PortalEvent::Button {
+            code: 0x110,
+            pressed: true,
+        };
+        let scroll = PortalEvent::Scroll { axis: 0, steps: 1 };
+        let key = PortalEvent::Key {
+            code: 30,
+            pressed: true,
+        };
+        let text = PortalEvent::Keysym {
+            sym: 97,
+            pressed: true,
+        };
+        let let_go = PortalEvent::Key {
+            code: 30,
+            pressed: false,
+        };
+        let front = Window {
+            id: 7,
+            pid: 40,
+            frame: (0, 0, 100, 100),
+            focus: true,
+            ..Window::default()
+        };
+        let behind = Window {
+            focus: false,
+            ..front.clone()
+        };
+        let (own, other) = ([(7, 40)], [(8, 41)]);
+        for event in [&key, &text] {
+            assert!(lands(event, Some(&front), &[]), "{event:?}");
+            assert!(!lands(event, Some(&behind), &own), "{event:?}");
+        }
+        for event in [&press, &scroll] {
+            assert!(lands(event, Some(&behind), &own), "{event:?}");
+            assert!(!lands(event, Some(&front), &other), "{event:?}");
+            assert!(!lands(event, Some(&front), &[]), "nobody answered");
+        }
+        let hidden = Window {
+            hidden: true,
+            ..front.clone()
+        };
+        for event in [&press, &scroll, &key, &text] {
+            assert!(!lands(event, Some(&hidden), &own), "{event:?}");
+            assert!(!lands(event, None, &own), "{event:?}");
+        }
+        assert!(lands(&let_go, None, &[]), "never left held down");
     }
 
     #[test]

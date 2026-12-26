@@ -32,6 +32,7 @@ window. It does not check who asks. See SECURITY.md limit 93.
 ## Install
 
 ```sh
+mkdir -p ~/.local/share/gnome-shell/extensions/
 cp -r pocketdesk-windows@pocketdesk.dev ~/.local/share/gnome-shell/extensions/
 # log out and back in (Wayland cannot restart the Shell), then:
 gnome-extensions enable pocketdesk-windows@pocketdesk.dev

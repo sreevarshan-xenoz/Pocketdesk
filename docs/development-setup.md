@@ -180,6 +180,8 @@ over it, by setting `PD_GNOME_RIG_LENT_APP=org.example.RigClicker`,
 `PD_GNOME_RIG_COVER_APP=wev` and `PD_GNOME_RIG_LENT_LOG` to the logger's file.
 
 ```bash
+PD_GNOME_RIG_BUS="unix:path=/proc/$P/root/run/user/$(id -u)/bus" \
+PD_GNOME_RIG_RUNTIME="/proc/$P/root/run/user/$(id -u)" \
 PD_GNOME_RIG_SHELL=extension \
 PD_GNOME_RIG_LENT_LOG="/proc/$P/root/tmp/wev-lent.log" \
 PD_GNOME_RIG_COVER_LOG="/proc/$P/root/tmp/wev-cover.log" \

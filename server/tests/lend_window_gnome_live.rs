@@ -434,7 +434,7 @@ fn last_surface_point(path: &str) -> Option<(f64, f64)> {
 /// a key).
 fn presses(path: &str, device: &str) -> usize {
     std::fs::read_to_string(path)
-        .unwrap_or_default()
+        .unwrap_or_else(|e| panic!("the log of a window, {path}, cannot be read: {e}"))
         .lines()
         .filter(|l| l.contains(device) && l.contains("pressed"))
         .count()

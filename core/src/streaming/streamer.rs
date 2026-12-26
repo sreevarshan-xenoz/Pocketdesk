@@ -1240,6 +1240,7 @@ impl StreamingServer {
                 self.screen_grant.clone(),
                 cursor_feed.clone(),
                 window_lease.clone(),
+                !force_view_only,
             )
             .await
             .context("Failed to start screen capture")?;

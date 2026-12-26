@@ -755,7 +755,7 @@ pub async fn start_window_capture(
                 stream,
                 size: (0, 0),
             },
-            id,
+            (lease.clone(), id),
             rx,
             refused_tx,
             cancel.child_token(),
@@ -849,12 +849,15 @@ async fn cut_to_frame(
 /// A button press or a scroll acts at the seat's pointer, so it is sent only
 /// while the move before it put the pointer in the window
 /// ([`Placement`]): a move that was dropped or failed leaves them dropped.
+/// What presses, turns or types is checked again as it is applied
+/// ([`may_land`]): the guard's look may be old by then, with mutter or the
+/// Shell slow, and another window in front.
 /// Packets queued before the end are all applied first, and what is still
 /// queued as it ends is applied if it lets go of something, so a button or key
 /// the session held is not left down.
 async fn window_input_worker(
     input: Input,
-    id: u64,
+    lent: (Lease, u64),
     mut rx: tokio::sync::mpsc::UnboundedReceiver<super::input_packet::InputPacket>,
     refused_tx: tokio::sync::watch::Sender<bool>,
     closer: CancellationToken,
@@ -874,27 +877,55 @@ async fn window_input_worker(
             _ = closer.cancelled() => break,
         };
         let result =
-            apply_window_packet(&input, id, &mut placement, &mut rest, packet, false).await;
+            apply_window_packet(&input, &lent, &mut placement, &mut rest, packet, false).await;
         note_input_failure(result, &mut said, &refused_tx);
     }
     // Whatever is still queued: only what lets go.
     while let Ok(packet) = rx.try_recv() {
-        let _ = apply_window_packet(&input, id, &mut placement, &mut rest, packet, true).await;
+        let _ = apply_window_packet(&input, &lent, &mut placement, &mut rest, packet, true).await;
     }
+}
+
+/// Whether `event` would land in the lent window now: it is still lent, and
+/// it has the keyboard, or is what a click at `at` (where the pointer was put,
+/// a pixel of the desktop) reaches. What lets go always may.
+async fn may_land(
+    input: &Input,
+    (lease, id): &(Lease, u64),
+    at: Option<(i32, i32)>,
+    event: &PortalEvent,
+) -> bool {
+    use super::gnome_windows::{bus, is_release, lands, needs_keyboard};
+    if is_release(event) {
+        return true;
+    }
+    if !super::window_target::lease_alive(lease) {
+        return false;
+    }
+    let Ok(windows) = bus::list(&input.conn).await else {
+        return false;
+    };
+    let chain = match at {
+        Some(at) if !needs_keyboard(event) => {
+            bus::hit_test(&input.conn, at).await.unwrap_or_default()
+        }
+        _ => Vec::new(),
+    };
+    lands(event, windows.iter().find(|w| w.id == *id), &chain)
 }
 
 /// Tell mutter one packet of a lent window. With `releases_only` (the
 /// session is ending) only what lets go of a button or key is told.
 async fn apply_window_packet(
     input: &Input,
-    id: u64,
+    lent: &(Lease, u64),
     placement: &mut super::gnome_windows::Placement,
     rest: &mut crate::streaming::wheel::Notches,
     packet: super::input_packet::InputPacket,
     releases_only: bool,
 ) -> Result<()> {
     use super::gnome_windows::{
-        bus, frame_offset, is_release, local_pointer, visible, window_events,
+        bus, frame_offset, is_release, local_pointer, unbiased, visible, window_events,
     };
     use super::input_packet::InputPacket;
 
@@ -905,18 +936,21 @@ async fn apply_window_packet(
             if releases_only {
                 return Ok(());
             }
+            let id = lent.1;
+            let still_lent = super::window_target::lease_alive(&lent.0);
             let window = bus::list(&input.conn)
                 .await
                 .ok()
                 .and_then(|all| all.into_iter().find(|w| w.id == id))
-                .filter(visible);
+                .filter(|w| still_lent && visible(w));
             // In the frame, then moved by the shadow mutter's stream has
             // round a client-side decorated window.
             let local = window.and_then(|w| {
                 let (dx, dy) = frame_offset(&w);
                 local_pointer((x_norm, y_norm), w.frame).map(|(x, y)| (x + dx, y + dy))
             });
-            match placement.moved(local) {
+            let pixel = unbiased((i32::from(x_norm), i32::from(y_norm)));
+            match placement.moved(local, pixel) {
                 Some((x, y)) => {
                     let moved = input.move_to(f64::from(x), f64::from(y)).await;
                     if moved.is_err() {
@@ -932,6 +966,11 @@ async fn apply_window_packet(
             for event in window_events(&other) {
                 if !placement.allows(&event) || (releases_only && !is_release(&event)) {
                     continue;
+                }
+                // The rest of a text or a turn goes with the part that is
+                // refused: a word is not typed in pieces.
+                if !may_land(input, lent, placement.at(), &event).await {
+                    break;
                 }
                 result = input.apply(rest, event).await;
                 if result.is_err() {
