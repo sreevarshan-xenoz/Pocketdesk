@@ -1386,6 +1386,8 @@
     <string name="tv_mode_scroll">Desplazar</string>
     <string name="tv_mode_keys">Teclas de flecha</string>
     <string name="tv_hint">Las flechas mueven el puntero. OK hace clic; mantenido, clic derecho. Atrás muestra los controles.</string>
+    <string name="tv_hint_scroll">Las flechas desplazan. OK hace clic; mantenido, clic derecho. Atrás muestra los controles.</string>
+    <string name="tv_hint_keys">Las flechas son las teclas de flecha y OK es Intro. Atrás muestra los controles.</string>
     <string name="slides_open">Diapositivas</string>
     <string name="slides_close">Cerrar diapositivas</string>
     <string name="slides_asking">Preguntando al equipo…</string>

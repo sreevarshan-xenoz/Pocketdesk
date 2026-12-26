@@ -45,6 +45,16 @@ class TvPointerTest {
     }
 
     @Test
+    fun a_step_that_waited_for_the_network_is_no_leap() {
+        fun after(elapsed: Long) = TvPointer().run {
+            press(TvArrow.Right, 0, false)
+            step(5_000, elapsed, false).dx
+        }
+        assertEquals(after(TvPointer.LONGEST_STEP_MS), after(4_000))
+        assertTrue(after(16) in 1 until after(TvPointer.LONGEST_STEP_MS))
+    }
+
+    @Test
     fun let_go_nothing_moves_and_no_rest_is_kept() {
         val pointer = TvPointer()
         pointer.press(TvArrow.Left, 0, false)

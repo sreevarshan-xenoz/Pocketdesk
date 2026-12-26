@@ -47,6 +47,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
 import kotlinx.coroutines.Dispatchers
@@ -219,15 +220,25 @@ private fun DockState(address: String, controlPort: Int) {
 private fun DockMedia(address: String, controlPort: Int) {
     val haptics = rememberLlHaptics()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // The newest read writes, as in the Sound sheet: an older one must not
+    // undo what a button just did.
+    val reads = remember { java.util.concurrent.atomic.AtomicInteger() }
     var playing by remember { mutableStateOf<NowPlaying?>(null) }
+    // Of the player chosen in the Sound sheet, if one is.
     suspend fun call(body: JSONObject): JSONObject? =
-        withContext(Dispatchers.IO) { RustCore.audioControl(address, controlPort, body.toString()) }
+        withContext(Dispatchers.IO) {
+            ComputerPlayers.named(HostStore.player(context, address))?.let { body.put("player", it) }
+            RustCore.audioControl(address, controlPort, body.toString())
+        }
             .mapCatching { JSONObject(it) }
             .getOrNull()
             ?.takeIf { it.optBoolean("ok", true) }
 
     suspend fun refresh() {
-        playing = call(JSONObject().put("action", "media"))?.let { parsePlaying(it) }
+        val read = reads.incrementAndGet()
+        val said = call(JSONObject().put("action", "media"))?.let { parsePlaying(it) }
+        if (read == reads.get()) playing = said
     }
     WhileInFront(address, controlPort, Dock.MEDIA_MS) { refresh() }
     fun press(command: String) {

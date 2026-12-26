@@ -1400,6 +1400,8 @@
     <string name="tv_mode_scroll">Scroll</string>
     <string name="tv_mode_keys">Arrow keys</string>
     <string name="tv_hint">Arrows move the pointer. OK clicks, held it right-clicks. Back shows the controls.</string>
+    <string name="tv_hint_scroll">Arrows scroll. OK clicks, held it right-clicks. Back shows the controls.</string>
+    <string name="tv_hint_keys">Arrows are the arrow keys, OK is Enter. Back shows the controls.</string>
     <string name="slides_open">Slides</string>
     <string name="slides_close">Close slides</string>
     <string name="slides_asking">Asking the computer…</string>

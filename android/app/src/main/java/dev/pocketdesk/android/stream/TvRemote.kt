@@ -17,8 +17,8 @@ object TvRemote {
         /** An arrow went down or up. */
         fun arrow(arrow: TvArrow, down: Boolean, again: Boolean)
 
-        /** OK went down or up. */
-        fun ok(down: Boolean, again: Boolean)
+        /** OK went down or up; [cancelled] when the system took the press back. */
+        fun ok(down: Boolean, again: Boolean, cancelled: Boolean)
     }
 
     @Volatile
@@ -37,7 +37,7 @@ object TvRemote {
                 true
             }
             event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER -> {
-                sink.ok(down, again)
+                sink.ok(down, again, event.isCanceled)
                 true
             }
             else -> false
@@ -98,8 +98,10 @@ class TvPointer {
 
     /** What the [elapsed] ms up to [now] move by. */
     fun step(now: Long, elapsed: Long, wheel: Boolean): Step {
+        // A step that waited for a slow network is not made up for in a leap.
+        val time = elapsed.coerceAtMost(LONGEST_STEP_MS)
         for ((arrow, since) in held) {
-            val by = speed(now - since, wheel) * elapsed / 1000f
+            val by = speed(now - since, wheel) * time / 1000f
             restX += arrow.dx * by
             restY += arrow.dy * by
         }
@@ -113,6 +115,7 @@ class TvPointer {
 
     companion object {
         const val STEP_MS = 16L
+        const val LONGEST_STEP_MS = 100L
 
         /** OK held this long is a right click. */
         const val HOLD_MS = 600L

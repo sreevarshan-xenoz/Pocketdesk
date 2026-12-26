@@ -74,9 +74,9 @@ internal fun TvSession(
         var moving: Job? = null
         var holding: Job? = null
         val wheel = mode == TvMode.Scroll
-        fun send(step: TvPointer.Step) {
-            if (step.none) return
-            launchPadSend {
+        fun send(step: TvPointer.Step): Job? {
+            if (step.none) return null
+            return launchPadSend {
                 if (wheel) {
                     // The wheel's up is positive, the arrows' is not.
                     RustCore.sendScroll(
@@ -107,22 +107,31 @@ internal fun TvSession(
                     }
                     // A press seen from its middle (it began over a button) is none.
                     if (again) return
-                    send(pointer.press(arrow, SystemClock.uptimeMillis(), wheel))
+                    var sending = send(pointer.press(arrow, SystemClock.uptimeMillis(), wheel))
                     if (moving?.isActive == true) return
                     moving = scope.launch {
                         var last = SystemClock.uptimeMillis()
                         while (pointer.moving) {
                             delay(TvPointer.STEP_MS)
+                            // One on its way at a time: a slow network must not
+                            // play the steps after the arrow was let go.
+                            sending?.join()
                             val now = SystemClock.uptimeMillis()
-                            send(pointer.step(now, now - last, wheel))
+                            if (!pointer.moving) break
+                            sending = send(pointer.step(now, now - last, wheel))
                             last = now
                         }
                     }
                 }
 
-                override fun ok(down: Boolean, again: Boolean) {
+                override fun ok(down: Boolean, again: Boolean, cancelled: Boolean) {
                     if (mode == TvMode.Keys) {
                         if (down && !again) sendKey(KeyEvent.KEYCODE_ENTER)
+                        return
+                    }
+                    if (cancelled) {
+                        holding?.cancel()
+                        holding = null
                         return
                     }
                     if (down) {
@@ -162,7 +171,12 @@ internal fun TvSession(
         .background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(20.dp))
         .padding(horizontal = 20.dp, vertical = 12.dp)
     AnimatedVisibility(visible = hint && !controls, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
-        Text(stringResource(R.string.tv_hint), color = Color.White, modifier = plate)
+        val words = when (mode) {
+            TvMode.Pointer -> R.string.tv_hint
+            TvMode.Scroll -> R.string.tv_hint_scroll
+            TvMode.Keys -> R.string.tv_hint_keys
+        }
+        Text(stringResource(words), color = Color.White, modifier = plate)
     }
     AnimatedVisibility(visible = controls, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         val first = remember { FocusRequester() }
