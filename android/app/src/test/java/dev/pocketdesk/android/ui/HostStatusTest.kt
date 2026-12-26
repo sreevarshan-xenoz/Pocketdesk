@@ -85,8 +85,14 @@ class HostStatusTest {
     }
 
     @Test
-    fun `paired or never paired cards keep Connect, Remote and Show screen`() {
-        val usual = listOf(HostStatus.Button.CONNECT, HostStatus.Button.REMOTE, HostStatus.Button.CAST)
+    fun `paired or never paired cards have Connect and the four shortcuts`() {
+        val usual = listOf(
+            HostStatus.Button.CONNECT,
+            HostStatus.Button.REMOTE,
+            HostStatus.Button.DECK,
+            HostStatus.Button.FILES,
+            HostStatus.Button.POWER,
+        )
         assertEquals(usual, HostStatus.buttons(paired = true, unpairedByIt = false))
         // Never paired here: Connect brings up pairing as before.
         assertEquals(usual, HostStatus.buttons(paired = false, unpairedByIt = false))
@@ -104,5 +110,16 @@ class HostStatusTest {
             listOf(Part.Paired),
             HostStatus.parts(usual, named = false, online = false, paired = true, auto = false, bluetooth = false),
         )
+    }
+
+    /** What the card says beside its dot. */
+    @Test
+    fun `how a computer is reached comes first, and nothing when it is not seen`() {
+        fun reach(online: Boolean, bluetooth: Boolean) = HostStatus.reach(
+            HostStatus.parts(usual, named = true, online = online, paired = true, auto = true, bluetooth = bluetooth),
+        )
+        assertEquals(Part.OnThisNetwork, reach(online = true, bluetooth = false))
+        assertEquals(Part.OverBluetooth, reach(online = true, bluetooth = true))
+        assertEquals(null, reach(online = false, bluetooth = false))
     }
 }

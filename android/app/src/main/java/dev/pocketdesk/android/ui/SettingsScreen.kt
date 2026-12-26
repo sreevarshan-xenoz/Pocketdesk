@@ -5,7 +5,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,18 +23,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -53,16 +51,15 @@ import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.doctor.BackgroundLimit
 import dev.pocketdesk.android.doctor.BackgroundRunning
 import dev.pocketdesk.android.notify.PhoneNotificationPrefs
-import kotlinx.coroutines.launch
 
-/**
- * Settings, in groups (U4): This phone, Session, Files and links, In the
- * background, Notifications and texts, Automation, Pairing, Wake,
- * Appearance, System, About.
- */
 /** The longest search typed. */
 private const val SEARCH_CHARS = 64
 
+/**
+ * Settings: a list of topics ([SettingsTopic]), a page for each, and a
+ * search through them all. The rows of a topic are drawn here, in its
+ * [SettingsGroup].
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
@@ -84,28 +81,40 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
     }
     val filter = remember { SettingsFilter() }
     filter.query = query
-    BackHandler(enabled = query.isNotEmpty()) { query = "" }
+    // The topic whose page shows; none on the list of topics. A search goes
+    // through them all, and Back empties it first.
+    var page by rememberSaveable { mutableStateOf<SettingsTopic?>(null) }
+    val searching = SettingsSearch.searching(query)
+    val open = page.takeUnless { searching }
+    fun back() {
+        when {
+            query.isNotEmpty() -> query = ""
+            page != null -> page = null
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = query.isNotEmpty() || page != null) { back() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
-    val scroll = rememberScrollState()
-    val jumps = remember { SettingsJumps() }
+    // The list keeps its place while a page is open; each page starts at its top.
+    val listScroll = rememberScrollState()
+    val pageScroll = key(open, searching) { rememberScrollState() }
+    val scroll = if (open == null && !searching) listScroll else pageScroll
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
+                title = { Text(stringResource(open?.label ?: R.string.settings_title), modifier = Modifier.titled()) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::back) {
                         LlIcon(LlIcons.ArrowBack, stringResource(R.string.settings_back))
                     }
                 },
             )
         },
     ) { padding ->
-        // The search box and the groups' row stay on screen above the
-        // scrolled settings (PR #575 review N4: in the scroll, the row was
-        // above the fold after a first jump).
+        // The search box stays on screen above the scrolled topics.
         Column(
             modifier =
                 Modifier
@@ -113,7 +122,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     .padding(padding),
         ) {
             // O8: find a setting; Back empties the box first.
-            OutlinedTextField(
+            if (open == null) OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(SEARCH_CHARS) },
                 // A label, not a placeholder: it stays, and is read out, once
@@ -139,9 +148,6 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            // UX1: the groups, to jump to one; not while searching, when the
-            // search already shows only what matches.
-            SettingsJumpRow(jumps, scroll, shown = !SettingsSearch.searching(query))
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -159,9 +165,17 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                         .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                 )
             }
-            CompositionLocalProvider(LocalSettingsFilter provides filter, LocalSettingsJumps provides jumps) {
+            if (open == null && !searching) {
+                SettingsTopic.entries.forEach { topic ->
+                    SettingsTopicRow(topic) {
+                        keyboard?.hide()
+                        page = topic
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalSettingsFilter provides filter) {
             // U3: what this phone calls itself to computers.
-            SettingsGroup(stringResource(R.string.settings_this_phone)) {
+            SettingsGroup(SettingsTopic.THIS_PHONE, open) {
                 var phoneName by remember { mutableStateOf(Prefs.phoneName(context)) }
                 // Applied as Settings closes, not per key: a changed name closes
                 // the control link so the next one carries it.
@@ -201,7 +215,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 PhoneLocationSetting()
             }
 
-            SettingsGroup(stringResource(R.string.settings_session)) {
+            SettingsGroup(SettingsTopic.SESSION, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_keep_screen_on),
                     stringResource(R.string.settings_keep_screen_on_summary),
@@ -241,7 +255,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             }
 
             // E6: what drives the computer, under a heading of its own.
-            SettingsGroup(stringResource(R.string.settings_input)) {
+            SettingsGroup(SettingsTopic.INPUT, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_capture_mouse),
                     // A touchpad too on Android 17 (N4).
@@ -292,7 +306,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 )
             }
 
-            SettingsGroup(stringResource(R.string.settings_files_links)) {
+            SettingsGroup(SettingsTopic.FILES, open) {
                 // F3: a photo the computer asks for; the listener keeps its link.
                 val cameraNeedsAccess = Prefs.cameraAsks(context) &&
                     !dev.pocketdesk.android.notify.PhoneNotificationPrefs.accessGranted(context)
@@ -427,7 +441,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 PhoneFoldersSection()
             }
 
-            SettingsGroup(stringResource(R.string.settings_background)) {
+            SettingsGroup(SettingsTopic.BACKGROUND, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_clipboard_background),
                     stringResource(R.string.settings_clipboard_background_summary),
@@ -555,7 +569,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 )
             }
 
-            SettingsGroup(stringResource(R.string.settings_notifications_texts)) {
+            SettingsGroup(SettingsTopic.NOTIFICATIONS, open) {
                 // E6: both Do Not Disturb settings in one place.
                 // D2: the computer may turn on Do Not Disturb for a while. Its
                 // own preferences, so the switch redraws from a local state.
@@ -575,7 +589,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 CallsSection()
             }
 
-            SettingsGroup(stringResource(R.string.settings_automation)) {
+            SettingsGroup(SettingsTopic.AUTOMATION, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_others_choose),
                     stringResource(R.string.settings_others_choose_summary),
@@ -596,7 +610,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 )
             }
 
-            SettingsGroup(stringResource(R.string.settings_pairing)) {
+            SettingsGroup(SettingsTopic.PAIRING, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_reveal_pin),
                     stringResource(R.string.settings_reveal_pin_summary),
@@ -614,7 +628,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
 
             // N6: what Wake does once the packet is out. How each computer
             // is woken is set on its card ("Wake settings").
-            SettingsGroup(stringResource(R.string.settings_wake)) {
+            SettingsGroup(SettingsTopic.WAKE, open) {
                 SettingSwitch(
                     stringResource(R.string.settings_connect_after_wake),
                     stringResource(R.string.settings_connect_after_wake_summary),
@@ -641,7 +655,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 )
             }
 
-            SettingsGroup(stringResource(R.string.settings_appearance)) {
+            SettingsGroup(SettingsTopic.APPEARANCE, open) {
                 SettingsBlock(
                     stringResource(R.string.theme_system),
                     stringResource(R.string.theme_light),
@@ -674,7 +688,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 }
             }
 
-            SettingsGroup(stringResource(R.string.settings_system)) {
+            SettingsGroup(SettingsTopic.SYSTEM, open) {
                 // D1: what stopped working, on Home and after updates.
                 SettingSwitch(
                     stringResource(R.string.settings_health),
@@ -704,7 +718,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 }
             }
 
-            SettingsGroup(stringResource(R.string.settings_about)) {
+            SettingsGroup(SettingsTopic.ABOUT, open) {
                 SettingsBlock(stringResource(R.string.app_version, appVersionName(context))) {
                 ListItem(
                     headlineContent = {
@@ -725,39 +739,6 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             }
             }
             }
-        }
-    }
-}
-
-/**
- * UX1: a row of Settings' groups that scrolls [scroll] to the one tapped.
- * Its own composable, so only it reads where the headings are (PR #575
- * review N5: read in the screen's lambda, each heading's place recomposed
- * every row); its own scroll is kept while a search hides it.
- */
-@Composable
-private fun SettingsJumpRow(jumps: SettingsJumps, scroll: androidx.compose.foundation.ScrollState, shown: Boolean) {
-    val scope = rememberCoroutineScope()
-    val rowScroll = rememberScrollState()
-    if (!shown) return
-    val groups = jumps.ordered()
-    if (groups.isEmpty()) return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rowScroll)
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        groups.forEach { (label, top) ->
-            // Said as "Go to Wake", not twelve bare names before the first
-            // setting (PR #575 review N6).
-            val goTo = stringResource(R.string.settings_jump_to, label)
-            SuggestionChip(
-                onClick = { scope.launch { scroll.animateScrollTo(top) } },
-                label = { Text(label) },
-                modifier = Modifier.semantics { contentDescription = goTo },
-            )
         }
     }
 }

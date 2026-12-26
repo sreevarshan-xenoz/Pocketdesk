@@ -161,6 +161,7 @@ impl ActivityView {
             // UX 4: a card, with its button.
             if crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Clock,
                 LOG_OFF,
                 "Nothing new shows here until it is on.",
                 |ui| ui.button("Turn it on in Settings").clicked(),
@@ -209,6 +210,7 @@ impl ActivityView {
             } else if log_on {
                 crate::widgets::empty(
                     ui,
+                    crate::icons::Icon::Clock,
                     EMPTY,
                     "Sessions, phones, files, links, notifications and hooks show here as they happen.",
                     |_| {},

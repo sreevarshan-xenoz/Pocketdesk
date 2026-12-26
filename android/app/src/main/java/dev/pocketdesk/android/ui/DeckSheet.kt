@@ -126,7 +126,12 @@ fun DeckPane(address: String, controlPort: Int) {
     LaunchedEffect(address, controlPort, follow, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
-                withContext(Dispatchers.IO) { RustCore.listDeck(address, controlPort) }
+                withContext(Dispatchers.IO) {
+                    // From Home none may be up, and a computer away has no other
+                    // road. Not at each look after: another computer may have it.
+                    if (listing == null) linkFromAway(context, address, controlPort)
+                    RustCore.listDeck(address, controlPort)
+                }
                     .mapCatching { it to Deck.listing(it) }
                     .onSuccess { (json, answer) ->
                         val now = Deck.heard(listing, answer)
@@ -194,6 +199,7 @@ fun DeckPane(address: String, controlPort: Int) {
                                     busy[button] = true
                                     scope.launch {
                                         val answer = withContext(Dispatchers.IO) {
+                                            linkFromAway(context, address, controlPort)
                                             RustCore.pressDeck(address, controlPort, button.index, button.label)
                                         }
                                         val outcome = answer.mapCatching { Deck.outcome(it) }

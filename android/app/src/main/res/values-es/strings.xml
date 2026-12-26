@@ -8,6 +8,7 @@
     <string name="host_address_example">Por ejemplo, 192.168.1.20 o mipc.local</string>
     <string name="home_subtitle">Tus equipos guardados</string>
     <string name="found_on_network">En esta red</string>
+    <string name="status_not_seen">No se ve en esta red</string>
     <string name="saved_computers">Guardados</string>
     <string name="found_subtitle">%1$s · sin verificar hasta emparejar; toca para conectar</string>
     <string name="found_confirm_title">¿Conectar con este equipo?</string>
@@ -19,17 +20,19 @@
     <string name="settings_find">Buscar un ajuste</string>
     <string name="settings_find_clear">Borrar la búsqueda</string>
     <string name="settings_find_none">Ningún ajuste coincide con «%1$s»</string>
-    <string name="settings_jump_to">Ir a %1$s</string>
     <string name="settings_title">Ajustes</string>
     <string name="settings_back">Atrás</string>
     <string name="settings_appearance">Apariencia</string>
+    <string name="settings_appearance_hint">Claro, oscuro y colores</string>
     <string name="theme_system">Según el sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="settings_dynamic">Colores de Material You</string>
     <string name="settings_dynamic_summary">Adaptar la paleta al fondo de pantalla (Android 12+)</string>
     <string name="settings_session">Sesión</string>
+    <string name="settings_session_hint">Pantalla encendida, reconexión, vibración</string>
     <string name="settings_input">Entrada</string>
+    <string name="settings_input_hint">Ratón, panel táctil, lápiz, mando de juego, botonera</string>
     <string name="settings_keep_screen_on">Mantener pantalla encendida</string>
     <string name="settings_keep_screen_on_summary">Durante una sesión de transmisión</string>
     <string name="settings_auto_reconnect">Reconectar automáticamente</string>
@@ -85,7 +88,9 @@
     <string name="settings_gamepad_controller">Usar un mando conectado en el equipo</string>
     <string name="settings_gamepad_controller_summary">Durante una sesión, un mando conectado a este teléfono (USB o Bluetooth) juega en el equipo: A es Intro, B Esc, X Espacio, Y Tab, los gatillos superiores Re Pág y Av Pág, Select Retroceso, Start un clic, la palanca izquierda el ratón y la derecha la rueda</string>
     <string name="settings_system">Sistema</string>
+    <string name="settings_system_hint">Estado, conexión permanente, idioma</string>
     <string name="settings_about">Acerca de</string>
+    <string name="settings_about_hint">Versión</string>
     <string name="app_version">Versión %1$s</string>
     <string name="add_computer">Añadir equipo</string>
     <string name="show_advanced">Avanzado (puertos, wake-on-LAN)</string>
@@ -440,6 +445,7 @@
     <string name="wake_awake">%1$s está encendido.</string>
     <string name="wake_no_answer">Sin respuesta de %1$s. Comprueba que el equipo permite encenderse por red.</string>
     <string name="settings_wake">Encendido</string>
+    <string name="settings_wake_hint">Qué pasa después de despertar un equipo</string>
     <string name="settings_connect_after_wake">Conectar tras encender</string>
     <string name="settings_connect_after_wake_summary">Encender abre la sesión cuando el equipo responde</string>
     <string name="wake_offer_title">%1$s no responde</string>
@@ -561,6 +567,7 @@
     <string name="bg_dont_remind">No volver a recordar</string>
     <string name="bg_maker_guide">Ajuste propio de este teléfono</string>
     <string name="settings_background">En segundo plano</string>
+    <string name="settings_background_hint">Lo que sigue con la aplicación cerrada</string>
     <string name="settings_background_status">Funcionamiento en segundo plano</string>
     <string name="settings_background_remind">Recordármelo en Inicio</string>
     <string name="settings_background_remind_summary">Cuando las notificaciones o los mensajes están activados y Android puede frenarlos</string>
@@ -917,10 +924,15 @@
     <string name="rename_label">Nombre</string>
     <string name="rename_hint">En blanco: el nombre que se da a sí mismo</string>
     <string name="settings_this_phone">Este teléfono</string>
+    <string name="settings_this_phone_hint">Su nombre y lo que tus equipos pueden hacer aquí</string>
     <string name="settings_files_links">Archivos y enlaces</string>
+    <string name="settings_files_links_hint">Archivos, fotos, enlaces y avisos del equipo</string>
     <string name="settings_notifications_texts">Notificaciones y SMS</string>
+    <string name="settings_notifications_texts_hint">Notificaciones, mensajes, llamadas, No molestar</string>
     <string name="settings_automation">Automatización</string>
+    <string name="settings_automation_hint">Tasker y otras aplicaciones</string>
     <string name="settings_pairing">Emparejamiento</string>
+    <string name="settings_pairing_hint">El PIN y qué lado actualizar</string>
     <string name="settings_allow_access">Permitir el acceso a las notificaciones</string>
     <string name="settings_more_about">Más sobre %1$s</string>
     <string name="settings_info_close">Cerrar</string>
@@ -1057,6 +1069,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Enviar desde el historial del portapapeles</string>
     <string name="card_deck">Botonera</string>
+    <string name="card_files">Archivos</string>
     <string name="deck_dock">Panel de escritorio, para un soporte</string>
     <string name="dock_close">Cerrar el panel de escritorio</string>
     <string name="row_deck">Botonera</string>

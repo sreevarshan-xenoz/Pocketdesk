@@ -112,6 +112,7 @@ impl ClipboardView {
         if history == 0 {
             return crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Clipboard,
                 OFF,
                 "With it on, texts that cross between this computer and its phones stay here, \
                  to copy or send again.",
@@ -164,6 +165,7 @@ impl ClipboardView {
             // The next step, with its button (E5), in a card (UX 4).
             crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Clipboard,
                 EMPTY,
                 "Copy something on a linked phone, or here with \"Clipboard to phones\" on.",
                 |ui| {

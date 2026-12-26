@@ -54,11 +54,14 @@ object HostStatus {
         if (lastUsed != null) add(Part.LastUsed(lastUsed))
     }
 
-    /** A button along the foot of a saved computer's card. */
-    enum class Button { CONNECT, REMOTE, CAST, PAIR_AGAIN, REMOVE }
+    /** Which of [parts] the card says first, beside its dot: how the computer is reached now, if it is. */
+    fun reach(parts: List<Part>): Part? = parts.firstOrNull { it == Part.OnThisNetwork || it == Part.OverBluetooth }
+
+    /** A button on a saved computer's card: the first wide, the others with it or, as a shortcut, under an icon. */
+    enum class Button { CONNECT, REMOTE, DECK, FILES, POWER, PAIR_AGAIN, REMOVE }
 
     /**
-     * The card's buttons: Connect, Remote and Show screen; or, once the
+     * The card's buttons: Connect, then what people open most; or, once the
      * computer said it no longer pairs with this phone (BB3), its next
      * steps, Pair again (the PIN sheet for its address) and Remove, as
      * every session there would only be turned down.
@@ -67,7 +70,7 @@ object HostStatus {
         if (paired && unpairedByIt) {
             listOf(Button.PAIR_AGAIN, Button.REMOVE)
         } else {
-            listOf(Button.CONNECT, Button.REMOTE, Button.CAST)
+            listOf(Button.CONNECT, Button.REMOTE, Button.DECK, Button.FILES, Button.POWER)
         }
 
     /**

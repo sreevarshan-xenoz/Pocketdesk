@@ -188,11 +188,9 @@ impl DirectLinkCard {
         if matches!(stage, Stage::On | Stage::Failed(_)) {
             self.asked_unix = None;
         }
-        ui.add_space(14.0);
-        ui.separator();
-        ui.add_space(8.0);
+        ui.add_space(12.0);
         crate::theme::section(ui, "Direct link");
-        match stage {
+        crate::theme::card(ui, |ui| match stage {
             Stage::Hidden => {}
             Stage::NoServer => {
                 ui.label("Start the server to make a direct link.");
@@ -215,7 +213,7 @@ impl DirectLinkCard {
                     .request_repaint_after(std::time::Duration::from_millis(500));
             }
             Stage::On => self.draw_on(ui, state_dir, config, devices, now_unix),
-        }
+        });
         if !matches!(stage, Stage::On) {
             self.known = None;
             self.paired = false;

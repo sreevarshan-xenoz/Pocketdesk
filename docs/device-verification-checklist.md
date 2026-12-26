@@ -4193,3 +4193,27 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] A deck button does its action and says so. (where: here)
 - [ ] The computer put to sleep: the panel says it does not answer, and fills again by itself once it wakes. (where: here)
 - [ ] Left on for an hour on the charger: no warm phone, and the clock is right. (where: here)
+
+## 308. The phone's Settings in pages
+
+- [ ] Settings opens on the list of topics; each opens its page, Back and the arrow come back to the list where it was, then Home. (where: here)
+- [ ] "ring" typed in the search finds rows of several topics under their names; Back empties it. (where: here)
+- [ ] "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
+- [ ] TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
+- [ ] On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
+
+## 309. Home's cards with shortcuts
+
+- [ ] A computer at home shows "On this network" with a coloured dot; turned off, or with the phone on mobile data, "Not seen on this network", and Connect still works away from home. (where: here)
+- [ ] Remote, Deck, Files and Power open from the card, with no session. (where: here)
+- [ ] The same with the phone on mobile data and "Reachable from the internet" on at the computer: Files lists the folders and downloads a file, and a Deck button does its action. (where: away)
+- [ ] Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
+- [ ] Show screen from the card's menu puts the phone's screen on the computer. (where: here)
+- [ ] TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
+
+## 310. The computer app's new look
+
+- [ ] On Windows at 100% and 150%, the menu's icons are sharp, and all fifteen pages show in the window as it first opens. (where: owner)
+- [ ] A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
+- [ ] In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
+- [ ] With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)

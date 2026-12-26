@@ -236,7 +236,7 @@ impl NotesView {
         }
         if self.notes.is_empty() {
             // UX 4: a card; with no phone paired, the step before (E5).
-            if crate::widgets::empty(ui, EMPTY, EMPTY_HOW, |ui| {
+            if crate::widgets::empty(ui, crate::icons::Icon::Bell, EMPTY, EMPTY_HOW, |ui| {
                 devices.is_empty() && crate::widgets::primary(ui, "Pair a phone").clicked()
             }) {
                 self.go_to = Some(crate::app::Tab::Pair);

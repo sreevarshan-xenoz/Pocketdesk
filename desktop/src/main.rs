@@ -18,6 +18,7 @@ mod diagnostics_view;
 mod direct_link_view;
 mod fonts;
 mod frame_pacing;
+mod icons;
 mod input_options;
 mod kdeconnect_view;
 mod keymap_view;
@@ -175,7 +176,7 @@ fn main() -> eframe::Result {
             .with_title(TITLE)
             // Room for the navigation and a page's widest rows (U1 review:
             // at 520x360 the navigation's last group was cut off).
-            .with_inner_size([860.0, 600.0])
+            .with_inner_size([980.0, 680.0])
             .with_min_inner_size([640.0, 440.0])
             .with_icon(egui::IconData {
                 rgba: icon::icon_rgba(64),

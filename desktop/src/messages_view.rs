@@ -215,7 +215,7 @@ impl MessagesView {
                         } else {
                             EMPTY_HOW
                         };
-                        crate::widgets::empty(ui, EMPTY, how, |ui| {
+                        crate::widgets::empty(ui, crate::icons::Icon::Message, EMPTY, how, |ui| {
                             devices.is_empty() && crate::widgets::primary(ui, "Pair a phone").clicked()
                         })
                     })

@@ -8,6 +8,7 @@
     <string name="host_address_example">எ.கா. 192.168.1.20 அல்லது mypc.local</string>
     <string name="home_subtitle">உங்கள் சேமித்த கணினிகள்</string>
     <string name="found_on_network">இந்த நெட்வொர்க்கில்</string>
+    <string name="status_not_seen">இந்த நெட்வொர்க்கில் காணப்படவில்லை</string>
     <string name="saved_computers">சேமித்தவை</string>
     <string name="found_subtitle">%1$s · இணைக்கும் வரை சரிபார்க்கப்படவில்லை; இணைக்கத் தட்டவும்</string>
     <string name="found_confirm_title">இந்தக் கணினியுடன் இணைக்கவா?</string>
@@ -19,17 +20,19 @@
     <string name="settings_find">அமைப்பைத் தேடு</string>
     <string name="settings_find_clear">தேடலை அழி</string>
     <string name="settings_find_none">“%1$s” உடன் பொருந்தும் அமைப்பு இல்லை</string>
-    <string name="settings_jump_to">%1$s பகுதிக்குச் செல்</string>
     <string name="settings_title">அமைப்புகள்</string>
     <string name="settings_back">பின்செல்</string>
     <string name="settings_appearance">தோற்றம்</string>
+    <string name="settings_appearance_hint">வெளிர், இருண்ட, நிறங்கள்</string>
     <string name="theme_system">சிஸ்டத்தைப் பின்பற்று</string>
     <string name="theme_light">ஒளி</string>
     <string name="theme_dark">இருள்</string>
     <string name="settings_dynamic">Material You நிறங்கள்</string>
     <string name="settings_dynamic_summary">திசைப்படத்துடன் நிறத்தொகுதியை ஒத்துப்போ (Android 12+)</string>
     <string name="settings_session">அமர்வு</string>
+    <string name="settings_session_hint">திரையை இயக்கத்தில் வைத்தல், மீண்டும் இணைதல், அதிர்வு</string>
     <string name="settings_input">உள்ளீடு</string>
+    <string name="settings_input_hint">மவுஸ், டிராக்பேட், பேனா, கேம் கன்ட்ரோலர், பொத்தான் பலகை</string>
     <string name="settings_keep_screen_on">திரையை ஒளிரவிடு</string>
     <string name="settings_keep_screen_on_summary">ஒளிப்பரப்பு அமர்வின்போது</string>
     <string name="settings_auto_reconnect">தானாக மீண்டும் இணை</string>
@@ -85,7 +88,9 @@
     <string name="settings_gamepad_controller">இணைத்த கேம் கன்ட்ரோலரைக் கணினியில் பயன்படுத்து</string>
     <string name="settings_gamepad_controller_summary">அமர்வின்போது, இந்தத் தொலைபேசியுடன் இணைத்த கன்ட்ரோலர் (USB அல்லது Bluetooth) கணினியில் விளையாடும்: A என்பது Enter, B Esc, X Space, Y Tab, மேல் பொத்தான்கள் Page Up, Page Down, Select Backspace, Start ஒரு கிளிக், இடது குச்சி சுட்டி, வலது சக்கரம்</string>
     <string name="settings_system">சிஸ்டம்</string>
+    <string name="settings_system_hint">நிலை, இணைந்தே இருத்தல், மொழி</string>
     <string name="settings_about">பற்றி</string>
+    <string name="settings_about_hint">பதிப்பு</string>
     <string name="app_version">பதிப்பு %1$s</string>
     <string name="add_computer">கணினியைச் சேர்</string>
     <string name="show_advanced">மேம்பட்டது (போர்டுகள், wake-on-LAN)</string>
@@ -435,6 +440,7 @@
     <string name="wake_awake">%1$s எழுந்துவிட்டது.</string>
     <string name="wake_no_answer">%1$s பதிலளிக்கவில்லை. கணினியில் எழுப்புதல் அனுமதிக்கப்பட்டுள்ளதா எனப் பாருங்கள்.</string>
     <string name="settings_wake">எழுப்புதல்</string>
+    <string name="settings_wake_hint">எழுப்பிய பின் என்ன நடக்கும்</string>
     <string name="settings_connect_after_wake">எழுப்பிய பின் இணை</string>
     <string name="settings_connect_after_wake_summary">கணினி பதிலளித்ததும் எழுப்புதல் அமர்வைத் திறக்கும்</string>
     <string name="wake_offer_title">%1$s பதிலளிக்கவில்லை</string>
@@ -556,6 +562,7 @@
     <string name="bg_dont_remind">நினைவூட்டாதே</string>
     <string name="bg_maker_guide">இந்தத் தொலைபேசியின் தனி அமைப்பு</string>
     <string name="settings_background">பின்னணியில்</string>
+    <string name="settings_background_hint">செயலி மூடியிருக்கும்போது நடப்பவை</string>
     <string name="settings_background_status">பின்னணியில் இயங்குதல்</string>
     <string name="settings_background_remind">முகப்பில் நினைவூட்டு</string>
     <string name="settings_background_remind_summary">தொலைபேசி அறிவிப்புகள் அல்லது குறுஞ்செய்திகள் இயக்கத்தில் இருந்து Android அவற்றைத் தடுத்து வைக்கக்கூடும்போது</string>
@@ -908,10 +915,15 @@
     <string name="rename_label">பெயர்</string>
     <string name="rename_hint">வெறுமையாக: அது தனக்குத் தரும் பெயர்</string>
     <string name="settings_this_phone">இந்தத் தொலைபேசி</string>
+    <string name="settings_this_phone_hint">இதன் பெயர், உங்கள் கணினிகள் இங்கே செய்யக்கூடியவை</string>
     <string name="settings_files_links">கோப்புகளும் இணைப்புகளும்</string>
+    <string name="settings_files_links_hint">கணினியிலிருந்து கோப்புகள், படங்கள், இணைப்புகள், எச்சரிக்கைகள்</string>
     <string name="settings_notifications_texts">அறிவிப்புகளும் குறுஞ்செய்திகளும்</string>
+    <string name="settings_notifications_texts_hint">அறிவிப்புகள், குறுஞ்செய்திகள், அழைப்புகள், தொந்தரவு செய்யாதே</string>
     <string name="settings_automation">தானியக்கம்</string>
+    <string name="settings_automation_hint">Tasker மற்றும் பிற செயலிகள்</string>
     <string name="settings_pairing">இணைத்தல்</string>
+    <string name="settings_pairing_hint">PIN, எந்தப் பக்கத்தைப் புதுப்பிப்பது</string>
     <string name="settings_allow_access">அறிவிப்பு அணுகலை அனுமதி</string>
     <string name="settings_more_about">%1$s பற்றி மேலும்</string>
     <string name="settings_info_close">மூடு</string>
@@ -1047,6 +1059,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">கிளிப்போர்டு வரலாற்றிலிருந்து அனுப்பு</string>
     <string name="card_deck">பொத்தான் பலகை</string>
+    <string name="card_files">கோப்புகள்</string>
     <string name="deck_dock">மேசைப் பலகம் (தாங்கியில் வைக்க)</string>
     <string name="dock_close">மேசைப் பலகத்தை மூடு</string>
     <string name="row_deck">பொத்தான் பலகை</string>

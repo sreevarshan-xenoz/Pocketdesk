@@ -17,6 +17,7 @@
     <string name="host_address_example">For example 192.168.1.20 or mypc.local</string>
     <string name="home_subtitle">Your saved computers</string>
     <string name="found_on_network">On this network</string>
+    <string name="status_not_seen">Not seen on this network</string>
     <string name="saved_computers">Saved</string>
     <string name="found_subtitle">%1$s · unverified until you pair; tap to connect</string>
     <string name="found_confirm_title">Connect to this computer?</string>
@@ -28,17 +29,19 @@
     <string name="settings_find">Find a setting</string>
     <string name="settings_find_clear">Clear the search</string>
     <string name="settings_find_none">No setting matches “%1$s”</string>
-    <string name="settings_jump_to">Go to %1$s</string>
     <string name="settings_title">Settings</string>
     <string name="settings_back">Back</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_hint">Light, dark and colours</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="settings_dynamic">Material You colors</string>
     <string name="settings_dynamic_summary">Match the palette to your wallpaper (Android 12+)</string>
     <string name="settings_session">Session</string>
+    <string name="settings_session_hint">Keeping the screen on, reconnecting, vibration</string>
     <string name="settings_input">Input</string>
+    <string name="settings_input_hint">Mouse, trackpad, pen, game controller, Deck</string>
     <string name="settings_keep_screen_on">Keep screen on</string>
     <string name="settings_keep_screen_on_summary">During a streaming session</string>
     <string name="settings_auto_reconnect">Reconnect by itself</string>
@@ -94,7 +97,9 @@
     <string name="settings_gamepad_controller">Use a connected game controller on the computer</string>
     <string name="settings_gamepad_controller_summary">During a session, a controller connected to this phone (USB or Bluetooth) plays on the computer: A is Enter, B Esc, X Space, Y Tab, the bumpers Page Up and Down, Select Backspace, Start a click, the left stick the mouse and the right the wheel</string>
     <string name="settings_system">System</string>
+    <string name="settings_system_hint">Health, staying linked, language</string>
     <string name="settings_about">About</string>
+    <string name="settings_about_hint">Version</string>
     <string name="app_version">Version %1$s</string>
     <string name="add_computer">Add computer</string>
     <string name="show_advanced">Advanced (ports, wake-on-LAN)</string>
@@ -444,6 +449,7 @@
     <string name="wake_awake">%1$s is awake.</string>
     <string name="wake_no_answer">No answer from %1$s. Check that wake is allowed on the computer.</string>
     <string name="settings_wake">Wake</string>
+    <string name="settings_wake_hint">What happens once a computer is woken</string>
     <string name="settings_connect_after_wake">Connect after waking</string>
     <string name="settings_connect_after_wake_summary">Wake opens the session once the computer answers</string>
     <string name="wake_offer_title">%1$s does not answer</string>
@@ -565,6 +571,7 @@
     <string name="bg_dont_remind">Don\'t remind me</string>
     <string name="bg_maker_guide">This phone\'s own setting</string>
     <string name="settings_background">In the background</string>
+    <string name="settings_background_hint">What goes on with the app closed</string>
     <string name="settings_background_status">Running in the background</string>
     <string name="settings_background_remind">Remind me on Home</string>
     <string name="settings_background_remind_summary">When phone notifications or texts are on and Android may hold them back</string>
@@ -919,10 +926,15 @@
     <string name="rename_label">Name</string>
     <string name="rename_hint">Blank: the name it gives itself</string>
     <string name="settings_this_phone">This phone</string>
+    <string name="settings_this_phone_hint">Its name, and what your computers may do here</string>
     <string name="settings_files_links">Files and links</string>
+    <string name="settings_files_links_hint">Files, photos, links and alerts from the computer</string>
     <string name="settings_notifications_texts">Notifications and texts</string>
+    <string name="settings_notifications_texts_hint">Notifications, texts, calls, Do Not Disturb</string>
     <string name="settings_automation">Automation</string>
+    <string name="settings_automation_hint">Tasker and other apps</string>
     <string name="settings_pairing">Pairing</string>
+    <string name="settings_pairing_hint">The PIN, and which side to update</string>
     <string name="settings_allow_access">Allow notification access</string>
     <string name="settings_more_about">More about %1$s</string>
     <string name="settings_info_close">Close</string>
@@ -1058,6 +1070,7 @@
     <!-- D3: the phone's clipboard history, sent to a computer from Home. -->
     <string name="card_send_earlier_copy">Send from clipboard history</string>
     <string name="card_deck">Deck</string>
+    <string name="card_files">Files</string>
     <string name="deck_dock">Desk panel, for a stand</string>
     <string name="dock_close">Close the desk panel</string>
     <string name="row_deck">Deck</string>

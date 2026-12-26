@@ -25,7 +25,13 @@ class CardMenuTest {
     @Test
     fun `the open sections stay short`() {
         val open = CardMenu.sections(peek = true, phoneSound = true, hasWake = true).filterNot { it.folded }
-        assertEquals(10, open.sumOf { it.actions.size })
+        assertEquals(9, open.sumOf { it.actions.size })
+    }
+
+    @Test
+    fun `what the card has as a button is not in the menu again`() {
+        val card = HostStatus.buttons(paired = true, unpairedByIt = false).map { it.name }
+        assertTrue(Action.entries.filter { it != Action.REMOVE }.none { it.name in card })
     }
 
     @Test

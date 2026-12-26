@@ -1,9 +1,13 @@
 package dev.pocketdesk.android.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -24,24 +28,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import dev.pocketdesk.android.R
-import kotlin.math.roundToInt
 
 /*
  * The parts every Settings row is made of (U4): a group's heading, marked as
  * one for TalkBack; rows with no icon (they carried no meaning); a summary of
- * at most two lines, with an ⓘ that shows the whole when it is longer; and a
+ * at most five lines, with an ⓘ that shows the whole when it is longer; and a
  * switch row that is one toggle and one TalkBack stop (a long summary's ⓘ is
  * a second, its own button).
  */
@@ -80,16 +82,54 @@ fun UnderSwitch(on: Boolean, content: @Composable () -> Unit) {
     }
 }
 
+/** Most summaries whole; only the few longest are cut (at two lines, most were). */
+private const val SUMMARY_LINES = 5
+
 /** The screen's filter; outside Settings (the Sound screen's rows) one that never searches. */
 val LocalSettingsFilter = compositionLocalOf { SettingsFilter() }
 private val LocalSettingsGroup = compositionLocalOf { "" }
 
-/** A group: its heading, shown unless a search found nothing in it, then its rows. */
+/**
+ * A topic's rows: on its own page, which has its name on top, or in a
+ * search, under its heading once a row of it is found.
+ */
 @Composable
-fun SettingsGroup(label: String, content: @Composable () -> Unit) {
+fun SettingsGroup(topic: SettingsTopic, open: SettingsTopic?, content: @Composable () -> Unit) {
     val filter = LocalSettingsFilter.current
-    if (SettingsSearch.groupShown(filter.query, filter.found(label))) SettingsHeader(label)
+    if (!SettingsTopic.rowsDrawn(topic, open, filter.query)) return
+    val label = stringResource(topic.label)
+    if (SettingsSearch.searching(filter.query) && filter.found(label) > 0) SettingsHeader(label)
     CompositionLocalProvider(LocalSettingsGroup provides label) { content() }
+}
+
+/** The way to a topic's page: its icon, its name and what is in it. */
+@Composable
+fun SettingsTopicRow(topic: SettingsTopic, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(topic.label), style = MaterialTheme.typography.titleMedium) },
+        supportingContent = {
+            Text(
+                stringResource(topic.hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = { IconPlate(topic.icon) },
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+/** An icon on a tinted round plate, beside a title that says what it is. */
+@Composable
+internal fun IconPlate(glyph: LlGlyph, size: Dp = 40.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        LlIcon(glyph, null, size = size * 0.55f, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
 }
 
 /**
@@ -114,43 +154,14 @@ fun SettingsBlock(vararg texts: String?, content: @Composable () -> Unit) {
     if (rememberSettingShown(*texts)) content()
 }
 
-/**
- * UX1: where each group's heading sits in Settings' scrolled column, for the
- * row of groups under the search box to jump to: twelve groups and about a
- * hundred rows in one scroll had only the search to find a group by.
- */
-class SettingsJumps {
-    internal val tops = mutableStateMapOf<String, Int>()
-
-    /** The headings drawn, top to bottom, each with its offset in the column. */
-    fun ordered(): List<Pair<String, Int>> = tops.entries.sortedBy { it.value }.map { it.key to it.value }
-}
-
-/** Settings' jumps; outside Settings (the Sound screen's rows) none. */
-val LocalSettingsJumps = compositionLocalOf<SettingsJumps?> { null }
-
 /** A group's heading. */
 @Composable
 fun SettingsHeader(label: String) {
-    val jumps = LocalSettingsJumps.current
-    if (jumps != null) {
-        DisposableEffect(jumps, label) { onDispose { jumps.tops.remove(label) } }
-    }
     Text(
         label,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .then(
-                if (jumps == null) {
-                    Modifier
-                } else {
-                    Modifier.onGloballyPositioned { at ->
-                        val top = at.positionInParent().y.roundToInt()
-                        if (jumps.tops[label] != top) jumps.tops[label] = top
-                    }
-                },
-            )
             .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp)
             .semantics { heading() },
     )
@@ -201,7 +212,7 @@ fun SettingLink(title: String, summary: String?, warning: Boolean = false, onCli
 }
 
 /**
- * A row's title, its summary cut at two lines with an ⓘ for the whole, and
+ * A row's title, its summary cut at five lines with an ⓘ for the whole, and
  * what goes at its end.
  */
 @Composable
@@ -224,7 +235,7 @@ fun SettingRow(
                     it,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = SUMMARY_LINES,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layout -> if (layout.hasVisualOverflow) long = true },
                 )

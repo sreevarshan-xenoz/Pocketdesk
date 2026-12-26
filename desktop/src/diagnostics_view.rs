@@ -97,6 +97,7 @@ impl DiagnosticsView {
             // UX 4: what a run shows, before the first.
             crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Pulse,
                 if self.running.is_some() {
                     CHECKING
                 } else if self.failed {

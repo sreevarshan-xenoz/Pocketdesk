@@ -89,6 +89,7 @@ impl LogsView {
             // UX 4: a card; no button, as none makes a log alone.
             crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Lines,
                 "No log file yet",
                 "The server writes one when it runs in the background (pocketdesk start \
                  --background, as at logon); from a terminal, it logs there.",
