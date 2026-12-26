@@ -139,7 +139,13 @@ which the lend needs). The test binary is built on the host and reaches the
 container's session bus and PipeWire through `/proc/<gnome-shell pid>/root`:
 
 ```bash
-P=$(pgrep -u "$(id -u)" -f '^/usr/bin/gnome-shell' | head -1)
+# The container's Shell, never this desktop's: one in another mount namespace.
+rig_shell() {
+  for p in $(pgrep -u "$(id -u)" -f '^/usr/bin/gnome-shell'); do
+    [ "$(readlink /proc/$p/ns/mnt)" != "$(readlink /proc/self/ns/mnt)" ] && echo "$p" && return
+  done
+}
+P=$(rig_shell)
 PD_GNOME_RIG_BUS="unix:path=/proc/$P/root/run/user/$(id -u)/bus" \
 PD_GNOME_RIG_RUNTIME="/proc/$P/root/run/user/$(id -u)" \
 PD_GNOME_RIG_SHELL=stock \
@@ -180,6 +186,7 @@ over it, by setting `PD_GNOME_RIG_LENT_APP=org.example.RigClicker`,
 `PD_GNOME_RIG_COVER_APP=wev` and `PD_GNOME_RIG_LENT_LOG` to the logger's file.
 
 ```bash
+P=$(rig_shell)   # again: the Shell was restarted
 PD_GNOME_RIG_BUS="unix:path=/proc/$P/root/run/user/$(id -u)/bus" \
 PD_GNOME_RIG_RUNTIME="/proc/$P/root/run/user/$(id -u)" \
 PD_GNOME_RIG_SHELL=extension \

@@ -95,6 +95,14 @@ fn count(
     (frames, newest)
 }
 
+/// The device and inode of the socket a `unix:path=` address names.
+fn socket_of(address: &str) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let path = address.strip_prefix("unix:path=")?.split(',').next()?;
+    let at = std::fs::metadata(path).ok()?;
+    Some((at.dev(), at.ino()))
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "records a window of a throwaway headless GNOME Shell"]
 async fn a_gnome_window_is_lent_to_look_at_when_the_shell_gives_its_list() {
@@ -120,6 +128,19 @@ async fn a_gnome_window_is_lent_to_look_at_when_the_shell_gives_its_list() {
         !bus.contains("/run/user/1000/bus") || bus.contains("/proc/"),
         "PD_GNOME_RIG_BUS looks like this computer's own session bus"
     );
+    // The same socket by another path (`/proc/<pid>/root/...`) is the same bus.
+    let rig = socket_of(&bus).expect("PD_GNOME_RIG_BUS: a unix:path= of a socket that is there");
+    let own = std::env::var("DBUS_SESSION_BUS_ADDRESS").ok();
+    let usual = std::env::var("XDG_RUNTIME_DIR")
+        .ok()
+        .map(|dir| format!("unix:path={dir}/bus"));
+    for mine in [own, usual].into_iter().flatten() {
+        assert_ne!(
+            socket_of(&mine),
+            Some(rig),
+            "PD_GNOME_RIG_BUS is this process's own session bus"
+        );
+    }
 
     let base = std::env::var_os("PD_LEND_DIR")
         .map(PathBuf::from)
