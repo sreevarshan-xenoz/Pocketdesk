@@ -117,6 +117,8 @@ fun RemoteFilesSheet(
         folder = null
         failure = null
         val result = withContext(Dispatchers.IO) {
+            // From Home none may be up, and a computer away has no other road.
+            linkFromAway(context, address, controlPort)
             RustCore.listRemoteFiles(address, controlPort, path, Prefs.recentFiles(context)).mapCatching(::parseRemoteFolder)
         }
         result.onSuccess {

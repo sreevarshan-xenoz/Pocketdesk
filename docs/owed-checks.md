@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1592 open items.
+1593 open items.
 
 | Where | Items |
 |---|---|
@@ -11,7 +11,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 213 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
-| Away from home: another network, or through a router | 49 |
+| Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 114 |
@@ -1276,6 +1276,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **296. Text and codes from a peek**
 
 - By the internet road, and over Bluetooth, "Get its text" comes too. (where: away)
+
+**309. Home's cards with shortcuts**
+
+- The same with the phone on mobile data and "Reachable from the internet" on at the computer: Files lists the folders and downloads a file, and a Deck button does its action. (where: away)
 
 ## A second computer
 
