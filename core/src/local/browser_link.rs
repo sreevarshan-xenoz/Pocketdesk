@@ -48,6 +48,8 @@ pub struct Request {
     pub id: String,
     pub action: Action,
     pub created_unix: u64,
+    /// The same moment in nanoseconds: the order of two asks of one second.
+    pub created_nanos: u64,
 }
 
 impl Request {
@@ -56,6 +58,11 @@ impl Request {
             id: uuid::Uuid::new_v4().to_string(),
             action,
             created_unix: now_unix,
+            created_nanos: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .and_then(|since| u64::try_from(since.as_nanos()).ok())
+                .unwrap_or(0),
         }
     }
 }
@@ -80,7 +87,8 @@ pub fn request(state_dir: &Path, request: &Request) -> io::Result<()> {
 }
 
 /// Take every waiting ask, oldest first (the server's side). Each file is
-/// removed once read; a stale or unreadable one is dropped.
+/// removed once read; a stale or unreadable one is dropped, and so is one
+/// whose writer ended half way.
 pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
     let Ok(entries) = std::fs::read_dir(state_dir.join(BROWSER_LINK_DIR)) else {
         return Vec::new();
@@ -89,8 +97,14 @@ pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
         .flatten()
         .filter_map(|entry| {
             let path = entry.path();
-            // A temporary file is one being written.
-            let stem = path.file_name()?.to_str()?.strip_suffix(".json")?;
+            let Some(stem) = path.file_name()?.to_str()?.strip_suffix(".json") else {
+                // A temporary file is one being written, unless it is old.
+                let age = entry.metadata().ok()?.modified().ok()?.elapsed().ok()?;
+                if age.as_secs() > REQUEST_TTL_SECS {
+                    let _ = std::fs::remove_file(&path);
+                }
+                return None;
+            };
             let raw = std::fs::read_to_string(&path);
             let _ = std::fs::remove_file(&path);
             let request: Request = serde_json::from_str(&raw.ok()?).ok()?;
@@ -99,13 +113,17 @@ pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<Request> {
             (fresh && request.id == stem).then_some(request)
         })
         .collect();
-    taken.sort_by_key(|r| r.created_unix);
+    taken.sort_by_key(|r| (r.created_unix, r.created_nanos));
     taken
 }
 
-/// Whether the server has taken every ask.
-pub fn none_waiting(state_dir: &Path) -> bool {
-    std::fs::read_dir(state_dir.join(BROWSER_LINK_DIR)).is_ok_and(|all| all.flatten().count() == 0)
+/// Whether the ask `id` still waits for the server.
+pub fn is_waiting(state_dir: &Path, id: &str) -> bool {
+    is_valid_id(id)
+        && state_dir
+            .join(BROWSER_LINK_DIR)
+            .join(format!("{id}.json"))
+            .exists()
 }
 
 /// A file a link gives, and how often it was taken whole.
@@ -120,6 +138,9 @@ pub struct Given {
 /// the last ask came to nothing.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
+    /// The ask this answers ([`Request::id`]): the word on an earlier link
+    /// is not the answer to a new ask.
+    pub request: String,
     /// Where a browser finds it, the likeliest first. Whoever has one gets
     /// in, so they are never logged.
     pub urls: Vec<String>,
@@ -141,8 +162,9 @@ impl std::fmt::Debug for Status {
 
 impl Status {
     /// A link that could not be made, and why.
-    pub fn failed(why: impl Into<String>, now_unix: u64) -> Self {
+    pub fn failed(request: &str, why: impl Into<String>, now_unix: u64) -> Self {
         Self {
+            request: request.to_string(),
             urls: Vec::new(),
             files: Vec::new(),
             receive: false,
@@ -207,8 +229,32 @@ mod tests {
         );
         request(&dir, &start).unwrap();
         request(&dir, &Request::new(Action::Stop, 30)).unwrap();
-        assert_eq!(take_all(&dir, 101), vec![start], "the old one is dropped");
+        assert_eq!(
+            take_all(&dir, 101),
+            vec![start.clone()],
+            "the old one is dropped"
+        );
         assert_eq!(take_all(&dir, 101), vec![], "taken once");
+        // A stop asked in the second of its start ends it, not the reverse.
+        let mut two = [start.clone(), Request::new(Action::Stop, 100)];
+        two[0].id = "z".into();
+        two[1].id = "a".into();
+        request(&dir, &two[1]).unwrap();
+        request(&dir, &two[0]).unwrap();
+        assert!(is_waiting(&dir, "z"));
+        assert_eq!(take_all(&dir, 101), two);
+        assert!(!is_waiting(&dir, "z"));
+        // One being written stays; one whose writer ended goes.
+        let half = dir.join(BROWSER_LINK_DIR).join("h.json.tmp");
+        let file = std::fs::File::create(&half).unwrap();
+        assert_eq!(take_all(&dir, 101), vec![]);
+        assert!(half.exists());
+        let long_ago =
+            std::time::SystemTime::now() - std::time::Duration::from_secs(REQUEST_TTL_SECS + 5);
+        file.set_modified(long_ago).unwrap();
+        drop(file);
+        assert_eq!(take_all(&dir, 101), vec![]);
+        assert!(!half.exists());
         let mut bad = Request::new(Action::Stop, 100);
         bad.id = "../x".into();
         assert!(request(&dir, &bad).is_err());
@@ -221,12 +267,12 @@ mod tests {
         let status = Status {
             urls: vec!["http://192.168.1.5:1750/abc/".into()],
             until_unix: 700,
-            ..Status::failed("", 100)
+            ..Status::failed("a", "", 100)
         };
         assert!(status.is_on(105));
         assert!(!status.is_on(100 + STATUS_FRESH_SECS + 1), "nobody runs it");
         assert!(!status.is_on(700), "over");
-        assert!(!Status::failed("no", 100).is_on(100));
+        assert!(!Status::failed("a", "no", 100).is_on(100));
         assert!(!format!("{status:?}").contains("192"), "never printed");
         write_status(&dir, &status).unwrap();
         assert_eq!(read_status(&dir), Some(status));

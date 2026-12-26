@@ -354,7 +354,7 @@ async fn give(
         left -= read as u64;
     }
     stream.flush().await?;
-    if end == size {
+    if whole {
         shared.taken.fetch_add(1, Ordering::Relaxed);
         tracing::info!("A file was taken through the browser link ({size} bytes)");
     }
@@ -373,7 +373,7 @@ impl Drop for Part {
 
 /// Take a file a browser sends, its first bytes in `early`.
 async fn take(
-    link: &Link,
+    link: &Arc<Link>,
     stream: &mut TcpStream,
     request: &dav::Request,
     early: &[u8],
@@ -394,7 +394,7 @@ async fn take(
     }
     tokio::fs::create_dir_all(&link.parts).await?;
     let path = link.parts.join(uuid::Uuid::new_v4().to_string());
-    let _part = Part(path.clone());
+    let part = Part(path.clone());
     let mut file = tokio::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -420,8 +420,12 @@ async fn take(
     }
     drop(file);
     let name = crate::plugins::share::safe_file_name(name);
-    match crate::plugins::share::place(&path, &link.into, &name, None).await {
-        Ok(at) => {
+    // Its own task: a link ended now must not stop the move half way, nor
+    // leave a file in Downloads that no list has.
+    let placed = tokio::spawn({
+        let link = link.clone();
+        async move {
+            let at = crate::plugins::share::place(&part.0, &link.into, &name, None).await?;
             let kept = at
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -431,8 +435,11 @@ async fn take(
                 .unwrap_or_else(|e| e.into_inner())
                 .push(kept);
             crate::plugins::share::on_received(&at, size, "a browser", None);
-            text(stream, 201, &[], "Saved").await
+            anyhow::Ok(())
         }
+    });
+    match placed.await.unwrap_or_else(|e| Err(e.into())) {
+        Ok(()) => text(stream, 201, &[], "Saved").await,
         Err(e) => {
             tracing::warn!("A file from a browser was not kept: {e}");
             text(stream, 507, &[], "The computer could not keep it").await
@@ -441,7 +448,7 @@ async fn take(
 }
 
 /// Answer one connection's one request.
-async fn answer(link: &Link, stream: &mut TcpStream) -> std::io::Result<()> {
+async fn answer(link: &Arc<Link>, stream: &mut TcpStream) -> std::io::Result<()> {
     let mut buf = Vec::with_capacity(1024);
     let by = tokio::time::Instant::now() + HEAD_WAIT;
     let end = loop {
@@ -467,6 +474,10 @@ async fn answer(link: &Link, stream: &mut TcpStream) -> std::io::Result<()> {
     if asked == Asked::Wrong {
         tokio::time::sleep(WRONG_WAIT).await;
         return text(stream, 404, &[], "Not found").await;
+    }
+    // A connection made before the end may ask after it; what moves goes on.
+    if link.until <= tokio::time::Instant::now() {
+        return text(stream, 410, &[], "This link has ended").await;
     }
     if crate::paused::now() {
         return text(stream, 503, &[], "Pocketdesk is paused on this computer").await;
@@ -583,6 +594,8 @@ async fn serve(
 
 /// The link that is on, and how it is ended.
 struct Active {
+    /// The ask that made it.
+    request: String,
     link: Arc<Link>,
     urls: Vec<String>,
     until_unix: u64,
@@ -593,6 +606,7 @@ struct Active {
 impl Active {
     async fn start(
         dir: &Path,
+        request: &str,
         files: &[PathBuf],
         receive: bool,
         minutes: u32,
@@ -622,6 +636,7 @@ impl Active {
             until: tokio::time::Instant::now() + lasts,
         });
         let active = Self {
+            request: request.to_string(),
             urls: listeners
                 .iter()
                 .map(|(at, _)| format!("http://{at}/{}/", link.token))
@@ -646,6 +661,7 @@ impl Active {
 
     fn status(&self, now: u64) -> Status {
         Status {
+            request: self.request.clone(),
             urls: self.urls.clone(),
             files: self
                 .link
@@ -713,7 +729,7 @@ pub async fn run() {
                 continue;
             };
             let started = if on {
-                Active::start(&dir, &files, receive, minutes, now).await
+                Active::start(&dir, &request.id, &files, receive, minutes, now).await
             } else {
                 Err("Links for a browser are turned off in Settings.".into())
             };
@@ -727,7 +743,7 @@ pub async fn run() {
                 }
                 Err(why) => {
                     tracing::info!("No browser link: {why}");
-                    let _ = wire::write_status(&dir, &Status::failed(why, now));
+                    let _ = wire::write_status(&dir, &Status::failed(&request.id, why, now));
                 }
             }
         }

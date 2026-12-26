@@ -18,26 +18,36 @@ impl Drop for Served {
 
 /// A link on loopback giving a file of each of `files`.
 async fn served(name: &str, files: &[(&str, &[u8])], receive: bool) -> Served {
+    served_for(name, files, receive, Duration::from_secs(300)).await
+}
+
+async fn served_for(name: &str, files: &[(&str, &[u8])], receive: bool, lasts: Duration) -> Served {
     let dir = std::env::temp_dir().join(format!("pd-blink-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("in")).unwrap();
     let paths: Vec<PathBuf> = files
         .iter()
-        .map(|(name, bytes)| {
-            let path = dir.join(name);
+        .enumerate()
+        .map(|(n, (_, bytes))| {
+            // By number: Windows takes no name with a `<` in it.
+            let path = dir.join(format!("{n}.file"));
             std::fs::write(&path, bytes).unwrap();
             path
         })
         .collect();
+    let mut given = shared(&paths).unwrap();
+    for (given, (name, _)) in given.iter_mut().zip(files) {
+        given.name = name.to_string();
+    }
     let link = Arc::new(Link {
         token: TOKEN.into(),
-        files: shared(&paths).unwrap(),
+        files: given,
         receive,
         parts: dir.join("parts"),
         into: dir.join("in"),
         received: Mutex::default(),
         begun: AtomicU32::new(0),
-        until: tokio::time::Instant::now() + Duration::from_secs(300),
+        until: tokio::time::Instant::now() + lasts,
     });
     let mut listeners = listen(&[Ipv4Addr::LOCALHOST], [0]).await;
     let (at, listener) = listeners.remove(0);
@@ -117,6 +127,8 @@ async fn the_page_lists_the_files_and_gives_each_by_its_number() {
     assert!(head.starts_with("HTTP/1.1 206"), "{head}");
     assert!(head.contains("Content-Range: bytes 1-2/5"));
     assert_eq!(body, b"el");
+    let (_, body) = get(served.at, "/abcdefghjk/f/0", "Range: bytes=4-4\r\n").await;
+    assert_eq!(body, b"o");
     let (head, _) = get(served.at, "/abcdefghjk/f/0", "Range: bytes=9-\r\n").await;
     assert!(head.starts_with("HTTP/1.1 416"), "{head}");
     assert_eq!(
@@ -148,7 +160,7 @@ async fn a_wrong_address_or_number_gets_nothing() {
     let (head, _) = put(served.at, "/abcdefghjk/up/x.txt", b"no").await;
     assert!(head.starts_with("HTTP/1.1 403"), "not asked for: {head}");
     // A file since deleted.
-    std::fs::remove_file(served.dir.join("a.txt")).unwrap();
+    std::fs::remove_file(served.dir.join("0.file")).unwrap();
     let (head, _) = get(served.at, "/abcdefghjk/f/0", "").await;
     assert!(head.starts_with("HTTP/1.1 404"), "{head}");
 }
@@ -178,6 +190,18 @@ async fn a_file_that_comes_is_kept_under_a_safe_name_and_never_over_another() {
     );
     let left = std::fs::read_dir(served.dir.join("parts")).unwrap().count();
     assert_eq!(left, 0, "nothing half-made is left");
+}
+
+#[tokio::test]
+async fn a_link_past_its_end_answers_nothing_more() {
+    let served = served_for("over", &[("a.txt", b"hello")], true, Duration::ZERO).await;
+    for path in ["/abcdefghjk/", "/abcdefghjk/f/0"] {
+        let (head, _) = get(served.at, path, "").await;
+        assert!(head.starts_with("HTTP/1.1 410"), "{path}: {head}");
+    }
+    let (head, _) = put(served.at, "/abcdefghjk/up/x.txt", b"late").await;
+    assert!(head.starts_with("HTTP/1.1 410"), "{head}");
+    assert_eq!(std::fs::read_dir(served.dir.join("in")).unwrap().count(), 0);
 }
 
 #[tokio::test]

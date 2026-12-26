@@ -32,10 +32,18 @@ pub struct BrowserLinkCard {
     picking: Option<std::thread::JoinHandle<Option<PathBuf>>>,
     status: Option<Status>,
     read: Option<Instant>,
-    asked: Option<Instant>,
+    asked: Option<Asked>,
     error: Option<String>,
     /// The code drawn, and the address it is of.
     code: Option<(String, TextureHandle)>,
+}
+
+/// What was asked of the server, until it has answered.
+struct Asked {
+    /// The ask's own id: the server's word names the one it answers.
+    id: String,
+    at: Instant,
+    start: bool,
 }
 
 impl BrowserLinkCard {
@@ -59,13 +67,13 @@ impl BrowserLinkCard {
             self.status = wire::read_status(state_dir);
         }
         crate::theme::section(ui, "Link for a browser");
+        self.answered(state_dir);
+        // While an ask waits, the status is still an earlier link's.
         let on = self
             .status
             .clone()
-            .filter(|s| server_running && s.is_on(now_unix));
+            .filter(|s| self.asked.is_none() && server_running && s.is_on(now_unix));
         if let Some(status) = on {
-            self.asked = None;
-            self.error = None;
             self.open = true;
             self.draw_on(ui, state_dir, &status, now_unix);
         } else {
@@ -75,16 +83,43 @@ impl BrowserLinkCard {
         ui.add_space(12.0);
     }
 
-    fn ask(&mut self, state_dir: &Path, action: Action, now_unix: u64) {
-        wire::clear_status(state_dir);
-        self.status = None;
-        self.read = Some(Instant::now());
-        self.error = None;
-        self.asked = matches!(action, Action::Start { .. }).then(Instant::now);
-        if let Err(e) = wire::request(state_dir, &Request::new(action, now_unix)) {
-            self.asked = None;
+    /// Leave the ask for the server; `false`, with why shown, when it could
+    /// not be.
+    fn ask(&mut self, state_dir: &Path, action: Action, now_unix: u64) -> bool {
+        let start = matches!(action, Action::Start { .. });
+        let request = Request::new(action, now_unix);
+        if let Err(e) = wire::request(state_dir, &request) {
             self.error = Some(format!("Could not ask the server: {e}"));
+            return false;
         }
+        self.error = None;
+        self.asked = Some(Asked {
+            id: request.id,
+            at: Instant::now(),
+            start,
+        });
+        true
+    }
+
+    /// See whether the server has answered the ask, or not in time.
+    fn answered(&mut self, state_dir: &Path) {
+        let Some(asked) = &self.asked else {
+            return;
+        };
+        let answer = self.status.as_ref().filter(|s| s.request == asked.id);
+        let done = if asked.start {
+            answer.is_some()
+        } else {
+            self.status.is_none() && !wire::is_waiting(state_dir, &asked.id)
+        };
+        if done {
+            self.error = answer.and_then(|s| s.error.clone());
+        } else if asked.at.elapsed() >= ANSWER_WITHIN {
+            self.error = Some("The server did not answer.".into());
+        } else {
+            return;
+        }
+        self.asked = None;
     }
 
     fn draw_off(
@@ -101,17 +136,10 @@ impl BrowserLinkCard {
             )
             .color(crate::theme::muted(ui)),
         );
-        // The answer to an ask, or none in time.
-        if let Some(asked) = self.asked {
-            if let Some(why) = self.status.as_ref().and_then(|s| s.error.clone()) {
-                self.error = Some(why);
-                self.asked = None;
-            } else if asked.elapsed() >= ANSWER_WITHIN {
-                self.error = Some("The server did not answer.".into());
-                self.asked = None;
-            }
-        }
         if !self.open {
+            if self.asked.is_some() {
+                ui.ctx().request_repaint_after(Duration::from_millis(300));
+            }
             if ui.button("Link for a browser…").clicked() {
                 self.open = true;
             }
@@ -251,11 +279,13 @@ impl BrowserLinkCard {
             });
         }
         ui.label(RichText::new(OPEN_TO_ALL).color(crate::theme::muted(ui)));
+        if let Some(error) = &self.error {
+            ui.label(RichText::new(error).color(crate::theme::bad(ui)));
+        }
         ui.horizontal(|ui| {
-            if ui.button(END).clicked() {
+            if ui.button(END).clicked() && self.ask(state_dir, Action::Stop, now_unix) {
                 self.files.clear();
                 self.open = false;
-                self.ask(state_dir, Action::Stop, now_unix);
             }
             let left = status.until_unix.saturating_sub(now_unix);
             ui.label(
@@ -328,7 +358,9 @@ mod tests {
             "{} asks",
             asked.len()
         );
-        let status = Status {
+        // An earlier link's word is not this ask's answer.
+        let mut status = Status {
+            request: "earlier".into(),
             urls: vec!["http://192.0.2.10:1739/abcdefghjk/".into()],
             files: vec![wire::Given {
                 name: "notes.pdf".into(),
@@ -341,6 +373,11 @@ mod tests {
             updated_unix: now,
             error: None,
         };
+        wire::write_status(&dir, &status).unwrap();
+        std::thread::sleep(Duration::from_millis(1100));
+        ui.run_steps(3);
+        assert!(ui.query_by_label(&status.urls[0]).is_none());
+        status.request = asked[0].id.clone();
         wire::write_status(&dir, &status).unwrap();
         std::thread::sleep(Duration::from_millis(1100));
         ui.run_steps(3);

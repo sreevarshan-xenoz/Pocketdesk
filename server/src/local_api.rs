@@ -1531,7 +1531,7 @@ pub fn run_browser_link(
             exit::BAD_ARGUMENTS,
         );
     }
-    if !(link::MIN_MINUTES..=link::MAX_MINUTES).contains(&minutes) {
+    if !stop && !(link::MIN_MINUTES..=link::MAX_MINUTES).contains(&minutes) {
         return say("A link lasts 1 to 120 minutes.", exit::BAD_ARGUMENTS);
     }
     if !pocketdesk_core::local::server::is_running(&dir) {
@@ -1551,15 +1551,16 @@ pub fn run_browser_link(
         }
     };
     let now = pocketdesk_core::local::pin::now_unix();
-    link::clear_status(&dir);
-    if let Err(e) = link::request(&dir, &Request::new(action, now)) {
+    let request = Request::new(action, now);
+    if let Err(e) = link::request(&dir, &request) {
         return say(&format!("Could not ask the server: {e}"), exit::FAILED);
     }
     for _ in 0..100 {
         std::thread::sleep(std::time::Duration::from_millis(100));
-        let Some(status) = link::read_status(&dir) else {
+        let status = link::read_status(&dir);
+        if stop {
             // Ended: the ask was taken, and nothing is on.
-            if stop && link::none_waiting(&dir) {
+            if !link::is_waiting(&dir, &request.id) && status.is_none() {
                 if as_json {
                     print(&versioned(json!({ "on": false })));
                 } else {
@@ -1568,13 +1569,13 @@ pub fn run_browser_link(
                 return exit::DONE;
             }
             continue;
+        }
+        // Until then an earlier link's.
+        let Some(status) = status.filter(|s| s.request == request.id) else {
+            continue;
         };
         if let Some(why) = &status.error {
             return say(why, exit::FAILED);
-        }
-        // Stopping: the last word of the one that is on, before it is taken.
-        if stop {
-            continue;
         }
         if as_json {
             print(&versioned(json!({
