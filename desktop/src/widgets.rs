@@ -182,6 +182,203 @@ const NUMBER_TYPED: &str = "number typed";
 /// The width of a [`number`]'s box: six digits.
 const NUMBER_WIDTH: f32 = 56.0;
 
+/// A setting's row: its `name` at the left with the words under it, and its
+/// control at the right of both ([`beside`], [`switch_beside`]); what else
+/// `add` draws goes below. A line parts it from the row before.
+pub fn setting(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
+    if ui.min_rect().height() > 1.0 {
+        ui.add_space(3.0);
+        let edge = crate::theme::pick(ui, crate::theme::CARD_EDGE);
+        ui.scope(|ui| {
+            ui.visuals_mut().widgets.noninteractive.bg_stroke.color = edge;
+            ui.separator();
+        });
+    }
+    ui.scope(|ui| {
+        let width = ui.available_width() - beside_width(ui) - BESIDE_GAP;
+        ui.horizontal(|ui| {
+            ui.set_max_width(width.max(BESIDE_LEAST));
+            ui.add(egui::Label::new(RichText::new(name).strong()).wrap());
+        });
+        add(ui);
+    });
+}
+
+/// The room between a row's words and its control, and the least the words
+/// are left however wide that is.
+const BESIDE_GAP: f32 = 16.0;
+const BESIDE_LEAST: f32 = 120.0;
+
+fn beside_id(ui: &egui::Ui) -> egui::Id {
+    ui.unique_id().with("beside")
+}
+
+/// How wide the control beside this row's name was drawn last; a switch's
+/// width before there is one.
+fn beside_width(ui: &egui::Ui) -> f32 {
+    ui.data(|d| d.get_temp(beside_id(ui))).unwrap_or(SWITCH.x)
+}
+
+/// A [`setting`]'s control, at the right of its name. First in its row.
+pub fn beside<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let id = beside_id(ui);
+    let known: Option<f32> = ui.data(|d| d.get_temp(id));
+    let title = ui.min_rect();
+    let right = title.left() + ui.available_width();
+    let left = (right - known.unwrap_or(SWITCH.x)).max(title.left());
+    let rect = egui::Rect::from_min_max(
+        egui::pos2(left, title.top()),
+        egui::pos2(right.max(left), title.bottom()),
+    );
+    let mut there = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    there.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    let out = add(&mut there);
+    let drawn = there.min_rect();
+    if known.is_none_or(|w| (w - drawn.width()).abs() > 0.5) {
+        // Its width is known once it is drawn: drawn again, in its place.
+        ui.data_mut(|d| d.insert_temp(id, drawn.width()));
+        ui.ctx()
+            .request_discard("a setting's control has a new width");
+    }
+    // A control taller than the name pushes what follows down.
+    let over = drawn.bottom() - title.bottom();
+    if over > 0.0 {
+        ui.add_space(over);
+    }
+    out
+}
+
+/// The size of a switch.
+const SWITCH: egui::Vec2 = egui::vec2(38.0, 22.0);
+
+/// `words` with a switch at their right, one control over the whole row.
+pub fn switch(ui: &mut egui::Ui, on: &mut bool, words: &str) -> egui::Response {
+    ui.scope(|ui| switch_beside(ui, on, words)).inner
+}
+
+/// A [`setting`]'s switch, at the right of its name and of the `words` that
+/// say what it does. First in its row. To a screen reader it is a checkbox
+/// named by the words.
+pub fn switch_beside(ui: &mut egui::Ui, on: &mut bool, words: &str) -> egui::Response {
+    switch_beside_if(ui, true, on, words)
+}
+
+/// [`switch_beside`], greyed out unless `enabled`.
+pub fn switch_beside_if(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    on: &mut bool,
+    words: &str,
+) -> egui::Response {
+    let title = ui.min_rect();
+    ui.add_enabled_ui(enabled, |ui| draw_switch(ui, title, on, words, words))
+        .inner
+}
+
+/// A [`setting`]'s switch whose `name` says it all: no words under it.
+pub fn switch_alone(ui: &mut egui::Ui, on: &mut bool, name: &str) -> egui::Response {
+    let title = ui.min_rect();
+    draw_switch(ui, title, on, name, "")
+}
+
+/// A switch named `label` at the right of `title` and of the `words` drawn
+/// under it.
+fn draw_switch(
+    ui: &mut egui::Ui,
+    title: egui::Rect,
+    on: &mut bool,
+    label: &str,
+    words: &str,
+) -> egui::Response {
+    let full = ui.available_width();
+    if title.height() > 0.0 {
+        // The words belong to the name: closer to it than one row to another.
+        ui.add_space(-6.0);
+    }
+    let mut shown = words.chars();
+    let shown: String = shown
+        .next()
+        .map(|first| first.to_uppercase().chain(shown).collect())
+        .unwrap_or_default();
+    let text = egui::WidgetText::from(shown).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Wrap),
+        (full - SWITCH.x - BESIDE_GAP).max(BESIDE_LEAST),
+        egui::TextStyle::Body,
+    );
+    let height = text.size().y.max(SWITCH.y - title.height()).max(0.0);
+    let (below, _) = ui.allocate_exact_size(egui::vec2(full, height), egui::Sense::hover());
+    // Nothing above: the words are the row.
+    let row = if title.height() > 0.0 {
+        title.union(below)
+    } else {
+        below
+    };
+    let mut response = ui.interact(row, ui.next_auto_id(), egui::Sense::click());
+    ui.skip_ahead_auto_ids(1);
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let enabled = ui.is_enabled();
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *on, label)
+    });
+    if ui.is_rect_visible(row) {
+        let color = if title.height() > 0.0 {
+            crate::theme::muted(ui)
+        } else {
+            ui.visuals().text_color()
+        };
+        let top = if title.height() > 0.0 {
+            below.top()
+        } else {
+            below.center().y - text.size().y / 2.0
+        };
+        ui.painter()
+            .galley(egui::pos2(below.left(), top), text, color);
+        let track = egui::Rect::from_center_size(
+            egui::pos2(row.right() - SWITCH.x / 2.0, row.center().y),
+            SWITCH,
+        );
+        paint_switch(ui, track, *on, &response);
+    }
+    response
+}
+
+fn paint_switch(ui: &egui::Ui, track: egui::Rect, on: bool, response: &egui::Response) {
+    let how = ui.ctx().animate_bool_responsive(response.id, on);
+    let visuals = ui.style().interact(response);
+    let accent = crate::theme::pick(ui, crate::theme::ACCENT);
+    let round = track.height() / 2.0;
+    let (fill, edge, knob) = if on {
+        (
+            accent,
+            egui::Stroke::NONE,
+            crate::theme::on_chip(ui, accent),
+        )
+    } else {
+        let edge = ui.visuals().widgets.inactive.bg_stroke;
+        (visuals.bg_fill, edge, edge.color)
+    };
+    let painter = ui.painter();
+    painter.rect(track, round, fill, edge, egui::StrokeKind::Inside);
+    let x = egui::lerp((track.left() + round)..=(track.right() - round), how);
+    painter.circle_filled(egui::pos2(x, track.center().y), round - 4.0, knob);
+    if response.has_focus() {
+        painter.rect_stroke(
+            track.expand(2.0),
+            round + 2.0,
+            egui::Stroke::new(crate::theme::FOCUS_WIDTH, accent),
+            egui::StrokeKind::Outside,
+        );
+    }
+}
+
 /// The one button a page is there for, filled with the accent: Start
 /// server, or an empty page's Pair a phone. The others stay grey.
 pub fn primary(ui: &mut egui::Ui, text: &str) -> egui::Response {
@@ -339,5 +536,67 @@ mod tests {
         harness.run();
         assert_eq!(take_ask(&harness.ctx), Some(Ask::StartServer));
         assert_eq!(take_ask(&harness.ctx), None, "once");
+    }
+
+    /// A switch turns over from anywhere on its row, its name's end too,
+    /// and by the keyboard; off, it does not.
+    #[test]
+    fn a_switch_is_its_whole_row() {
+        use egui::accesskit::Toggled;
+        use egui_kittest::kittest::NodeT;
+        let mut harness = egui_kittest::Harness::new_ui_state(
+            |ui, (on, enabled): &mut (bool, bool)| {
+                setting(ui, "Send files later", |ui| {
+                    switch_beside_if(ui, *enabled, on, "a file waits");
+                });
+            },
+            (false, true),
+        );
+        harness.run();
+        let shown = |harness: &egui_kittest::Harness<'_, (bool, bool)>| {
+            harness
+                .get_by_label("a file waits")
+                .accesskit_node()
+                .toggled()
+        };
+        assert_eq!(shown(&harness), Some(Toggled::False));
+        harness.get_by_label("a file waits").click();
+        harness.run();
+        assert!(harness.state().0);
+        assert_eq!(shown(&harness), Some(Toggled::True));
+        harness.get_by_label("a file waits").focus();
+        harness.run();
+        harness.key_press(egui::Key::Space);
+        harness.run();
+        assert!(!harness.state().0, "by the keyboard");
+        harness.state_mut().1 = false;
+        harness.run();
+        harness.get_by_label("a file waits").click();
+        harness.run();
+        assert!(!harness.state().0, "greyed out");
+    }
+
+    /// A row's control ends at the row's right edge, on its name's line.
+    #[test]
+    fn a_control_stands_at_the_right_of_its_name() {
+        let mut harness = egui_kittest::Harness::builder()
+            .with_size(egui::vec2(500.0, 200.0))
+            .build_ui_state(
+                |ui, value: &mut u32| {
+                    // The app's own heights: a name's line is a control's.
+                    crate::theme::install(ui.ctx());
+                    setting(ui, "Turn off after", |ui| {
+                        beside(ui, |ui| number(ui, value, 3..=120, "min"));
+                    });
+                    ui.label("below");
+                },
+                45,
+            );
+        harness.run();
+        let name = harness.get_by_label("Turn off after").rect();
+        let unit = harness.get_by_label("min").rect();
+        assert!((name.center().y - unit.center().y).abs() < 2.0);
+        assert!(unit.right() > 470.0 && unit.right() < 500.0, "{unit:?}");
+        assert!(harness.get_by_label("below").rect().top() >= unit.bottom());
     }
 }

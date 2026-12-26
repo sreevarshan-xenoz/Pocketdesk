@@ -3609,6 +3609,8 @@ impl PocketdeskApp {
                 return;
             }
         };
+        // In a very wide window a switch stays near the words it belongs to.
+        ui.set_max_width(ui.available_width().min(SETTINGS_WIDTH));
         // J2: the rows below are held to the words in the box.
         let search = ui.add(
             crate::widgets::field(&mut self.settings_query)
@@ -3698,64 +3700,70 @@ impl PocketdeskApp {
                 header = header.open(Some(true));
             }
             let extra = |name| crate::settings_view::extra_shown(section_query, section, name);
-            header.show(ui, |ui| {
-                form.show_section(ui, section);
-                match section {
-                    crate::settings_view::Section::Phones => {
-                        if extra(crate::settings_view::EXTRA_SEND_MENU) {
-                            self.send_menu_setting(ui);
-                        }
-                        if extra(crate::settings_view::EXTRA_BROWSER) {
-                            self.browser_setting(ui);
-                        }
-                        if extra(crate::settings_view::EXTRA_TEL) {
-                            self.tel_setting(ui);
-                        }
-                    }
-                    crate::settings_view::Section::Computers
-                        if extra(crate::settings_view::EXTRA_COMPUTERS) =>
-                    {
-                        // UX 2: pairing is on the Pair page.
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(RichText::new(PAIR_ELSEWHERE).weak());
-                            if ui.button(PAIR_A_COMPUTER).clicked() {
-                                crate::widgets::ask(ui.ctx(), crate::widgets::Ask::PairComputer);
+            crate::theme::card(ui, |ui| {
+                header.show_unindented(ui, |ui| {
+                    ui.add_space(6.0);
+                    form.show_section(ui, section);
+                    match section {
+                        crate::settings_view::Section::Phones => {
+                            if extra(crate::settings_view::EXTRA_SEND_MENU) {
+                                self.send_menu_setting(ui);
                             }
-                        });
-                        // Item 4: what a computer that dials this one said.
-                        self.computers
-                            .know_versions(&self.snapshot.devices, self.version_hints());
-                        self.computers.show_list(
-                            ui,
-                            &self.state_dir,
-                            self.snapshot.running,
-                            now_unix(),
-                        );
+                            if extra(crate::settings_view::EXTRA_BROWSER) {
+                                self.browser_setting(ui);
+                            }
+                            if extra(crate::settings_view::EXTRA_TEL) {
+                                self.tel_setting(ui);
+                            }
+                        }
+                        crate::settings_view::Section::Computers
+                            if extra(crate::settings_view::EXTRA_COMPUTERS) =>
+                        {
+                            // UX 2: pairing is on the Pair page.
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(PAIR_ELSEWHERE).weak());
+                                if ui.button(PAIR_A_COMPUTER).clicked() {
+                                    crate::widgets::ask(
+                                        ui.ctx(),
+                                        crate::widgets::Ask::PairComputer,
+                                    );
+                                }
+                            });
+                            // Item 4: what a computer that dials this one said.
+                            self.computers
+                                .know_versions(&self.snapshot.devices, self.version_hints());
+                            self.computers.show_list(
+                                ui,
+                                &self.state_dir,
+                                self.snapshot.running,
+                                now_unix(),
+                            );
+                        }
+                        crate::settings_view::Section::Notifications
+                            if extra(crate::settings_view::EXTRA_MUTED) =>
+                        {
+                            self.muted_apps_setting(ui);
+                        }
+                        crate::settings_view::Section::Wake
+                            if extra(crate::settings_view::EXTRA_WAKE_HELPER) =>
+                        {
+                            self.wake_helper_setting(ui);
+                        }
+                        crate::settings_view::Section::KdeConnect
+                            if extra(crate::settings_view::EXTRA_KDE) =>
+                        {
+                            self.kdeconnect.show(
+                                ui,
+                                &self.state_dir,
+                                self.snapshot.running && compat_on,
+                                now_unix(),
+                            );
+                        }
+                        _ => {}
                     }
-                    crate::settings_view::Section::Notifications
-                        if extra(crate::settings_view::EXTRA_MUTED) =>
-                    {
-                        self.muted_apps_setting(ui);
-                    }
-                    crate::settings_view::Section::Wake
-                        if extra(crate::settings_view::EXTRA_WAKE_HELPER) =>
-                    {
-                        self.wake_helper_setting(ui);
-                    }
-                    crate::settings_view::Section::KdeConnect
-                        if extra(crate::settings_view::EXTRA_KDE) =>
-                    {
-                        self.kdeconnect.show(
-                            ui,
-                            &self.state_dir,
-                            self.snapshot.running && compat_on,
-                            now_unix(),
-                        );
-                    }
-                    _ => {}
-                }
-                ui.add_space(8.0);
+                })
             });
+            ui.add_space(4.0);
         }
         crate::settings_view::set_search(ui.ctx(), "");
         self.settings = Some(Ok(form));
@@ -3846,13 +3854,15 @@ impl PocketdeskApp {
             .clone();
         let installed = registered.is_some();
         let mut on = installed;
-        ui.add_enabled(
-            self.setting_job.is_none(),
-            egui::Checkbox::new(
+        let free = self.setting_job.is_none();
+        crate::widgets::setting(ui, crate::settings_view::EXTRA_BROWSER, |ui| {
+            crate::widgets::switch_beside_if(
+                ui,
+                free,
                 &mut on,
-                "Send from the browser (the Pocketdesk extension, in browser/: page, link or image to the phone)",
-            ),
-        );
+                "with the Pocketdesk extension (in browser/): a page, link or image to the phone",
+            );
+        });
         if let Some(browsers) = &registered {
             ui.label(
                 RichText::new(if browsers.is_empty() {
@@ -3970,8 +3980,7 @@ impl PocketdeskApp {
     /// phone only); removing it here tells it, and it stays removed until
     /// its owner turns that switch off and on again on the phone.
     fn wake_helper_setting(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(8.0);
-        ui.label(RichText::new(crate::settings_view::EXTRA_WAKE_HELPER).strong());
+        crate::widgets::setting(ui, crate::settings_view::EXTRA_WAKE_HELPER, |_| {});
         let held = pocketdesk_core::local::wake_helper::read(&self.state_dir).helper;
         let Some(helper) = held else {
             ui.label(
@@ -4008,13 +4017,15 @@ impl PocketdeskApp {
             .tel_registered
             .get_or_insert_with(|| config.join("tel_handler.json").exists());
         let mut on = installed;
-        ui.add_enabled(
-            self.setting_job.is_none(),
-            egui::Checkbox::new(
+        let free = self.setting_job.is_none();
+        crate::widgets::setting(ui, crate::settings_view::EXTRA_TEL, |ui| {
+            crate::widgets::switch_beside_if(
+                ui,
+                free,
                 &mut on,
-                "Open phone numbers on the phone (tel: links open its dialer)",
-            ),
-        );
+                "a tel: link opens the phone's dialer",
+            );
+        });
         if installed && cfg!(windows) {
             ui.label(
                 RichText::new("Pick Pocketdesk when Windows asks which app opens a phone number, or in Settings, Apps, Default apps.")
@@ -4058,7 +4069,6 @@ impl PocketdeskApp {
     /// Nautilus, Nemo and Dolphin menus.
     fn send_menu_setting(&mut self, ui: &mut egui::Ui) {
         use pocketdesk_core::local::send_menu;
-        ui.add_space(8.0);
         let Ok(data) = send_menu::data_dir() else {
             return;
         };
@@ -4067,13 +4077,15 @@ impl PocketdeskApp {
             .send_menu_installed
             .get_or_insert_with(|| send_menu::installed_in(&data));
         let mut on = installed;
-        ui.add_enabled(
-            self.setting_job.is_none(),
-            egui::Checkbox::new(
+        let free = self.setting_job.is_none();
+        crate::widgets::setting(ui, crate::settings_view::EXTRA_SEND_MENU, |ui| {
+            crate::widgets::switch_beside_if(
+                ui,
+                free,
                 &mut on,
-                "\"Send to phone\" in the file manager (sends to the connected phone)",
-            ),
-        );
+                "\"Send to phone\" in the file manager's menu sends to the connected phone",
+            );
+        });
         if on == installed {
             return;
         }
@@ -4263,8 +4275,7 @@ impl PocketdeskApp {
 
     /// Settings' "Muted apps" (K2b): each with Unmute.
     fn muted_apps_setting(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(8.0);
-        ui.label(RichText::new(crate::settings_view::EXTRA_MUTED).strong());
+        crate::widgets::setting(ui, crate::settings_view::EXTRA_MUTED, |_| {});
         // A file that does not parse says so (K2b review: it read as none,
         // and each mute then failed with no word why).
         let muted = match pocketdesk_core::local::muted_apps::load(&self.state_dir) {
@@ -5345,6 +5356,9 @@ impl eframe::App for PocketdeskApp {
             .show(ui.ctx(), &self.state_dir, now_unix());
     }
 }
+
+/// The widest Settings' rows are drawn.
+const SETTINGS_WIDTH: f32 = 900.0;
 
 /// The room round the list of pages.
 const NAV_MARGIN: egui::Margin = egui::Margin::symmetric(10, 10);

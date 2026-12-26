@@ -1469,22 +1469,32 @@ impl SettingsForm {
         match section {
             Section::Connection => {
                 row(ui, "control_port", |ui| {
-                    crate::widgets::number(ui, &mut e.control_port, 1..=65535, "");
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.control_port, 1..=65535, "");
+                    });
                 });
                 row(ui, "streaming_port", |ui| {
-                    crate::widgets::number(ui, &mut e.streaming_port, 1..=65535, "");
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.streaming_port, 1..=65535, "");
+                    });
                 });
                 row(ui, "pairing_required", |ui| {
-                    ui.checkbox(&mut e.pairing_required, "only paired phones may connect");
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.pairing_required,
+                        "only paired phones may connect",
+                    );
                 });
                 row(ui, "lan_discovery", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.lan_discovery,
                         "phones on the same network list this computer",
                     );
                 });
                 row(ui, "internet_path", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.internet_path,
                         "phones away from home and your other computers reach this computer",
                     );
@@ -1496,10 +1506,11 @@ impl SettingsForm {
                 // GNOME and KDE only: nothing to remember elsewhere.
                 if drawn_here("remember_screen_grant") {
                     row(ui, "remember_screen_grant", |ui| {
-                        ui.checkbox(
-                        &mut e.remember_screen_grant,
-                        "after you allow screen sharing once, sessions start with no one at this computer",
-                    );
+                        crate::widgets::switch_beside(
+                            ui,
+                            &mut e.remember_screen_grant,
+                            "after you allow screen sharing once, sessions start with no one at this computer",
+                        );
                         note(
                             ui,
                             "GNOME and KDE: their screen-sharing dialog asks once, then sessions start without it until you revoke it in the desktop's own privacy settings, or Forget it here. Every session still needs a paired phone and its permissions.",
@@ -1523,7 +1534,8 @@ impl SettingsForm {
                 // GNOME only: mutter's own D-Bus API, with no dialog.
                 if drawn_here("gnome_unattended") {
                     row(ui, "gnome_unattended", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.gnome_unattended,
                             "start the screen and input with no dialog at this computer",
                         );
@@ -1536,7 +1548,8 @@ impl SettingsForm {
                 // Linux and Windows: this computer's own Wi-Fi for one phone.
                 if drawn_here("direct_link") {
                     row(ui, "direct_link", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.direct_link,
                             "show \"Make a direct link\" on the Pair page",
                         );
@@ -1555,24 +1568,33 @@ impl SettingsForm {
                             "5" => "5 GHz",
                             _ => "Automatic (2.4 GHz)",
                         };
-                        egui::ComboBox::from_id_salt("direct-link-band")
-                            .selected_text(label(&e.direct_link_band))
-                            .show_ui(ui, |ui| {
-                                for setting in ["auto", "2.4", "5"] {
-                                    ui.selectable_value(
-                                        &mut e.direct_link_band,
-                                        setting.to_string(),
-                                        label(setting),
-                                    );
-                                }
-                            });
+                        crate::widgets::beside(ui, |ui| {
+                            egui::ComboBox::from_id_salt("direct-link-band")
+                                .selected_text(label(&e.direct_link_band))
+                                .show_ui(ui, |ui| {
+                                    for setting in ["auto", "2.4", "5"] {
+                                        ui.selectable_value(
+                                            &mut e.direct_link_band,
+                                            setting.to_string(),
+                                            label(setting),
+                                        );
+                                    }
+                                });
+                        });
                         note(
                             ui,
                             "2.4 GHz is joined by every phone; 5 GHz is faster where the card allows a hotspot on it. A card that keeps one channel for both connections uses its connection's band.",
                         );
                     });
                     row(ui, "direct_link_idle_minutes", |ui| {
-                        crate::widgets::number(ui, &mut e.direct_link_idle_minutes, 1..=120, "min");
+                        crate::widgets::beside(ui, |ui| {
+                            crate::widgets::number(
+                                ui,
+                                &mut e.direct_link_idle_minutes,
+                                1..=120,
+                                "min",
+                            );
+                        });
                         note(
                             ui,
                             "A direct link turns itself off after this long with no phone using it (a phone has this long to scan and join).",
@@ -1580,7 +1602,8 @@ impl SettingsForm {
                     });
                 }
                 row(ui, "internet_files", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.internet_files,
                         "move files with a phone linked from away",
                     );
@@ -1590,7 +1613,7 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "bluetooth_fallback", |ui| {
-                    ui.checkbox(&mut e.bluetooth_fallback, BLUETOOTH_SWITCH);
+                    crate::widgets::switch_beside(ui, &mut e.bluetooth_fallback, BLUETOOTH_SWITCH);
                     if let Some(line) = &bluetooth {
                         ui.label(line);
                     }
@@ -1606,7 +1629,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "keep_file_dates", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.keep_file_dates,
                         "files keep the date they were last changed",
                     );
@@ -1616,7 +1640,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "send_later", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.send_later,
                         "a file for a phone or computer that is away waits for it",
                     );
@@ -1626,7 +1651,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "recent_files", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.recent_files,
                         "the phone's Files opens with the files last worked with here",
                     );
@@ -1636,17 +1662,19 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "transfer_keep_hours", |ui| {
-                    egui::ComboBox::from_id_salt("transfer-keep")
-                        .selected_text(keep_label(e.transfer_keep_hours))
-                        .show_ui(ui, |ui| {
-                            for hours in [0, 1, 24] {
-                                ui.selectable_value(
-                                    &mut e.transfer_keep_hours,
-                                    hours,
-                                    keep_label(hours),
-                                );
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("transfer-keep")
+                            .selected_text(keep_label(e.transfer_keep_hours))
+                            .show_ui(ui, |ui| {
+                                for hours in [0, 1, 24] {
+                                    ui.selectable_value(
+                                        &mut e.transfer_keep_hours,
+                                        hours,
+                                        keep_label(hours),
+                                    );
+                                }
+                            });
+                    });
                     note(
                         ui,
                         "A file from a phone that stops part way is kept this long, so the phone's retry continues it.",
@@ -1655,18 +1683,20 @@ impl SettingsForm {
             }
             Section::Phones => {
                 row(ui, "video_quality", |ui| {
-                    egui::ComboBox::from_id_salt("quality")
-                        .selected_text(quality_label(&e.video_quality))
-                        .show_ui(ui, |ui| {
-                            for preset in [
-                                VideoQualityPreset::Low,
-                                VideoQualityPreset::Balanced,
-                                VideoQualityPreset::High,
-                            ] {
-                                let label = quality_label(&preset);
-                                ui.selectable_value(&mut e.video_quality, preset, label);
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("quality")
+                            .selected_text(quality_label(&e.video_quality))
+                            .show_ui(ui, |ui| {
+                                for preset in [
+                                    VideoQualityPreset::Low,
+                                    VideoQualityPreset::Balanced,
+                                    VideoQualityPreset::High,
+                                ] {
+                                    let label = quality_label(&preset);
+                                    ui.selectable_value(&mut e.video_quality, preset, label);
+                                }
+                            });
+                    });
                     // What each means, since the phone's Quality caps the
                     // bitrate at the computer's resolution (U5 review).
                     note(
@@ -1676,16 +1706,22 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "allow_hevc", |ui| {
-                    ui.checkbox(&mut e.allow_hevc, "use it with phones that can decode it");
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.allow_hevc,
+                        "use it with phones that can decode it",
+                    );
                 });
                 row(ui, "slow_link_frame_rate", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.slow_link_frame_rate,
                         "lower the frame rate to keep the picture moving",
                     );
                 });
                 row(ui, "smooth_keyframes", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.smooth_keyframes,
                         "no whole picture every two seconds: fewer hitches in the video",
                     )
@@ -1699,7 +1735,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "capture_copy", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.capture_copy,
                         "copy the screen through memory instead of the graphics card",
                     )
@@ -1713,17 +1750,22 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "nvenc_through_ffmpeg", |ui| {
-                    ui.checkbox(&mut e.nvenc_through_ffmpeg, "run it through ffmpeg.exe")
-                        .on_hover_text(
-                            "With an NVIDIA graphics card the video is encoded inside Pocketdesk: \
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.nvenc_through_ffmpeg,
+                        "run it through ffmpeg.exe",
+                    )
+                    .on_hover_text(
+                        "With an NVIDIA graphics card the video is encoded inside Pocketdesk: \
                              a lost picture is replaced at once and the quality changes without \
                              a pause. Turn this on to run it through ffmpeg.exe as before, if \
                              the picture ever misbehaves with your driver. Read when the server \
                              starts.",
-                        );
+                    );
                 });
                 row(ui, "laser_pointer", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.laser_pointer,
                         "the air mouse in a phone's Remote can show a red dot here",
                     )
@@ -1735,31 +1777,36 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "input_control", |ui| {
-                    egui::ComboBox::from_id_salt("input-control")
-                        .selected_text(input_control_label(e.input_control))
-                        .show_ui(ui, |ui| {
-                            for mode in [InputControlMode::One, InputControlMode::Shared] {
-                                ui.selectable_value(
-                                    &mut e.input_control,
-                                    mode,
-                                    input_control_label(mode),
-                                );
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("input-control")
+                            .selected_text(input_control_label(e.input_control))
+                            .show_ui(ui, |ui| {
+                                for mode in [InputControlMode::One, InputControlMode::Shared] {
+                                    ui.selectable_value(
+                                        &mut e.input_control,
+                                        mode,
+                                        input_control_label(mode),
+                                    );
+                                }
+                            });
+                    });
                 });
                 row(ui, "input_idle_secs", |ui| {
                     let one = e.input_control == InputControlMode::One;
-                    ui.add_enabled_ui(one, |ui| {
-                        crate::widgets::number(
-                            ui,
-                            &mut e.input_idle_secs,
-                            3..=120,
-                            "s without input",
-                        );
+                    crate::widgets::beside(ui, |ui| {
+                        ui.add_enabled_ui(one, |ui| {
+                            crate::widgets::number(
+                                ui,
+                                &mut e.input_idle_secs,
+                                3..=120,
+                                "s without input",
+                            );
+                        });
                     });
                 });
                 row(ui, "clipboard_push", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.clipboard_push,
                         "send what I copy to connected phones (those with \"Share the clipboard\" on in Devices)",
                     );
@@ -1802,12 +1849,11 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "clipboard_images", |ui| {
-                    ui.add_enabled(
+                    crate::widgets::switch_beside_if(
+                        ui,
                         e.clipboard_push,
-                        egui::Checkbox::new(
-                            &mut e.clipboard_images,
-                            "send an image I copy too, for the phone to fetch",
-                        ),
+                        &mut e.clipboard_images,
+                        "send an image I copy too, for the phone to fetch",
                     );
                     note(
                         ui,
@@ -1815,7 +1861,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "received_images_clipboard", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.received_images_clipboard,
                         "put an image sent here on the clipboard too",
                     );
@@ -1825,12 +1872,14 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "clipboard_history", |ui| {
-                    crate::widgets::number(
-                        ui,
-                        &mut e.clipboard_history,
-                        0..=pocketdesk_core::local::clip_history::MAX_ENTRIES,
-                        "texts",
-                    );
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(
+                            ui,
+                            &mut e.clipboard_history,
+                            0..=pocketdesk_core::local::clip_history::MAX_ENTRIES,
+                            "texts",
+                        );
+                    });
                     note(
                         ui,
                         "The last texts that crossed between this computer and its phones, either way, kept on this computer for the Clipboard page; 0 keeps none, and emptying it there or here forgets them.",
@@ -1840,11 +1889,13 @@ impl SettingsForm {
                 // registers the key (H3 review).
                 if drawn_here("clipboard_hotkey") {
                     row(ui, "clipboard_hotkey", |ui| {
-                        ui.add(
-                            crate::widgets::field(&mut e.clipboard_hotkey)
-                                .hint_text("win+shift+c")
-                                .desired_width(140.0),
-                        );
+                        crate::widgets::beside(ui, |ui| {
+                            ui.add(
+                                crate::widgets::field(&mut e.clipboard_hotkey)
+                                    .hint_text("win+shift+c")
+                                    .desired_width(140.0),
+                            );
+                        });
                         let text = e.clipboard_hotkey.trim();
                         // What the tray program made of it (H3 review).
                         let status = pocketdesk_core::local::paths::state_dir()
@@ -1872,11 +1923,13 @@ impl SettingsForm {
                 // N9: M4's typing window, from anywhere, where H3's is.
                 if drawn_here("typing_hotkey") {
                     row(ui, "typing_hotkey", |ui| {
-                        ui.add(
-                            crate::widgets::field(&mut e.typing_hotkey)
-                                .hint_text("win+shift+t")
-                                .desired_width(140.0),
-                        );
+                        crate::widgets::beside(ui, |ui| {
+                            ui.add(
+                                crate::widgets::field(&mut e.typing_hotkey)
+                                    .hint_text("win+shift+t")
+                                    .desired_width(140.0),
+                            );
+                        });
                         let text = e.typing_hotkey.trim();
                         // N9 review: one combination cannot do both.
                         if !text.is_empty() && text.eq_ignore_ascii_case(e.clipboard_hotkey.trim())
@@ -1918,11 +1971,13 @@ impl SettingsForm {
                 }
                 if drawn_here("window_hotkey") {
                     row(ui, "window_hotkey", |ui| {
-                        ui.add(
-                            crate::widgets::field(&mut e.window_hotkey)
-                                .hint_text("win+shift+w")
-                                .desired_width(140.0),
-                        );
+                        crate::widgets::beside(ui, |ui| {
+                            ui.add(
+                                crate::widgets::field(&mut e.window_hotkey)
+                                    .hint_text("win+shift+w")
+                                    .desired_width(140.0),
+                            );
+                        });
                         let text = e.window_hotkey.trim();
                         let same = |other: &str| text.eq_ignore_ascii_case(other.trim());
                         if !text.is_empty() && (same(&e.clipboard_hotkey) || same(&e.typing_hotkey))
@@ -1963,7 +2018,8 @@ impl SettingsForm {
                     });
                 }
                 row(ui, "phone_terminal", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_terminal,
                         "a phone allowed to run commands may open a terminal here",
                     );
@@ -1973,7 +2029,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "browser_link", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.browser_link,
                         "offer a link that any browser on this network opens",
                     );
@@ -1983,10 +2040,13 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "browser_link_minutes", |ui| {
-                    crate::widgets::number(ui, &mut e.browser_link_minutes, 1..=120, "min");
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.browser_link_minutes, 1..=120, "min");
+                    });
                 });
                 row(ui, "quick_share", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.quick_share,
                         "take files sent with Google's Quick Share",
                     );
@@ -1996,7 +2056,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "presenter_view", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.presenter_view,
                         "show a phone the slide and notes of the slideshow here",
                     );
@@ -2012,7 +2073,8 @@ impl SettingsForm {
                 // Windows, and Linux through MPRIS (N10).
                 if drawn_here("phone_media_controls") {
                     row(ui, "phone_media_controls", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_media_controls,
                             if cfg!(windows) {
                                 "show a phone's player in the volume flyout, with its buttons"
@@ -2031,7 +2093,8 @@ impl SettingsForm {
                     });
                 }
                 row(ui, "phone_drive", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_drive,
                         "open the folders a phone shares in the file manager",
                     );
@@ -2042,7 +2105,8 @@ impl SettingsForm {
                 });
                 // N6: into the folders the phone marks, never over a file.
                 row(ui, "phone_drive_write", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_drive_write,
                         "let files and folders copied onto the drive go to the phone",
                     );
@@ -2055,7 +2119,9 @@ impl SettingsForm {
                 // row stayed Windows-only after it).
                 if drawn_here("away_lock_minutes") {
                     row(ui, "away_lock_minutes", |ui| {
-                        crate::widgets::number(ui, &mut e.away_lock_minutes, 2..=60, "min");
+                        crate::widgets::beside(ui, |ui| {
+                            crate::widgets::number(ui, &mut e.away_lock_minutes, 2..=60, "min");
+                        });
                         note(
                             ui,
                             "How long a phone with \"Lock this computer when it leaves\" on (Devices) must be gone, with nobody at the keyboard or mouse, before this computer locks. A sleeping phone can drop its link, so it can lock while you read.",
@@ -2074,7 +2140,8 @@ impl SettingsForm {
                 let approve = &mut self.approve;
                 let phones = &self.phones;
                 row(ui, "phone_approves", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_approves,
                         "approve sudo and administrator prompts on my phone",
                     );
@@ -2088,7 +2155,8 @@ impl SettingsForm {
                 });
                 if e.phone_approves {
                     row(ui, "phone_approves_lock_screen", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_approves_lock_screen,
                             "unlock the lock screen from the phone (hyprlock, swaylock, KDE, gtklock)",
                         );
@@ -2098,7 +2166,8 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "phone_approves_polkit", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_approves_polkit,
                             "approve polkit's administrator prompts from the phone",
                         );
@@ -2108,7 +2177,8 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "phone_approves_local_only", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_approves_local_only,
                             "refuse requests from an ssh session",
                         );
@@ -2118,7 +2188,14 @@ impl SettingsForm {
                         );
                     });
                     row(ui, "phone_approves_timeout_secs", |ui| {
-                        crate::widgets::number(ui, &mut e.phone_approves_timeout_secs, 5..=60, "s");
+                        crate::widgets::beside(ui, |ui| {
+                            crate::widgets::number(
+                                ui,
+                                &mut e.phone_approves_timeout_secs,
+                                5..=60,
+                                "s",
+                            );
+                        });
                         note(
                             ui,
                             "How long a request waits for the phone before the password prompt.",
@@ -2126,7 +2203,8 @@ impl SettingsForm {
                     });
                 }
                 row(ui, "open_links", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.open_links,
                         "open in the browser (off: show as a notification)",
                     );
@@ -2162,13 +2240,15 @@ impl SettingsForm {
                     }
                 });
                 row(ui, "share_state", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.share_state,
                         "phones may see this computer's CPU, memory, disks, battery and uptime",
                     );
                 });
                 row(ui, "phone_battery_alerts", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_battery_alerts,
                         "a notification when a phone runs low",
                     );
@@ -2178,13 +2258,15 @@ impl SettingsForm {
                         0 => "Off".to_string(),
                         level => format!("{level} %"),
                     };
-                    egui::ComboBox::from_id_salt("charged_alert")
-                        .selected_text(label(e.charged_alert))
-                        .show_ui(ui, |ui| {
-                            for level in [0, 80, 90, 100] {
-                                ui.selectable_value(&mut e.charged_alert, level, label(level));
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("charged_alert")
+                            .selected_text(label(e.charged_alert))
+                            .show_ui(ui, |ui| {
+                                for level in [0, 80, 90, 100] {
+                                    ui.selectable_value(&mut e.charged_alert, level, label(level));
+                                }
+                            });
+                    });
                     note(
                         ui,
                         "One notification each time a phone charging reaches it, again once it is unplugged or 5 % under. A phone that stops itself at 80 % (Android's own charging limit) never reaches 100.",
@@ -2192,7 +2274,8 @@ impl SettingsForm {
                 });
                 // N9: the phone nearly full, which L9 reports.
                 row(ui, "phone_storage_alerts", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_storage_alerts,
                         "a notification when a phone is nearly full",
                     );
@@ -2202,14 +2285,16 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "virtual_screens", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.virtual_screens,
                         "a phone, or a computer's screen window, with Input can add a screen (Sway, Hyprland): a phone's of its own shape, a window's of its own size",
                     );
                 });
                 // BF2: a still of the screen on a phone's Home.
                 row(ui, "peek", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.peek,
                         "a phone with the Peek permission can see this screen as one still",
                     );
@@ -2251,7 +2336,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "kept_folders", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.kept_folders,
                         "your phones may keep folders here, on their own",
                     );
@@ -2291,14 +2377,17 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "kept_folders_cap_gb", |ui| {
-                    crate::widgets::number(ui, &mut e.kept_folders_cap_gb, 0..=100_000, "GB");
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.kept_folders_cap_gb, 0..=100_000, "GB");
+                    });
                     note(
                         ui,
                         "All kept folders together. A file that would pass it is refused and the Files page says so; 0 means no limit.",
                     );
                 });
                 row(ui, "kept_folders_allow_delete", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.kept_folders_allow_delete,
                         "a phone that mirrors deletions may delete here what it deleted",
                     );
@@ -2336,7 +2425,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "cast_control", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.cast_control,
                         "tap, drag, scroll and type on a phone in the window showing its screen",
                     );
@@ -2346,7 +2436,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "phone_apps_page", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_apps_page,
                         "list the Phone apps page, to open a phone's apps from here",
                     );
@@ -2356,7 +2447,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "phone_apps_pin", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_apps_pin,
                         "right-click a phone app to pin it to Start (Windows) or the applications menu (Linux)",
                     );
@@ -2366,7 +2458,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "phone_drop_share", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_drop_share,
                         "a file dropped on a phone's screen window is also shared into the app in front there, when it takes that file",
                     );
@@ -2376,7 +2469,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "phone_app_windows", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_app_windows,
                         "open a phone's app in a window of its own, several at once, when the phone offers it",
                     );
@@ -2386,7 +2480,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "phone_app_keymaps", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_app_keymaps,
                         "play a phone's game from this computer's keyboard and mouse, in its app window",
                     );
@@ -2414,7 +2509,8 @@ impl SettingsForm {
                 // F6 part 2: a PipeWire camera, so Linux only.
                 if cfg!(target_os = "linux") {
                     row(ui, "phone_camera", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_camera,
                             "a phone can be this computer's camera, for video calls, OBS and the browser",
                         );
@@ -2425,30 +2521,36 @@ impl SettingsForm {
                     });
                     if e.phone_camera {
                         row(ui, "phone_camera_lens", |ui| {
-                            for (lens, label) in [("back", "Back"), ("front", "Front")] {
-                                let picked = e.phone_camera_lens.eq_ignore_ascii_case(lens);
-                                if ui.radio(picked, label).clicked() {
-                                    e.phone_camera_lens = lens.to_string();
+                            crate::widgets::beside(ui, |ui| {
+                                for (lens, label) in [("back", "Back"), ("front", "Front")] {
+                                    let picked = e.phone_camera_lens.eq_ignore_ascii_case(lens);
+                                    if ui.radio(picked, label).clicked() {
+                                        e.phone_camera_lens = lens.to_string();
+                                    }
                                 }
-                            }
+                            });
                         });
                         row(ui, "phone_camera_height", |ui| {
-                            for height in pocketdesk_core::protocol::phone_camera::HEIGHTS {
-                                ui.radio_value(
-                                    &mut e.phone_camera_height,
-                                    u32::from(height),
-                                    format!("{height}p"),
-                                );
-                            }
+                            crate::widgets::beside(ui, |ui| {
+                                for height in pocketdesk_core::protocol::phone_camera::HEIGHTS {
+                                    ui.radio_value(
+                                        &mut e.phone_camera_height,
+                                        u32::from(height),
+                                        format!("{height}p"),
+                                    );
+                                }
+                            });
                         });
                         row(ui, "phone_camera_fps", |ui| {
-                            for fps in pocketdesk_core::protocol::phone_camera::FRAME_RATES {
-                                ui.radio_value(
-                                    &mut e.phone_camera_fps,
-                                    u32::from(fps),
-                                    format!("{fps} a second"),
-                                );
-                            }
+                            crate::widgets::beside(ui, |ui| {
+                                for fps in pocketdesk_core::protocol::phone_camera::FRAME_RATES {
+                                    ui.radio_value(
+                                        &mut e.phone_camera_fps,
+                                        u32::from(fps),
+                                        format!("{fps} a second"),
+                                    );
+                                }
+                            });
                             note(
                                 ui,
                                 "What the phone is asked for; it takes the nearest its camera offers.",
@@ -2460,7 +2562,8 @@ impl SettingsForm {
                 if drawn_here("phone_location") {
                     let phones = &self.phones;
                     row(ui, "phone_location", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.phone_location,
                             "give this computer's apps my phone's location, through GeoClue (weather, night light, time zone, maps)",
                         );
@@ -2471,13 +2574,17 @@ impl SettingsForm {
                     });
                     if e.phone_location {
                         row(ui, "phone_location_precision", |ui| {
-                            for (name, label) in [("city", "City (about 1 km)"), ("exact", "Exact")]
-                            {
-                                let picked = e.phone_location_precision.eq_ignore_ascii_case(name);
-                                if ui.radio(picked, label).clicked() {
-                                    e.phone_location_precision = name.to_string();
+                            crate::widgets::beside(ui, |ui| {
+                                for (name, label) in
+                                    [("city", "City (about 1 km)"), ("exact", "Exact")]
+                                {
+                                    let picked =
+                                        e.phone_location_precision.eq_ignore_ascii_case(name);
+                                    if ui.radio(picked, label).clicked() {
+                                        e.phone_location_precision = name.to_string();
+                                    }
                                 }
-                            }
+                            });
                             note(
                                 ui,
                                 "City rounds the place to about a kilometre before it leaves the phone. Exact needs the phone's \u{201c}Exact location\u{201d} on as well; without it the phone still gives the city.",
@@ -2500,7 +2607,8 @@ impl SettingsForm {
                 // T7: Linux makes the controller; Windows has the keys only.
                 if !cfg!(windows) {
                     row(ui, "gamepad_controller", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.gamepad_controller,
                             "games see the phone's gamepad as a controller",
                         );
@@ -2512,7 +2620,8 @@ impl SettingsForm {
                 }
                 // Item 4: which device to update, beside its release.
                 row(ui, "version_hints", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.version_hints,
                         "say which to update when a phone or computer runs another Pocketdesk release than this one",
                     );
@@ -2530,22 +2639,26 @@ impl SettingsForm {
             }
             Section::Notifications => {
                 row(ui, "phone_notifications", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_notifications,
                         "show the notifications phones and KDE Connect devices share",
                     );
                 });
                 row(ui, "notifications_per_minute", |ui| {
-                    crate::widgets::number(
-                        ui,
-                        &mut e.notifications_per_minute,
-                        1..=600,
-                        "a minute",
-                    );
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(
+                            ui,
+                            &mut e.notifications_per_minute,
+                            1..=600,
+                            "a minute",
+                        );
+                    });
                 });
                 // P3: phones' notifications held at times of the owner's.
                 row(ui, "quiet_hours", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.quiet_hours,
                         "hold phones' notifications and texts at these times",
                     );
@@ -2586,7 +2699,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "quiet_presenting", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.quiet_presenting,
                         if cfg!(windows) {
                             "hold phones' notifications and texts while Windows says this computer is presenting or runs something in full screen"
@@ -2626,7 +2740,8 @@ impl SettingsForm {
                 });
                 // P5: a phone's ringing alarm, rung here.
                 row(ui, "phone_alarms", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_alarms,
                         "a phone's ringing alarm or finished timer rings here too",
                     );
@@ -2636,7 +2751,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "toast_answers", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.toast_answers,
                         "a phone notification you may answer shows its buttons and a reply box",
                     );
@@ -2647,7 +2763,8 @@ impl SettingsForm {
                 });
                 // N7: for phones that toast only on the computer in use.
                 row(ui, "tell_in_use", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.tell_in_use,
                         "a phone may ask whether someone uses this computer's keyboard or mouse",
                     );
@@ -2657,7 +2774,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "notification_pictures", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.notification_pictures,
                         "a phone notification shows its app's icon, and its picture when the phone sends one",
                     );
@@ -2667,7 +2785,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "clear_on_phone", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.clear_on_phone,
                         "a phone notification closed here is cleared on the phone",
                     );
@@ -2678,7 +2797,8 @@ impl SettingsForm {
                 });
                 // N4: a phone's progress and timers, one card each.
                 row(ui, "phone_live_updates", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.phone_live_updates,
                         "a phone's ongoing updates show as one card that updates in place",
                     );
@@ -2688,21 +2808,29 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "sms_notify", |ui| {
-                    ui.checkbox(&mut e.sms_notify, "a notification for each text");
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.sms_notify,
+                        "a notification for each text",
+                    );
                 });
                 row(ui, "sms_names", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.sms_names,
                         "keep the contact names phones send with texts (off forgets those kept, when the server restarts)",
                     );
                 });
                 row(ui, "sms_keep", |ui| {
-                    crate::widgets::number(ui, &mut e.sms_keep, 50..=100_000, "texts");
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.sms_keep, 50..=100_000, "texts");
+                    });
                 });
             }
             Section::Wake => {
                 row(ui, "wake_announce", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.wake_announce,
                         "tell paired phones how to wake this computer",
                     );
@@ -2725,7 +2853,9 @@ impl SettingsForm {
                 });
                 row(ui, "wake_port", |ui| {
                     let unit = if e.wake_port == 0 { "none" } else { "" };
-                    crate::widgets::number(ui, &mut e.wake_port, 0..=65535, unit);
+                    crate::widgets::beside(ui, |ui| {
+                        crate::widgets::number(ui, &mut e.wake_port, 0..=65535, unit);
+                    });
                     note(
                         ui,
                         "To wake it from outside, forward this UDP port on the router to this computer's address. \
@@ -2736,17 +2866,18 @@ impl SettingsForm {
             }
             Section::Automation => {
                 row(ui, "events", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.events,
                         "keep a log of what happens, for scripts and hooks",
                     );
                     let mut full = e.events_detail == EventsDetail::Full;
-                    if ui
-                        .checkbox(
-                            &mut full,
-                            "details in events: notification and text content, file names, whole links",
-                        )
-                        .changed()
+                    if crate::widgets::switch(
+                        ui,
+                        &mut full,
+                        "details in events: notification and text content, file names, whole links",
+                    )
+                    .changed()
                     {
                         e.events_detail = if full {
                             EventsDetail::Full
@@ -2839,7 +2970,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "deck_enabled", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.deck_enabled,
                         "phones may show and press the buttons below",
                     );
@@ -3030,7 +3162,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "home_assistant", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.home_assistant,
                         "publish this computer, its phones and its tasks through an MQTT broker",
                     );
@@ -3076,14 +3209,15 @@ impl SettingsForm {
             }
             Section::Computers => {
                 row(ui, "computer_clipboard", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_clipboard,
                         "share what I copy with my other paired computers, both ways (turn it on on each)",
                     );
                 });
                 // Pair a computer nearby: its ask shows a code here.
                 row(ui, "nearby_pairing", |ui| {
-                    ui.checkbox(&mut e.nearby_pairing, name("nearby_pairing"));
+                    crate::widgets::switch_alone(ui, &mut e.nearby_pairing, name("nearby_pairing"));
                     note(
                         ui,
                         "Their ask shows a matching code; only your Accept pairs.",
@@ -3091,7 +3225,7 @@ impl SettingsForm {
                 });
                 // Remote revoke: an owner device lists and removes others.
                 row(ui, "remote_revoke", |ui| {
-                    ui.checkbox(&mut e.remote_revoke, name("remote_revoke"));
+                    crate::widgets::switch_alone(ui, &mut e.remote_revoke, name("remote_revoke"));
                     note(
                         ui,
                         "Your own phone and computers paired both ways may list this computer's devices and remove a lost one. Off: only Devices → Unpair here removes one.",
@@ -3100,7 +3234,8 @@ impl SettingsForm {
                 // Ecosystem phase 4: a computer paired both ways introduces
                 // the owner's phone here.
                 row(ui, "computer_introductions", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_introductions,
                         name("computer_introductions"),
                     );
@@ -3113,7 +3248,7 @@ impl SettingsForm {
                 // moves one of this computer's windows onto a hidden screen
                 // and shows it there.
                 row(ui, "lend_windows", |ui| {
-                    ui.checkbox(&mut e.lend_windows, name("lend_windows"));
+                    crate::widgets::switch_alone(ui, &mut e.lend_windows, name("lend_windows"));
                     note(
                         ui,
                         "A computer of yours paired both ways, with Input allowed, can see which windows are open here (their titles too) and move one of them (Sway, Hyprland) to a hidden screen of its own size and show it there. The program keeps running here; the window leaves your screen until it is returned, the other computer goes away, the window is closed or this server stops. On GNOME the window stays where it is (it needs \u{201c}Unattended on GNOME\u{201d} on, and GNOME Shell must give a program its window list, which a stock one does not: install the Pocketdesk GNOME Shell extension, which does nothing until you install and enable it). With the extension the other computer can click and type into that window alone; without it, it only looks at it. On Windows no window moves: it stays where it is on your screen, is brought to the front and used with this computer\u{2019}s own pointer and keyboard by the other computer, may be resized to the window that shows it (not if it is maximised), and is put back as it was when it is returned. Turning this off puts every window lent back at once, and nothing is listed or lent.",
@@ -3122,7 +3257,8 @@ impl SettingsForm {
                 // The window handoff's resize: a borrowed window here takes the
                 // size of its window.
                 row(ui, "borrowed_window_follows_size", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.borrowed_window_follows_size,
                         name("borrowed_window_follows_size"),
                     );
@@ -3135,7 +3271,11 @@ impl SettingsForm {
                 // shared keyboard and mouse crosses goes to the other computer.
                 if drawn_here("drag_windows_across") {
                     row(ui, "drag_windows_across", |ui| {
-                        ui.checkbox(&mut e.drag_windows_across, name("drag_windows_across"));
+                        crate::widgets::switch_alone(
+                            ui,
+                            &mut e.drag_windows_across,
+                            name("drag_windows_across"),
+                        );
                         note(
                             ui,
                             "With the shared keyboard and mouse on, drag a floating window to the screen's edge that leads to another of your computers and let go there: the window is lent to that computer and opens in a window of its own where you let go (Sway, Hyprland). Drag it back over the edge and it returns here, as long as its window there has the focus. It needs \u{201c}Let my computers borrow my windows\u{201d} on here, this switch on at the other computer too (it is the one that opens the window), and that computer paired both ways with Input allowed, and it does nothing to a Windows computer yet. Tiled and full-screen windows are never taken. Read within a couple of seconds.",
@@ -3145,21 +3285,23 @@ impl SettingsForm {
                 if drawn_here("drag_window_trigger") {
                     row(ui, "drag_window_trigger", |ui| {
                         let named = e.drag_window_trigger.trim().to_ascii_lowercase();
-                        egui::ComboBox::from_id_salt("drag-window-trigger")
-                            .selected_text(drag_trigger_label(&named))
-                            .show_ui(ui, |ui| {
-                                for choice in ["mod", "any"] {
-                                    if ui
-                                        .selectable_label(
-                                            named == choice,
-                                            drag_trigger_label(choice),
-                                        )
-                                        .clicked()
-                                    {
-                                        e.drag_window_trigger = choice.to_string();
+                        crate::widgets::beside(ui, |ui| {
+                            egui::ComboBox::from_id_salt("drag-window-trigger")
+                                .selected_text(drag_trigger_label(&named))
+                                .show_ui(ui, |ui| {
+                                    for choice in ["mod", "any"] {
+                                        if ui
+                                            .selectable_label(
+                                                named == choice,
+                                                drag_trigger_label(choice),
+                                            )
+                                            .clicked()
+                                        {
+                                            e.drag_window_trigger = choice.to_string();
+                                        }
                                     }
-                                }
-                            });
+                                });
+                        });
                         note(
                             ui,
                             "Super or Alt held with the left button (the keys the compositor moves a window with) keeps a text selection or a file drag from taking a window. Any left-button drag also takes a drag by the title bar, and a selection made inside a floating window that reaches the edge.",
@@ -3169,26 +3311,33 @@ impl SettingsForm {
                 // BK7: "Show its screen" is on each computer's line below.
                 row(ui, "computer_view_quality", |ui| {
                     let named = e.computer_view_quality.trim().to_ascii_lowercase();
-                    egui::ComboBox::from_id_salt("computer-view-quality")
-                        .selected_text(computer_quality_label(&named))
-                        .show_ui(ui, |ui| {
-                            for (name, _) in pocketdesk_core::local::config::COMPUTER_VIEW_QUALITIES
-                            {
-                                if ui
-                                    .selectable_label(named == name, computer_quality_label(name))
-                                    .clicked()
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("computer-view-quality")
+                            .selected_text(computer_quality_label(&named))
+                            .show_ui(ui, |ui| {
+                                for (name, _) in
+                                    pocketdesk_core::local::config::COMPUTER_VIEW_QUALITIES
                                 {
-                                    e.computer_view_quality = name.to_string();
+                                    if ui
+                                        .selectable_label(
+                                            named == name,
+                                            computer_quality_label(name),
+                                        )
+                                        .clicked()
+                                    {
+                                        e.computer_view_quality = name.to_string();
+                                    }
                                 }
-                            }
-                        });
+                            });
+                    });
                     note(
                         ui,
                         "Where the window opens with Show its screen: Auto follows the link, Economy suits the internet road. The window's own Quality changes it for that view.",
                     );
                 });
                 row(ui, "computer_view_only", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_only,
                         "a computer's screen window starts view-only: it sends no clicks or keys",
                     );
@@ -3198,14 +3347,16 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "computer_view_stats", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_stats,
                         "a computer's screen window shows how the picture comes: frames, bitrate, round trip, road and decode time",
                     );
                     note(ui, "The window's own Stats switch changes it too.");
                 });
                 row(ui, "computer_view_clipboard", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_clipboard,
                         "the clipboard follows a computer's screen window: what I copied here goes there as the window gets the focus, and what I copied there comes back as it loses it",
                     );
@@ -3216,7 +3367,8 @@ impl SettingsForm {
                 });
                 if drawn_here("computer_view_grab_keys") {
                     row(ui, "computer_view_grab_keys", |ui| {
-                        ui.checkbox(
+                        crate::widgets::switch_beside(
+                            ui,
                             &mut e.computer_view_grab_keys,
                             "send Win and Alt+Tab there: the Windows key, Alt+Tab, Alt+Esc and Ctrl+Esc go to the computer whose screen window controls it, has the focus and fills the screen",
                         );
@@ -3228,7 +3380,8 @@ impl SettingsForm {
                 }
                 // PC5: how the window decodes.
                 row(ui, "computer_view_hw_decode", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_hw_decode,
                         "decode a computer's screen on the graphics card when it can",
                     );
@@ -3238,7 +3391,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "computer_view_hevc", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_hevc,
                         "use HEVC when both can: a computer's screen comes as HEVC when its encoder makes it and this computer's ffmpeg decodes it",
                     );
@@ -3249,7 +3403,8 @@ impl SettingsForm {
                 });
                 // Phase 1a of the window handoff: a still screen sends nothing.
                 row(ui, "computer_view_no_idle_repeats", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_no_idle_repeats,
                         "send nothing while the other screen is still: a computer's screen window keeps its last picture, and the other computer stops repeating a screen that does not change",
                     );
@@ -3260,7 +3415,8 @@ impl SettingsForm {
                 });
                 // The window handoff's local cursor.
                 row(ui, "computer_view_local_cursor", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_local_cursor,
                         "draw the other computer's pointer here: it is shown as this computer's own pointer, so it moves with no wait for the picture",
                     );
@@ -3270,7 +3426,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "computer_view_lock_on_close", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_lock_on_close,
                         "lock it when I close the window: the computer whose screen the window shows locks as the window closes",
                     );
@@ -3280,7 +3437,8 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "computer_view_fit", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_fit,
                         "fit the screen to this window: a computer's screen window asks the other computer for a screen of its own size, and resizes it as the window is resized",
                     );
@@ -3292,7 +3450,8 @@ impl SettingsForm {
                 // Keys by position: the window's start for a computer with
                 // no choice of its own.
                 row(ui, "computer_view_scancodes", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_view_scancodes,
                         "keys by position: a computer's screen window sends every key as the key at its place on the keyboard, for games, instead of the text it types here",
                     );
@@ -3303,7 +3462,8 @@ impl SettingsForm {
                 });
                 // Fine scrolling: a touchpad's scroll in 120ths of a notch.
                 row(ui, "smooth_scrolling", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.smooth_scrolling,
                         "smooth scrolling: a touchpad's scroll goes to the other computer as finely as it comes, from a computer's screen window and from shared input",
                     );
@@ -3314,7 +3474,8 @@ impl SettingsForm {
                 });
                 // Window handoff 1d: the swap does not wait for the display.
                 row(ui, "display_no_vsync", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.display_no_vsync,
                         "show pictures without waiting for the display: a computer's screen in a window comes about a frame sooner",
                     );
@@ -3333,7 +3494,8 @@ impl SettingsForm {
                 }
                 // PC6: what Wake on the other computers needs from this one.
                 row(ui, "computer_wake_facts", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.computer_wake_facts,
                         "tell my paired computers how to wake this one: its network adapter's hardware address and broadcast address",
                     );
@@ -3358,7 +3520,8 @@ impl SettingsForm {
             }
             Section::KdeConnect => {
                 row(ui, "kdeconnect_compat", |ui| {
-                    ui.checkbox(
+                    crate::widgets::switch_beside(
+                        ui,
                         &mut e.kdeconnect_compat,
                         "work with devices that run KDE Connect (pairing asks you first)",
                     );
@@ -3366,26 +3529,30 @@ impl SettingsForm {
             }
             Section::Advanced => {
                 row(ui, "capture_backend", |ui| {
-                    egui::ComboBox::from_id_salt("capture")
-                        .selected_text(e.capture_backend.config_key())
-                        .show_ui(ui, |ui| {
-                            for backend in CaptureBackend::ALL {
-                                ui.selectable_value(
-                                    &mut e.capture_backend,
-                                    *backend,
-                                    backend.config_key(),
-                                );
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("capture")
+                            .selected_text(e.capture_backend.config_key())
+                            .show_ui(ui, |ui| {
+                                for backend in CaptureBackend::ALL {
+                                    ui.selectable_value(
+                                        &mut e.capture_backend,
+                                        *backend,
+                                        backend.config_key(),
+                                    );
+                                }
+                            });
+                    });
                 });
                 row(ui, "log_level", |ui| {
-                    egui::ComboBox::from_id_salt("log")
-                        .selected_text(e.log_level.clone())
-                        .show_ui(ui, |ui| {
-                            for level in ["error", "warn", "info", "debug", "trace"] {
-                                ui.selectable_value(&mut e.log_level, level.to_string(), level);
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("log")
+                            .selected_text(e.log_level.clone())
+                            .show_ui(ui, |ui| {
+                                for level in ["error", "warn", "info", "debug", "trace"] {
+                                    ui.selectable_value(&mut e.log_level, level.to_string(), level);
+                                }
+                            });
+                    });
                 });
                 let relays = &mut self.relay_urls_text;
                 row(ui, "relay_urls", |ui| {
@@ -3396,14 +3563,17 @@ impl SettingsForm {
                     );
                 });
                 row(ui, "dht_publish", |ui| {
-                    egui::ComboBox::from_id_salt("dht")
-                        .selected_text(dht_label(e.dht_publish))
-                        .show_ui(ui, |ui| {
-                            for mode in [DhtPublish::Relay, DhtPublish::Addresses, DhtPublish::Off]
-                            {
-                                ui.selectable_value(&mut e.dht_publish, mode, dht_label(mode));
-                            }
-                        });
+                    crate::widgets::beside(ui, |ui| {
+                        egui::ComboBox::from_id_salt("dht")
+                            .selected_text(dht_label(e.dht_publish))
+                            .show_ui(ui, |ui| {
+                                for mode in
+                                    [DhtPublish::Relay, DhtPublish::Addresses, DhtPublish::Off]
+                                {
+                                    ui.selectable_value(&mut e.dht_publish, mode, dht_label(mode));
+                                }
+                            });
+                    });
                 });
             }
         }
@@ -3706,9 +3876,7 @@ fn row(ui: &mut egui::Ui, key: &str, add: impl FnOnce(&mut egui::Ui)) {
     if !row_shown(&query, key) {
         return;
     }
-    ui.add_space(8.0);
-    ui.label(RichText::new(name(key)).strong());
-    add(ui);
+    crate::widgets::setting(ui, name(key), add);
 }
 
 /// `days` with `day` on or off, in the week's order.

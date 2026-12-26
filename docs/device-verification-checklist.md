@@ -4214,3 +4214,4 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 
 - [ ] On Windows at 100% and 150%, the menu's icons are sharp, and all fifteen pages show in the window as it first opens. (where: owner)
 - [ ] A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
+- [ ] In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
