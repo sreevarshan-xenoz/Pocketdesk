@@ -4209,3 +4209,8 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
 - [ ] Show screen from the card's menu puts the phone's screen on the computer. (where: here)
 - [ ] TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
+
+## 310. The computer app's new look
+
+- [ ] On Windows at 100% and 150%, the menu's icons are sharp, and all fifteen pages show in the window as it first opens. (where: owner)
+- [ ] A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)

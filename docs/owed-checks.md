@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1588 open items.
+1590 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 202 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 209 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 211 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 49 |
@@ -936,6 +936,11 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The lent window on another workspace or minimised: input is dropped (there is no frame to place a click in); `Activate` brings it back to the owner's current workspace and says so: say whether the owner is warned, and how disturbing the workspace switch is. (where: owner)
 - A monitor left of or above the primary (negative desktop coordinates), a fractional scale (125 percent, 150 percent) and two monitors of different scales: the click lands where it is aimed. The extension's frame is in logical pixels; the place sent to mutter is window-relative, so check that a scaled window is hit at the aimed place. (where: owner)
 - The extension while Wayland's Shell restarts or the session ends: the lent window's session ends within a moment (the extension's answers go), no click is sent. (where: owner)
+
+**310. The computer app's new look**
+
+- On Windows at 100% and 150%, the menu's icons are sharp, and all fifteen pages show in the window as it first opens. (where: owner)
+- A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
 
 ## A phone with a SIM
 

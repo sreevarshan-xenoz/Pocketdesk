@@ -3772,11 +3772,13 @@ impl PocketdeskApp {
             return;
         }
         let mut save = false;
-        egui::Panel::bottom("save").show(ui, |ui| {
-            ui.add_space(6.0);
-            save = form.save_bar(ui);
-            ui.add_space(6.0);
-        });
+        egui::Panel::bottom("save")
+            .frame(page_frame(ui, bar_margin(ui)))
+            .show(ui, |ui| {
+                ui.add_space(6.0);
+                save = form.save_bar(ui);
+                ui.add_space(6.0);
+            });
         // Ctrl+S saves too, while there is something to save (I3).
         save |= ui.input_mut(|i| {
             i.consume_shortcut(&egui::KeyboardShortcut::new(
@@ -5136,30 +5138,37 @@ impl eframe::App for PocketdeskApp {
         };
         egui::Panel::left("nav")
             .resizable(false)
-            .exact_size(170.0)
+            .exact_size(196.0)
+            .frame(page_frame(ui, NAV_MARGIN))
             .show(ui, |ui| {
-                ui.add_space(8.0);
-                ui.heading("Pocketdesk");
+                ui.horizontal(|ui| {
+                    ui.add_space(4.0);
+                    ui.heading("Pocketdesk");
+                });
                 // Scrolls when the window is short (U1 review), to the page
                 // that opened: by its key or at the start it could be below
                 // the edge.
                 let turned = self.nav_shown.replace(self.tab) != Some(self.tab);
+                let room = ui.available_height();
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    // UX 3: the pages' list stays as tight as it was, so
-                    // most of it fits a 480 px window; the pages' own
-                    // controls take the taller buttons.
-                    ui.spacing_mut().interact_size.y = 20.0;
+                    // As tall as the window has room for, so a short one
+                    // still shows most of the list; the least it scrolls.
+                    ui.spacing_mut().interact_size.y = nav_row_height(room);
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.spacing_mut().button_padding.y = 2.0;
+                    ui.spacing_mut().button_padding.y = 1.0;
                     // The selected page is its fill, with no edge round it.
                     ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::NONE;
                     ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
                         for group in crate::nav::GROUPS {
-                            ui.add_space(10.0);
+                            ui.add_space(if room < 440.0 { 6.0 } else { 10.0 });
                             if let Some(title) = group.title {
-                                ui.label(
-                                    RichText::new(title).small().color(crate::theme::muted(ui)),
-                                );
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().interact_size.y = 0.0;
+                                    ui.add_space(4.0);
+                                    ui.label(
+                                        RichText::new(title).small().color(crate::theme::muted(ui)),
+                                    );
+                                });
                             }
                             for tab in group.pages {
                                 // The Phone apps page, unless Settings unlists it.
@@ -5201,7 +5210,12 @@ impl eframe::App for PocketdeskApp {
                                     }
                                     None => egui::WidgetText::from(tab.name()),
                                 };
-                                let page = ui.selectable_label(self.tab == *tab, label);
+                                let page = crate::icons::page_row(
+                                    ui,
+                                    crate::icons::of(*tab),
+                                    self.tab == *tab,
+                                    label,
+                                );
                                 if turned && self.tab == *tab {
                                     page.scroll_to_me(None);
                                 }
@@ -5225,11 +5239,13 @@ impl eframe::App for PocketdeskApp {
             .as_ref()
             .is_some_and(|n| n.showing(std::time::Instant::now()))
         {
-            egui::Panel::bottom("notice").show(ui, |ui| {
-                ui.add_space(4.0);
-                crate::notice::show(ui, &mut self.notice);
-                ui.add_space(4.0);
-            });
+            egui::Panel::bottom("notice")
+                .frame(page_frame(ui, bar_margin(ui)))
+                .show(ui, |ui| {
+                    ui.add_space(4.0);
+                    crate::notice::show(ui, &mut self.notice);
+                    ui.add_space(4.0);
+                });
         } else {
             self.notice = None;
         }
@@ -5237,39 +5253,44 @@ impl eframe::App for PocketdeskApp {
         // its Start, in place of each page's own words.
         // The Overview says it in its status card instead (UX 3).
         if !self.snapshot.running && self.tab != Tab::Status {
-            egui::Panel::top("stopped").show(ui, |ui| self.stopped_bar(ui));
+            egui::Panel::top("stopped")
+                .frame(page_frame(ui, bar_margin(ui)))
+                .show(ui, |ui| self.stopped_bar(ui));
         }
         // PC10 review I2: a screen window sending this computer's
         // microphone says so here too, on every page, with Stop.
         if let Some(view) = &self.computer_view
             && let Some(name) = view.mic_on_air()
         {
-            egui::Panel::top("mic-on-air").show(ui, |ui| {
-                ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(crate::computer_view::mic_on_air_words(&name))
-                            .color(crate::theme::bad(ui))
-                            .strong(),
-                    );
-                    if ui
-                        .button("Stop")
-                        .on_hover_text("Stop sending this computer's microphone")
-                        .clicked()
-                    {
-                        view.stop_mic();
-                    }
+            egui::Panel::top("mic-on-air")
+                .frame(page_frame(ui, bar_margin(ui)))
+                .show(ui, |ui| {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(crate::computer_view::mic_on_air_words(&name))
+                                .color(crate::theme::bad(ui))
+                                .strong(),
+                        );
+                        if ui
+                            .button("Stop")
+                            .on_hover_text("Stop sending this computer's microphone")
+                            .clicked()
+                        {
+                            view.stop_mic();
+                        }
+                    });
+                    ui.add_space(4.0);
                 });
-                ui.add_space(4.0);
-            });
             // Said again as it stops, whichever window stops it.
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(500));
         }
-        egui::CentralPanel::default().show(ui, |ui| {
+        let frame = page_frame(ui, page_margin(ui));
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             ui.heading(self.tab.name());
             ui.label(RichText::new(self.tab.purpose()).color(crate::theme::muted(ui)));
-            ui.add_space(6.0);
+            ui.add_space(10.0);
             if self.tab.scrolls_itself() {
                 self.page(ui);
             } else {
@@ -5323,6 +5344,42 @@ impl eframe::App for PocketdeskApp {
         self.nearby_prompt
             .show(ui.ctx(), &self.state_dir, now_unix());
     }
+}
+
+/// The room round the list of pages.
+const NAV_MARGIN: egui::Margin = egui::Margin::symmetric(10, 10);
+
+/// The room at a page's sides: less in a small window, whose width the page
+/// itself needs.
+fn side_margin(ui: &egui::Ui) -> i8 {
+    if ui.ctx().content_rect().width() < 800.0 {
+        10
+    } else {
+        20
+    }
+}
+
+/// The room round a page, and round the bars over and under it: the same at
+/// the sides, so that their left edges line up.
+fn page_margin(ui: &egui::Ui) -> egui::Margin {
+    egui::Margin::symmetric(side_margin(ui), 14)
+}
+
+fn bar_margin(ui: &egui::Ui) -> egui::Margin {
+    egui::Margin::symmetric(side_margin(ui), 4)
+}
+
+/// How tall a page's row down the left is in a list `room` high: the pages
+/// share what the groups' names and the gaps leave.
+fn nav_row_height(room: f32) -> f32 {
+    const GAPS: f32 = 116.0;
+    const BETWEEN: f32 = 2.0;
+    ((room - GAPS) / Tab::ALL.len() as f32 - BETWEEN).clamp(18.0, 28.0)
+}
+
+/// A panel's frame, its fill the theme's, with `margin` inside.
+fn page_frame(ui: &egui::Ui, margin: egui::Margin) -> egui::Frame {
+    egui::Frame::side_top_panel(ui.style()).inner_margin(margin)
 }
 
 /// How long Start stays off after a start, waiting for the server to say
