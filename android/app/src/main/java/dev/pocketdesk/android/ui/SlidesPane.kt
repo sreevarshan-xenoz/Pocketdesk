@@ -37,6 +37,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -104,8 +106,11 @@ fun SlidesPane(address: String, controlPort: Int, modifier: Modifier = Modifier,
     var answer by remember(address) { mutableStateOf<SlideShow.Answer?>(null) }
     var failure by remember(address) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // One at a time, waiting here and not in the bridge: a press still
+    // waiting when this closes is never sent.
+    val alone = remember(address) { Mutex() }
 
-    suspend fun ask(wish: String) {
+    suspend fun ask(wish: String) = alone.withLock {
         withContext(Dispatchers.IO) { RustCore.slides(address, controlPort, wish) }
             .mapCatching { SlideShow.parse(it) }
             .onSuccess {

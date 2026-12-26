@@ -38,7 +38,10 @@ static SLIDING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::defaul
 /// the computer to reach the program that shows it.
 pub async fn slides(address: String, port: u16, wish: Wish) -> Result<String, String> {
     let _alone = SLIDING.lock().await;
-    let request = NetworkPacket::new(SLIDES).with_body(wish.body());
+    let mut body = wish.body();
+    // Named in the answer: one that comes late is not the next ask's.
+    body["request"] = uuid::Uuid::new_v4().simple().to_string().into();
+    let request = NetworkPacket::new(SLIDES).with_body(body);
     crate::api::query_peer(&address, port, &request, SLIDES, Duration::from_secs(15))
         .await
         .map(|body| body.to_string())

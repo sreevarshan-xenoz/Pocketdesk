@@ -185,7 +185,9 @@ struct Helper {
 impl Helper {
     async fn open(program: &Program) -> std::result::Result<Self, Why> {
         match program {
-            Program::PowerPoint => Self::start(program, powerpoint()).await,
+            Program::PowerPoint => Self::start(program, powerpoint())
+                .await
+                .map_err(|_| Why::NotReached),
             Program::Impress { folder, user } => {
                 let office = folder.join(if cfg!(windows) {
                     "soffice.exe"
@@ -311,8 +313,51 @@ async fn end_when_idle() {
     }
 }
 
-/// Make `wish` of the slideshow that runs here and say what shows after it.
-async fn ask(wish: Wish) -> std::result::Result<Show, Why> {
+/// What came of asking one helper.
+#[derive(Debug, PartialEq, Eq)]
+enum Said {
+    Shows(Show),
+    /// Its program shows nothing.
+    Nothing,
+    /// It did, until the wish ended it.
+    Ended,
+    /// Not asked: no phone may have it now.
+    Held(Why),
+    /// It no longer answers; `true` when the wish may have been made.
+    Lost(bool),
+}
+
+/// Make `wish` of the slideshow `helper` finds, once it is seen to be there:
+/// a wish goes to one program only, whatever comes of it. `held` is asked
+/// before each word to the helper, since getting here may have taken long.
+async fn drive(helper: &mut Helper, wish: Wish, held: &(dyn Fn() -> Option<Why> + Sync)) -> Said {
+    if let Some(why) = held() {
+        return Said::Held(why);
+    }
+    let show = match helper.ask(Wish::Look).await {
+        Some(Some(show)) => show,
+        Some(None) => return Said::Nothing,
+        None => return Said::Lost(false),
+    };
+    if wish == Wish::Look {
+        return Said::Shows(show);
+    }
+    if let Some(why) = held() {
+        return Said::Held(why);
+    }
+    match helper.ask(wish).await {
+        Some(Some(show)) => Said::Shows(show),
+        Some(None) => Said::Ended,
+        None => Said::Lost(true),
+    }
+}
+
+/// Make `wish` of the slideshow that runs here and say what shows after it,
+/// unless `held` says why not.
+async fn ask(
+    wish: Wish,
+    held: &(dyn Fn() -> Option<Why> + Sync),
+) -> std::result::Result<Show, Why> {
     let mut open = OPEN.lock().await;
     open.asked = Instant::now();
     let mut asked = Vec::new();
@@ -321,15 +366,19 @@ async fn ask(wish: Wish) -> std::result::Result<Show, Why> {
     let mut wish = wish;
     let mut at = 0;
     while at < open.helpers.len() {
-        match open.helpers[at].ask(wish).await {
-            Some(Some(show)) => return Ok(show),
-            Some(None) => {
+        match drive(&mut open.helpers[at], wish, held).await {
+            Said::Shows(show) => return Ok(show),
+            Said::Ended => return Err(Why::Nothing),
+            Said::Held(why) => return Err(why),
+            Said::Nothing => {
                 asked.push(open.helpers[at].program.clone());
                 at += 1;
             }
-            None => {
+            Said::Lost(maybe_made) => {
                 open.helpers.remove(at);
-                wish = Wish::Look;
+                if maybe_made {
+                    wish = Wish::Look;
+                }
             }
         }
     }
@@ -341,18 +390,32 @@ async fn ask(wish: Wish) -> std::result::Result<Show, Why> {
         if asked.contains(&program) {
             continue;
         }
-        match Helper::open(&program).await {
-            Ok(mut helper) => {
-                let said = helper.ask(wish).await;
-                if open.helpers.is_empty() {
-                    tokio::spawn(end_when_idle());
-                }
-                open.helpers.push(helper);
-                if let Some(Some(show)) = said {
-                    return Ok(show);
-                }
+        let mut helper = match Helper::open(&program).await {
+            Ok(helper) => helper,
+            Err(e) => {
+                why = e;
+                continue;
             }
-            Err(e) => why = e,
+        };
+        let said = drive(&mut helper, wish, held).await;
+        // One that did not answer is ended here: its late word would be
+        // taken for the answer to the next ask.
+        if let Said::Lost(maybe_made) = said {
+            if maybe_made {
+                wish = Wish::Look;
+            }
+            why = Why::NotReached;
+            continue;
+        }
+        if open.helpers.is_empty() {
+            tokio::spawn(end_when_idle());
+        }
+        open.helpers.push(helper);
+        match said {
+            Said::Shows(show) => return Ok(show),
+            Said::Ended => return Err(Why::Nothing),
+            Said::Held(why) => return Err(why),
+            Said::Nothing | Said::Lost(_) => {}
         }
     }
     Err(why)
@@ -369,14 +432,28 @@ fn held(on: bool, paused: bool) -> Option<Why> {
     }
 }
 
-fn answer(body: Value) -> NetworkPacket {
+/// The answer to `asked`, naming it, so that one that comes late is not
+/// taken for the next ask's.
+fn answer(asked: Option<&str>, mut body: Value) -> NetworkPacket {
+    if let Some(request) = asked {
+        body["request"] = request.into();
+    }
     NetworkPacket::new(SLIDES).with_body(body)
+}
+
+/// The name a phone gave its ask.
+fn request_of(packet: &NetworkPacket) -> Option<String> {
+    let request = packet.body.get("request")?.as_str()?;
+    (request.len() <= 64).then(|| request.to_string())
 }
 
 /// A phone without the Input permission hears so, rather than waiting.
 pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     if packet.packet_type == SLIDES {
-        let _ = sender.send_packet(&answer(Why::NotAllowed.body())).await;
+        let asked = request_of(packet);
+        let _ = sender
+            .send_packet(&answer(asked.as_deref(), Why::NotAllowed.body()))
+            .await;
     }
 }
 
@@ -404,28 +481,32 @@ impl Plugin for SlidesPlugin {
         let Some(wish) = Wish::from_body(&packet.body) else {
             return Ok(());
         };
+        let asked = request_of(packet);
         let on = crate::events::current_config().presenter_view;
         if let Some(why) = held(on, crate::paused::now()) {
-            return sender.send_packet(&answer(why.body())).await;
+            return sender
+                .send_packet(&answer(asked.as_deref(), why.body()))
+                .await;
         }
         let device = sender.device_id().to_string();
         let connection = sender.connection_id().to_string();
         // Beside the phone's link, which a slow program must not hold up.
         tokio::spawn(async move {
-            let body = match ask(wish).await {
-                Ok(show) => show.body(),
-                Err(why) => why.body(),
+            // Turned off, paused or no longer allowed while it is asked: the
+            // wish is not made, and the notes are not sent.
+            let held_now = || {
+                let on = crate::events::current_config().presenter_view;
+                held(on, crate::paused::now()).or_else(|| {
+                    (!crate::plugins::pair::permits(&device, SLIDES)).then_some(Why::NotAllowed)
+                })
             };
-            // Turned off, paused or no longer allowed while it was asked.
-            let on = crate::events::current_config().presenter_view;
-            let body = if let Some(why) = held(on, crate::paused::now()) {
-                why.body()
-            } else if !crate::plugins::pair::permits(&device, SLIDES) {
-                Why::NotAllowed.body()
-            } else {
-                body
+            let said = ask(wish, &held_now).await;
+            let body = match (held_now(), said) {
+                (Some(why), _) | (None, Err(why)) => why.body(),
+                (None, Ok(show)) => show.body(),
             };
-            crate::plugins::tasks::send_to(&device, &connection, &answer(body)).await;
+            let answer = answer(asked.as_deref(), body);
+            crate::plugins::tasks::send_to(&device, &connection, &answer).await;
         });
         Ok(())
     }
@@ -493,6 +574,80 @@ mod tests {
         assert_eq!(helper.ask(Wish::Look).await, None, "it ended");
     }
 
+    /// A helper of a show of three slides, on its second: it says on file
+    /// what it was asked, and ends the show when told to.
+    #[cfg(unix)]
+    async fn showing(name: &str, more: &str) -> (Helper, PathBuf) {
+        let log = std::env::temp_dir().join(format!("pd-slides-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_file(&log);
+        let script = format!(
+            "echo '{{\"ready\":true}}'; while read w; do echo \"$w\" >> '{}'; case $w in {more} \
+             *end*) echo '{{\"showing\":false}}';; \
+             *) echo '{{\"showing\":true,\"slide\":2,\"slides\":3}}';; esac; done",
+            log.display()
+        );
+        (stand_in(&script).await.expect("ready"), log)
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_wish_is_made_of_a_show_that_is_there_and_only_while_allowed() {
+        let (mut helper, log) = showing("wish", "").await;
+        let made = |word: &str| {
+            let log = std::fs::read_to_string(&log).unwrap_or_default();
+            log.lines().filter(|l| l.contains(word)).count()
+        };
+        let free: &(dyn Fn() -> Option<Why> + Sync) = &|| None;
+        assert!(matches!(
+            drive(&mut helper, Wish::Next, free).await,
+            Said::Shows(_)
+        ));
+        assert_eq!(made("next"), 1);
+        // Paused after the look, before the wish.
+        let looks = std::sync::atomic::AtomicU32::new(0);
+        let later = || {
+            let n = looks.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            (n > 0).then_some(Why::Paused)
+        };
+        assert_eq!(
+            drive(&mut helper, Wish::Next, &later).await,
+            Said::Held(Why::Paused)
+        );
+        assert_eq!(made("next"), 1, "not made");
+        assert_eq!(
+            drive(&mut helper, Wish::Look, &|| Some(Why::NotAllowed)).await,
+            Said::Held(Why::NotAllowed)
+        );
+        // An end that ended it is not a program with nothing to end.
+        assert_eq!(drive(&mut helper, Wish::End, free).await, Said::Ended);
+        let _ = std::fs::remove_file(&log);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_helper_that_ends_says_whether_the_wish_may_have_been_made() {
+        let free: &(dyn Fn() -> Option<Why> + Sync) = &|| None;
+        let (mut helper, log) = showing("lost", "*next*) exit;;").await;
+        assert_eq!(drive(&mut helper, Wish::Next, free).await, Said::Lost(true));
+        assert_eq!(
+            drive(&mut helper, Wish::Next, free).await,
+            Said::Lost(false)
+        );
+        let _ = std::fs::remove_file(&log);
+    }
+
+    #[test]
+    fn an_answer_names_the_ask_it_is_for() {
+        let ask = NetworkPacket::new(SLIDES)
+            .with_body(serde_json::json!({ "do": "next", "request": "p1" }));
+        let asked = request_of(&ask);
+        let said = answer(asked.as_deref(), Why::Paused.body());
+        assert_eq!(said.body["request"], "p1");
+        assert_eq!(said.body["why"], "paused");
+        // An older phone's ask has no name, nor has its answer.
+        assert_eq!(answer(None, Why::Off.body()).body.get("request"), None);
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn a_helper_that_does_not_start_says_why() {
@@ -507,20 +662,20 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs LibreOffice showing a deck"]
     async fn a_real_slideshow_is_read_and_moved() {
-        let first = ask(Wish::Look).await.expect("a slideshow");
+        let first = ask(Wish::Look, &|| None).await.expect("a slideshow");
         assert_eq!((first.slide, first.slides, first.black), (1, 3, false));
         assert!(first.notes.starts_with("Say one"), "{first:?}");
         assert_eq!(first.next, "Slide two");
-        let second = ask(Wish::Next).await.unwrap();
+        let second = ask(Wish::Next, &|| None).await.unwrap();
         assert_eq!(second.slide, 2);
         assert!(second.notes.starts_with("Say two"), "{second:?}");
-        assert!(ask(Wish::Black).await.unwrap().black);
-        assert!(!ask(Wish::Black).await.unwrap().black);
-        assert_eq!(ask(Wish::Goto(3)).await.unwrap().slide, 3);
-        assert_eq!(ask(Wish::Previous).await.unwrap().slide, 2);
+        assert!(ask(Wish::Black, &|| None).await.unwrap().black);
+        assert!(!ask(Wish::Black, &|| None).await.unwrap().black);
+        assert_eq!(ask(Wish::Goto(3), &|| None).await.unwrap().slide, 3);
+        assert_eq!(ask(Wish::Previous, &|| None).await.unwrap().slide, 2);
         let asked = Instant::now();
-        assert_eq!(ask(Wish::Look).await.unwrap().slide, 2);
+        assert_eq!(ask(Wish::Look, &|| None).await.unwrap().slide, 2);
         println!("a look takes {:?}", asked.elapsed());
-        assert_eq!(ask(Wish::End).await, Err(Why::Nothing));
+        assert_eq!(ask(Wish::End, &|| None).await, Err(Why::Nothing));
     }
 }
