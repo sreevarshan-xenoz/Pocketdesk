@@ -190,6 +190,7 @@ impl PhoneFilesView {
             if devices.is_empty() {
                 if crate::widgets::empty(
                     ui,
+                    crate::icons::Icon::Folder,
                     NONE_PAIRED,
                     "The folders a paired phone shares show here.",
                     |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
@@ -199,7 +200,9 @@ impl PhoneFilesView {
             } else {
                 // PR #567 review: words for what was seen, not one cause.
                 let (title, how) = why_no_folders(devices);
-                if crate::widgets::empty(ui, &title, how, |ui| ui.button(OPEN_DEVICES).clicked()) {
+                if crate::widgets::empty(ui, crate::icons::Icon::Folder, &title, how, |ui| {
+                    ui.button(OPEN_DEVICES).clicked()
+                }) {
                     self.go_to = Some(crate::app::Tab::Devices);
                 }
             }

@@ -631,47 +631,54 @@ impl ArrangeView {
         // UX 2: each step, done or not, with its fix.
         let facts = self.facts(devices, sharing_on, server_running);
         crate::theme::section(ui, SETUP);
-        for step in checklist(facts) {
-            ui.horizontal_wrapped(|ui| {
-                // The mark in a box of one width, so the labels line up
-                // (PR #555 review m8).
-                let size = [MARK_WIDTH, ui.spacing().interact_size.y];
-                if step.done {
-                    let tick = RichText::new("✔").color(crate::theme::good(ui));
-                    ui.add_sized(size, egui::Label::new(tick.strong()));
-                } else {
-                    // An empty ring, still to fill: a small dot read as a
-                    // list's bullet, and the step as done.
-                    let (mark, _) = ui.allocate_exact_size(size.into(), egui::Sense::hover());
-                    let ring = egui::Stroke::new(1.5, crate::theme::warn(ui));
-                    ui.painter().circle_stroke(mark.center(), 5.0, ring);
-                }
-                ui.label(step.label);
-                if !step.done {
-                    ui.label(RichText::new(step.todo).color(muted));
-                    if let Some(fix) = step.fix
-                        && ui.button(fix.label()).clicked()
-                    {
-                        match fix {
-                            Fix::StartServer => {
-                                crate::widgets::ask(ui.ctx(), crate::widgets::Ask::StartServer)
+        crate::theme::card(ui, |ui| {
+            for step in checklist(facts) {
+                ui.horizontal_wrapped(|ui| {
+                    // The mark in a box of one width, so the labels line up
+                    // (PR #555 review m8).
+                    let size = [MARK_WIDTH, ui.spacing().interact_size.y];
+                    if step.done {
+                        let tick = RichText::new("✔").color(crate::theme::good(ui));
+                        ui.add_sized(size, egui::Label::new(tick.strong()));
+                    } else {
+                        // An empty ring, still to fill: a small dot read as a
+                        // list's bullet, and the step as done.
+                        let (mark, _) = ui.allocate_exact_size(size.into(), egui::Sense::hover());
+                        let ring = egui::Stroke::new(1.5, crate::theme::warn(ui));
+                        ui.painter().circle_stroke(mark.center(), 5.0, ring);
+                    }
+                    ui.label(step.label);
+                    if !step.done {
+                        ui.label(RichText::new(step.todo).color(muted));
+                        if let Some(fix) = step.fix
+                            && ui.button(fix.label()).clicked()
+                        {
+                            match fix {
+                                Fix::StartServer => {
+                                    crate::widgets::ask(ui.ctx(), crate::widgets::Ask::StartServer)
+                                }
+                                Fix::PairComputer => {
+                                    crate::widgets::ask(ui.ctx(), crate::widgets::Ask::PairComputer)
+                                }
+                                Fix::RunDiagnostics => crate::widgets::ask(
+                                    ui.ctx(),
+                                    crate::widgets::Ask::RunDiagnostics,
+                                ),
+                                Fix::SharingOn => action = Some(Action::Sharing(true)),
                             }
-                            Fix::PairComputer => {
-                                crate::widgets::ask(ui.ctx(), crate::widgets::Ask::PairComputer)
-                            }
-                            Fix::RunDiagnostics => {
-                                crate::widgets::ask(ui.ctx(), crate::widgets::Ask::RunDiagnostics)
-                            }
-                            Fix::SharingOn => action = Some(Action::Sharing(true)),
                         }
                     }
-                }
-            });
-        }
+                });
+            }
+        });
         ui.add_space(8.0);
-        let mut on = sharing_on;
-        if ui
-            .checkbox(&mut on, SHARE_SWITCH)
+        let shown = self.shown(devices);
+        let this_name = shown
+            .first()
+            .map_or_else(|| "this computer".to_string(), |c| c.name.clone());
+        crate::theme::card(ui, |ui| {
+            let mut on = sharing_on;
+            if crate::widgets::switch(ui, &mut on, SHARE_SWITCH)
             .on_hover_text(
                 "One keyboard and mouse across your own paired computers, on Windows and Linux.",
             )
@@ -679,32 +686,29 @@ impl ArrangeView {
         {
             action = Some(Action::Sharing(on));
         }
-        // A stopped server is said by the bar at the top (UX 1).
-        // Linux drives through its desktop's input capture (BK8): how that
-        // stands, while sharing is on.
-        if !cfg!(windows)
-            && sharing_on
-            && let Some((words, warn)) = capture_words(&self.status.input_capture)
-        {
-            let words = RichText::new(words);
-            ui.label(if warn {
-                words.color(crate::theme::warn(ui))
+            // A stopped server is said by the bar at the top (UX 1).
+            // Linux drives through its desktop's input capture (BK8): how that
+            // stands, while sharing is on.
+            if !cfg!(windows)
+                && sharing_on
+                && let Some((words, warn)) = capture_words(&self.status.input_capture)
+            {
+                let words = RichText::new(words);
+                ui.label(if warn {
+                    words.color(crate::theme::warn(ui))
+                } else {
+                    words.color(muted)
+                });
+            }
+            let on_now = &self.status.keyboard_on;
+            ui.label(if on_now.is_empty() {
+                "The keyboard and mouse are on this computer.".to_string()
             } else {
-                words.color(muted)
+                format!(
+                    "The keyboard and mouse are on {} now.",
+                    self.name_of(devices, on_now)
+                )
             });
-        }
-        let shown = self.shown(devices);
-        let this_name = shown
-            .first()
-            .map_or_else(|| "this computer".to_string(), |c| c.name.clone());
-        let on_now = &self.status.keyboard_on;
-        ui.label(if on_now.is_empty() {
-            "The keyboard and mouse are on this computer.".to_string()
-        } else {
-            format!(
-                "The keyboard and mouse are on {} now.",
-                self.name_of(devices, on_now)
-            )
         });
         ui.add_space(6.0);
         if shown.is_empty() {

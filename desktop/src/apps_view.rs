@@ -611,9 +611,13 @@ impl AppsPage {
         let phones: Vec<&Device> = devices.iter().filter(|d| !d.computer).collect();
         if phones.is_empty() {
             let status = Status::NoPhone;
-            if crate::widgets::empty(ui, "No phone is paired yet", &status.message(""), |ui| {
-                crate::widgets::primary(ui, "Pair a phone").clicked()
-            }) {
+            if crate::widgets::empty(
+                ui,
+                crate::icons::Icon::Grid,
+                "No phone is paired yet",
+                &status.message(""),
+                |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
+            ) {
                 return Some(Action::Go(crate::app::Tab::Pair));
             }
             return None;
@@ -681,7 +685,13 @@ impl AppsPage {
         let message = status.message(&who);
         if status == Status::NotLinked {
             // Not a fault: said as the other pages say what is missing.
-            crate::widgets::empty(ui, &not_linked_title(&who), &message, |_| ());
+            crate::widgets::empty(
+                ui,
+                crate::icons::Icon::Grid,
+                &not_linked_title(&who),
+                &message,
+                |_| (),
+            );
             ui.add_space(6.0);
         } else if !message.is_empty() {
             crate::theme::card(ui, |ui| {

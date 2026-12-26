@@ -73,13 +73,15 @@ impl BrowserLinkCard {
             .status
             .clone()
             .filter(|s| self.asked.is_none() && server_running && s.is_on(now_unix));
-        if let Some(status) = on {
-            self.open = true;
-            self.draw_on(ui, state_dir, &status, now_unix);
-        } else {
-            self.code = None;
-            self.draw_off(ui, state_dir, minutes, server_running, now_unix);
-        }
+        crate::theme::card(ui, |ui| {
+            if let Some(status) = on {
+                self.open = true;
+                self.draw_on(ui, state_dir, &status, now_unix);
+            } else {
+                self.code = None;
+                self.draw_off(ui, state_dir, minutes, server_running, now_unix);
+            }
+        });
         ui.add_space(12.0);
     }
 

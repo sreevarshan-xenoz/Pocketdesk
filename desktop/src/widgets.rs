@@ -56,23 +56,33 @@ pub fn why_off_ask(ui: &mut egui::Ui, reason: &str, fix: &str, ask: Ask) {
     }
 }
 
-/// An empty page's card (UX 4): what shows here, as a strong line; how to
+/// An empty page's card (UX 4): the page's icon; what shows here, as a strong line; how to
 /// make it show, as a muted one; then the caller's button, where one
 /// action does it.
 pub fn empty<R>(
     ui: &mut egui::Ui,
+    icon: crate::icons::Icon,
     title: &str,
     how: &str,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     crate::theme::card(ui, |ui| {
-        ui.label(
-            RichText::new(title)
-                .size(crate::theme::CARD_TITLE_TEXT)
-                .strong(),
-        );
-        ui.label(RichText::new(how).color(crate::theme::muted(ui)));
-        add(ui)
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = HEAD_GAP;
+            crate::icons::plate(ui, icon, PLATE);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 4.0);
+                ui.label(
+                    RichText::new(title)
+                        .size(crate::theme::CARD_TITLE_TEXT)
+                        .strong(),
+                );
+                ui.label(RichText::new(how).color(crate::theme::muted(ui)));
+                add(ui)
+            })
+            .inner
+        })
+        .inner
     })
 }
 

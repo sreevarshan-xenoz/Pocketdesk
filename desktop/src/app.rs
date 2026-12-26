@@ -2929,6 +2929,7 @@ impl PocketdeskApp {
             // U5: an empty page says what to do next, with the way there.
             if crate::widgets::empty(
                 ui,
+                crate::icons::Icon::Phone,
                 "No phone is paired yet",
                 "The phone scans a code from the Pair page.",
                 |ui| crate::widgets::primary(ui, "Pair a phone").clicked(),
@@ -3457,9 +3458,13 @@ impl PocketdeskApp {
         if self.snapshot.sessions.is_empty() {
             // UX 4: what shows here, and how to make it show.
             let none_paired = self.snapshot.devices.is_empty();
-            let pair = crate::widgets::empty(ui, SESSIONS_EMPTY, SESSIONS_HOW, |ui| {
-                none_paired && crate::widgets::primary(ui, "Pair a phone").clicked()
-            });
+            let pair = crate::widgets::empty(
+                ui,
+                crate::icons::Icon::Eye,
+                SESSIONS_EMPTY,
+                SESSIONS_HOW,
+                |ui| none_paired && crate::widgets::primary(ui, "Pair a phone").clicked(),
+            );
             if pair {
                 self.switch_to(Tab::Pair);
             }
@@ -4506,6 +4511,7 @@ impl PocketdeskApp {
             let none_paired = self.snapshot.devices.is_empty();
             let pair = crate::widgets::empty(
                 ui,
+                crate::icons::Icon::File,
                 FILES_NO_TARGET,
                 "A phone takes one in a session, or with \"Files from the computer in the \
                  background\" on in its Pocketdesk Settings; another computer, while linked.",
@@ -4879,6 +4885,7 @@ impl PocketdeskApp {
         if self.snapshot.received.is_empty() {
             crate::widgets::empty(
                 ui,
+                crate::icons::Icon::File,
                 FILES_NONE_RECEIVED,
                 "Share a file to Pocketdesk on your phone: it lands in Downloads unless \
                  Settings says otherwise, and shows here.",

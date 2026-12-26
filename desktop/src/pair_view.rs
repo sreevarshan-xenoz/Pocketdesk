@@ -319,6 +319,9 @@ pub fn profile_allows(
     words
 }
 
+/// The least width the code and its words are given a card in.
+const CARD_LEAST: f32 = 480.0;
+
 /// The box that makes the link for another computer one of the owner's own
 /// (PC1), and its line.
 /// The same words as the paste side's (PR #555 review I2), at most six.
@@ -586,8 +589,9 @@ impl PairView {
         // UX 4: the code shrinks, down to a floor, to leave its words the
         // width they need (at the smallest window they were cut off on the
         // right, the PIN among them).
-        let size = (ui.available_width() - 16.0 - WORDS_WIDTH).clamp(CODE_MIN, CODE_SIZE);
-        ui.horizontal_top(|ui| {
+        let mut code_and_words = |ui: &mut egui::Ui| {
+            let size = (ui.available_width() - 16.0 - WORDS_WIDTH).clamp(CODE_MIN, CODE_SIZE);
+            ui.horizontal_top(|ui| {
             ui.add(
                 egui::Image::new(texture)
                     .fit_to_exact_size(egui::vec2(size, size))
@@ -681,6 +685,13 @@ impl PairView {
                 }
             });
         });
+        };
+        // The smallest window has no width for a card's edge as well.
+        if ui.available_width() < CARD_LEAST {
+            code_and_words(ui);
+        } else {
+            crate::theme::card(ui, code_and_words);
+        }
         // Another choice of time: this code goes, and one for it is made.
         if let Some(chosen) = grant_changed {
             self.withdraw(state_dir);
