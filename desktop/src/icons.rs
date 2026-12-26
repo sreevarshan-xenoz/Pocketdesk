@@ -24,6 +24,8 @@ pub enum Icon {
     Sliders,
     Pulse,
     Lines,
+    Phone,
+    Computer,
 }
 
 /// The icon of a page.
@@ -201,6 +203,15 @@ pub fn paint(painter: &egui::Painter, icon: Icon, rect: Rect, color: Color32) {
                 line(&[(4.0, y), (to, y)]);
             }
         }
+        Icon::Phone => {
+            frame(6.5, 3.0, 11.0, 18.0, 2.5);
+            line(&[(10.5, 17.8), (13.5, 17.8)]);
+        }
+        Icon::Computer => {
+            frame(3.0, 4.5, 18.0, 12.0, 2.0);
+            line(&[(12.0, 16.5), (12.0, 20.0)]);
+            line(&[(8.0, 20.0), (16.0, 20.0)]);
+        }
     }
 }
 
@@ -230,6 +241,16 @@ pub fn page_row(
     row.response
 }
 
+/// An icon on a round plate, at the head of a device's card.
+pub fn plate(ui: &mut egui::Ui, icon: Icon, side: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(side, side), egui::Sense::hover());
+    let fill = crate::theme::pick(ui, crate::theme::ACCENT_FILL);
+    let color = crate::theme::pick(ui, crate::theme::ACCENT);
+    ui.painter().circle_filled(rect.center(), side / 2.0, fill);
+    let inner = Rect::from_center_size(rect.center(), vec2(side, side) * 0.55);
+    paint(ui.painter(), icon, inner, color);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,7 +269,8 @@ mod tests {
     /// Each icon stays on its grid, so none touches the name beside it.
     #[test]
     fn no_icon_is_drawn_outside_its_square() {
-        for icon in Tab::ALL.map(of) {
+        let cards = [Icon::Phone, Icon::Computer];
+        for icon in Tab::ALL.map(of).into_iter().chain(cards) {
             let ctx = egui::Context::default();
             let square = Rect::from_min_size(Pos2::ZERO, vec2(24.0, 24.0));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {

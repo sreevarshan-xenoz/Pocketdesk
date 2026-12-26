@@ -1895,19 +1895,37 @@ impl PocketdeskApp {
     /// Start or Restart, and the pause.
     fn status_card(&mut self, ui: &mut egui::Ui) {
         crate::theme::card(ui, |ui| {
-            if self.snapshot.running {
-                ui.horizontal_wrapped(|ui| {
-                    status_line(ui, crate::theme::GOOD, "The server is running");
-                    ui.label(
-                        RichText::new(live_sessions(self.snapshot.sessions.len()))
-                            .color(crate::theme::muted(ui)),
-                    );
-                });
+            let running = self.snapshot.running;
+            let sessions = self.snapshot.sessions.len();
+            // Its question before a restart is a line of its own.
+            let asks = running && self.confirm_restart;
+            crate::widgets::card_head(
+                ui,
+                crate::icons::Icon::Computer,
+                |ui| {
+                    if running {
+                        card_title(ui, "The server is running");
+                        let live = crate::words::sentence(&live_sessions(sessions));
+                        ui.horizontal(|ui| card_state(ui, crate::theme::GOOD, &live));
+                    } else {
+                        // The bar's words and Start, here instead of the bar:
+                        // level with the icon while they are one line.
+                        if ui.available_width() > 400.0 {
+                            ui.add_space(9.0);
+                        }
+                        status_line(ui, crate::theme::WARN, STOPPED_BAR);
+                    }
+                },
+                |ui| {
+                    if !running {
+                        self.start_control(ui);
+                    } else if !asks {
+                        self.restart_button(ui);
+                    }
+                },
+            );
+            if asks {
                 self.restart_button(ui);
-            } else {
-                // The bar's words and Start, here instead of the bar.
-                status_line(ui, crate::theme::WARN, STOPPED_BAR);
-                ui.horizontal_wrapped(|ui| self.start_control(ui));
             }
             ui.separator();
             self.pause_row(ui);
@@ -1974,48 +1992,54 @@ impl PocketdeskApp {
         // PC6: the one viewed most recently first.
         for computer in pocketdesk_core::local::computers::by_recent(computers) {
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    // The file keeps the link's last word when the server
-                    // stops: nothing is linked then.
-                    let link = if running {
-                        crate::computers_view::link_words(computer)
-                    } else {
-                        "not linked".to_string()
-                    };
-                    crate::theme::dot(
-                        ui,
-                        match computer.link.as_str() {
-                            _ if !running => crate::theme::MUTED,
-                            "linked" => crate::theme::GOOD,
-                            "refused" => crate::theme::WARN,
-                            _ => crate::theme::MUTED,
-                        },
-                    );
-                    ui.label(RichText::new(&computer.name).strong());
-                    ui.label(
-                        RichText::new(crate::words::sentence(&link)).color(crate::theme::muted(ui)),
-                    );
-                    if let Some(viewed) = crate::computers_view::viewed_words(computer, now) {
-                        ui.label(RichText::new(viewed).color(crate::theme::muted(ui)));
-                    }
-                });
                 let reach = crate::computers_view::view_reach(computer, running);
                 // PC6: with its link down and a way to wake it known,
                 // Show its screen offers to wake it first.
                 let wakes = crate::computers_view::can_wake(computer, running);
-                ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .add_enabled(reach.is_ok() || wakes, egui::Button::new("Show its screen"))
-                        .on_hover_text("Its screen in a window here.")
-                        .on_disabled_hover_text(reach.err().unwrap_or_default())
-                        .clicked()
-                    {
-                        self.computers.show_or_offer(computer, running);
-                    }
-                    if ui.button(SHARE_INPUT).clicked() {
-                        crate::widgets::ask(ui.ctx(), crate::widgets::Ask::Go(Tab::KeyboardMouse));
-                    }
-                });
+                crate::widgets::card_head(
+                    ui,
+                    crate::icons::Icon::Computer,
+                    |ui| {
+                        card_title(ui, &computer.name);
+                        ui.horizontal_wrapped(|ui| {
+                            // The file keeps the link's last word when the
+                            // server stops: nothing is linked then.
+                            let link = if running {
+                                crate::computers_view::link_words(computer)
+                            } else {
+                                "not linked".to_string()
+                            };
+                            let token = match computer.link.as_str() {
+                                _ if !running => crate::theme::MUTED,
+                                "linked" => crate::theme::GOOD,
+                                "refused" => crate::theme::WARN,
+                                _ => crate::theme::MUTED,
+                            };
+                            card_state(ui, token, &crate::words::sentence(&link));
+                            if let Some(viewed) = crate::computers_view::viewed_words(computer, now)
+                            {
+                                card_fact(ui, viewed);
+                            }
+                        });
+                    },
+                    |ui| {
+                        if ui
+                            .add_enabled(
+                                reach.is_ok() || wakes,
+                                egui::Button::new("Show its screen"),
+                            )
+                            .on_hover_text("Its screen in a window here.")
+                            .on_disabled_hover_text(reach.err().unwrap_or_default())
+                            .clicked()
+                        {
+                            self.computers.show_or_offer(computer, running);
+                        }
+                        if ui.button(SHARE_INPUT).clicked() {
+                            let page = crate::widgets::Ask::Go(Tab::KeyboardMouse);
+                            crate::widgets::ask(ui.ctx(), page);
+                        }
+                    },
+                );
                 // UX 1's item 2: why it is off, in a line.
                 if let Err(why) = reach
                     && !wakes
@@ -2028,25 +2052,29 @@ impl PocketdeskApp {
         }
         for device in into_here {
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    let (token, place) = if device.connected {
-                        (crate::theme::GOOD, "In a session")
-                    } else if device.linked {
-                        (crate::theme::GOOD, "Linked")
-                    } else {
-                        (crate::theme::MUTED, "Away")
-                    };
-                    crate::theme::dot(ui, token);
-                    ui.label(
-                        RichText::new(model::device_label(&self.snapshot.devices, &device.id))
-                            .strong(),
-                    );
-                    ui.label(RichText::new(place).color(crate::theme::pick(ui, token)));
-                    ui.label(RichText::new("paired with this one").color(crate::theme::muted(ui)));
-                });
-                if ui.button("What it may do").clicked() {
-                    crate::widgets::ask(ui.ctx(), crate::widgets::Ask::Go(Tab::Devices));
-                }
+                let (token, place) = if device.connected {
+                    (crate::theme::GOOD, "In a session")
+                } else if device.linked {
+                    (crate::theme::GOOD, "Linked")
+                } else {
+                    (crate::theme::MUTED, "Away")
+                };
+                crate::widgets::card_head(
+                    ui,
+                    crate::icons::Icon::Computer,
+                    |ui| {
+                        card_title(ui, &model::device_label(&self.snapshot.devices, &device.id));
+                        ui.horizontal_wrapped(|ui| {
+                            card_state(ui, token, place);
+                            card_fact(ui, "paired with this one");
+                        });
+                    },
+                    |ui| {
+                        if ui.button("What it may do").clicked() {
+                            crate::widgets::ask(ui.ctx(), crate::widgets::Ask::Go(Tab::Devices));
+                        }
+                    },
+                );
             });
         }
     }
@@ -2412,38 +2440,87 @@ impl PocketdeskApp {
         for row in &rows {
             let device = row.device;
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    // UX 3: where it is as a dot too.
-                    crate::theme::dot(
-                        ui,
-                        if row.place == model::Place::Away {
+                // Eleven greyed buttons said nothing more than one line, and
+                // hid the devices below: none can be pressed, so they are in
+                // a fold until the phone is back.
+                let out_of_reach = row.place == model::Place::Away
+                    && [row.ring, row.mute, row.file, row.link, row.clipboard]
+                        .iter()
+                        .all(Result::is_err);
+                // What is done most stands at the card's right.
+                let mut often = |ui: &mut egui::Ui| {
+                    let file_why = row
+                        .file
+                        .err()
+                        .unwrap_or("Open Files with this phone chosen.");
+                    if ui
+                        .add_enabled(row.file.is_ok(), egui::Button::new("Send file…"))
+                        .on_hover_text(file_why)
+                        .on_disabled_hover_text(file_why)
+                        .clicked()
+                    {
+                        send_file = Some(device.id.clone());
+                    }
+                    let ring_why = row.ring.err().unwrap_or(
+                        "Ring it for 30 seconds, through Do Not Disturb when the phone lets alarms through. At most once a minute.",
+                    );
+                    if ui
+                        .add_enabled(row.ring.is_ok(), egui::Button::new("Ring"))
+                        .on_hover_text(ring_why)
+                        .on_disabled_hover_text(ring_why)
+                        .clicked()
+                    {
+                        ring = Some(device.id.clone());
+                    }
+                };
+                crate::widgets::card_head(
+                    ui,
+                    crate::icons::Icon::Phone,
+                    |ui| {
+                        let name = model::device_label(&self.snapshot.devices, &device.id);
+                        card_title(ui, &name).on_hover_text(&device.id);
+                        let (place, why) = match row.place {
+                            model::Place::Session => {
+                                ("In a session", "It is in a session with this computer now.")
+                            }
+                            model::Place::Linked => (
+                                "Linked",
+                                "Not in a session, but a feature on the phone keeps a link to this computer.",
+                            ),
+                            model::Place::Away => (
+                                "Away",
+                                "Nothing reaches it now: not in a session, and no feature on the phone keeps a link.",
+                            ),
+                        };
+                        let token = if row.place == model::Place::Away {
                             crate::theme::MUTED
                         } else {
                             crate::theme::GOOD
-                        },
-                    );
-                    ui.label(RichText::new(model::device_label(&self.snapshot.devices, &device.id)).strong())
-                        .on_hover_text(&device.id);
-                    let (place, why) = match row.place {
-                        model::Place::Session => {
-                            ("In a session", "It is in a session with this computer now.")
+                        };
+                        let mut facts = Vec::new();
+                        if let Some(quiet) = model::quiet_text(device.quiet.as_ref(), now) {
+                            facts.push(quiet);
                         }
-                        model::Place::Linked => (
-                            "Linked",
-                            "Not in a session, but a feature on the phone keeps a link to this computer.",
-                        ),
-                        model::Place::Away => (
-                            "Away",
-                            "Nothing reaches it now: not in a session, and no feature on the phone keeps a link.",
-                        ),
-                    };
-                    let color = if row.place == model::Place::Away {
-                        crate::theme::muted(ui)
-                    } else {
-                        crate::theme::good(ui)
-                    };
-                    ui.label(RichText::new(place).color(color)).on_hover_text(why);
-                });
+                        if row.place != model::Place::Session {
+                            facts.push(match row.last_session {
+                                Some(at) => format!("last session {}", crate::words::ago(now, at)),
+                                // The log's tail holds a few hundred sessions.
+                                None => "no recent session".to_string(),
+                            });
+                        }
+                        ui.horizontal_wrapped(|ui| {
+                            card_state(ui, token, place).on_hover_text(why);
+                            if !facts.is_empty() {
+                                card_fact(ui, crate::words::sentence(&facts.join(" · ")));
+                            }
+                        });
+                    },
+                    |ui| {
+                        if !out_of_reach {
+                            often(ui);
+                        }
+                    },
+                );
                 // Its battery, and its last session unless one runs now
                 // (a session is recorded when it ends).
                 // The battery as a small bar, in the warning colour when low
@@ -2480,22 +2557,6 @@ impl PocketdeskApp {
                     ui.label(RichText::new(state).color(crate::theme::muted(ui)))
                         .on_hover_text("As the phone last said, with its battery");
                 }
-                let mut facts = Vec::new();
-                if let Some(quiet) = model::quiet_text(device.quiet.as_ref(), now) {
-                    facts.push(quiet);
-                }
-
-                if row.place != model::Place::Session {
-                    facts.push(match row.last_session {
-                        Some(at) => format!("last session {}", crate::words::ago(now, at)),
-                        // The log's tail holds a few hundred sessions.
-                        None => "no recent session".to_string(),
-                    });
-                }
-                ui.label(
-                    RichText::new(crate::words::sentence(&facts.join(" · ")))
-                        .color(crate::theme::muted(ui)),
-                );
                 // N2: what it plays, in a session or linked with its
                 // background reporter on, with the player's buttons.
                 if let Some(playing) = row.playing {
@@ -2545,25 +2606,10 @@ impl PocketdeskApp {
                         None,
                     );
                 }
-                // Eleven greyed buttons said nothing more than that line, and
-                // hid the devices below: none can be pressed, so they are in
-                // a fold until the phone is back.
-                let out_of_reach = row.place == model::Place::Away
-                    && [row.ring, row.mute, row.file, row.link, row.clipboard]
-                        .iter()
-                        .all(Result::is_err);
                 let mut actions = |ui: &mut egui::Ui| {
                     ui.horizontal_wrapped(|ui| {
-                    let ring_why = row.ring.err().unwrap_or(
-                        "Ring it for 30 seconds, through Do Not Disturb when the phone lets alarms through. At most once a minute.",
-                    );
-                    if ui
-                        .add_enabled(row.ring.is_ok(), egui::Button::new("Ring"))
-                        .on_hover_text(ring_why)
-                        .on_disabled_hover_text(ring_why)
-                        .clicked()
-                    {
-                        ring = Some(device.id.clone());
+                    if out_of_reach {
+                        often(ui);
                     }
                     // D2: Mute for an hour, or Unmute a mute from here.
                     let muted = model::muted_from_here(device.quiet.as_ref(), now);
@@ -2588,15 +2634,6 @@ impl PocketdeskApp {
                         .clicked()
                     {
                         mute = Some((device.id.clone(), if muted { 0 } else { 60 }));
-                    }
-                    let file_why = row.file.err().unwrap_or("Open Files with this phone chosen.");
-                    if ui
-                        .add_enabled(row.file.is_ok(), egui::Button::new("Send file…"))
-                        .on_hover_text(file_why)
-                        .on_disabled_hover_text(file_why)
-                        .clicked()
-                    {
-                        send_file = Some(device.id.clone());
                     }
                     let link_why = row.link.err().unwrap_or("A web link it opens from a notification.");
                     if ui
@@ -2938,65 +2975,81 @@ impl PocketdeskApp {
         for device in &self.snapshot.devices {
             // UX 3: a card per device.
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    // Its id only when it has no name; else on hover, as on
-                    // the Overview.
-                    match &device.name {
-                        Some(name) => ui.label(RichText::new(name).strong()),
-                        None => ui.monospace(short(&device.id)),
-                    }
-                    .on_hover_text(&device.id);
-                    ui.label(
-                        RichText::new(match device.grant_remaining {
-                            None if device.computer => "a computer".to_string(),
-                            None => "permanent".to_string(),
-                            Some(secs) => format!("{} left", human_duration(secs)),
-                        })
-                        .color(crate::theme::muted(ui)),
-                    );
-                    // Where it is, in the Overview's words (E5).
-                    if device.connected {
-                        ui.label(RichText::new("In a session").color(crate::theme::good(ui)));
-                    } else if device.linked {
-                        ui.label(RichText::new("Linked").color(crate::theme::good(ui)));
-                    } else {
-                        ui.label(RichText::new("Away").color(crate::theme::muted(ui)));
-                    }
-                    if let Some(battery) = device.battery.as_ref() {
-                        ui.label(format!("Battery {}", battery_text(Some(battery), now)))
-                            .on_hover_text(
-                                "The phone's battery, as it last reported it in a session",
+                let icon = if device.computer {
+                    crate::icons::Icon::Computer
+                } else {
+                    crate::icons::Icon::Phone
+                };
+                crate::widgets::card_head(
+                    ui,
+                    icon,
+                    |ui| {
+                        // Its id only when it has no name; else on hover, as on
+                        // the Overview.
+                        match &device.name {
+                            Some(name) => card_title(ui, name),
+                            None => ui.monospace(short(&device.id)),
+                        }
+                        .on_hover_text(&device.id);
+                        ui.horizontal_wrapped(|ui| {
+                            // Where it is, in the Overview's words (E5).
+                            if device.connected {
+                                card_state(ui, crate::theme::GOOD, "In a session");
+                            } else if device.linked {
+                                card_state(ui, crate::theme::GOOD, "Linked");
+                            } else {
+                                card_state(ui, crate::theme::MUTED, "Away");
+                            }
+                            card_fact(
+                                ui,
+                                match device.grant_remaining {
+                                    None if device.computer => "a computer".to_string(),
+                                    None => "permanent".to_string(),
+                                    Some(secs) => format!("{} left", human_duration(secs)),
+                                },
                             );
-                    }
-                    // Item 4: the release it runs, and which to update.
-                    version_label(ui, device.version.as_deref(), version_hints);
-                    // N1: ring a phone that keeps a link, with Ring on.
-                    let can_ring = device.linked
-                        && !device.computer
-                        && device.permissions.allows(Capability::Ring);
-                    let why = if device.computer {
-                        "A computer is not rung."
-                    } else if !device.permissions.allows(Capability::Ring) {
-                        "Ring is off for this phone, in its section below."
-                    } else if !device.linked {
-                        "Not linked now: it rings in a session, or with \"Ring from the computer\" on in Pocketdesk's Settings on the phone."
-                    } else {
-                        "Ring it for 30 seconds, through Do Not Disturb when the phone lets alarms through: at full volume before Android 17, at the phone's alarm volume on 17 and newer. At most once a minute."
-                    };
-                    if ui
-                        .add_enabled(can_ring, egui::Button::new("Ring"))
-                        .on_hover_text(why)
-                        .on_disabled_hover_text(why)
-                        .clicked()
-                    {
-                        ring = Some(device.id.clone());
-                    }
-                    if self.confirm_revoke.as_deref() != Some(&device.id)
-                        && ui.button("Unpair…").clicked()
-                    {
-                        revoke = Some(Some(device.id.clone()));
-                    }
-                });
+                            if let Some(battery) = device.battery.as_ref() {
+                                card_fact(
+                                    ui,
+                                    format!("Battery {}", battery_text(Some(battery), now)),
+                                )
+                                .on_hover_text(
+                                    "The phone's battery, as it last reported it in a session",
+                                );
+                            }
+                            // Item 4: the release it runs, and which to update.
+                            version_label(ui, device.version.as_deref(), version_hints);
+                        });
+                    },
+                    |ui| {
+                        // N1: ring a phone that keeps a link, with Ring on.
+                        let can_ring = device.linked
+                            && !device.computer
+                            && device.permissions.allows(Capability::Ring);
+                        let why = if device.computer {
+                            "A computer is not rung."
+                        } else if !device.permissions.allows(Capability::Ring) {
+                            "Ring is off for this phone, in its section below."
+                        } else if !device.linked {
+                            "Not linked now: it rings in a session, or with \"Ring from the computer\" on in Pocketdesk's Settings on the phone."
+                        } else {
+                            "Ring it for 30 seconds, through Do Not Disturb when the phone lets alarms through: at full volume before Android 17, at the phone's alarm volume on 17 and newer. At most once a minute."
+                        };
+                        if ui
+                            .add_enabled(can_ring, egui::Button::new("Ring"))
+                            .on_hover_text(why)
+                            .on_disabled_hover_text(why)
+                            .clicked()
+                        {
+                            ring = Some(device.id.clone());
+                        }
+                        if self.confirm_revoke.as_deref() != Some(&device.id)
+                            && ui.button("Unpair…").clicked()
+                        {
+                            revoke = Some(Some(device.id.clone()));
+                        }
+                    },
+                );
                 // U5: "Unpair" for a pairing everywhere, asked by name.
                 if self.confirm_revoke.as_deref() == Some(&device.id) {
                     ui.horizontal_wrapped(|ui| {
@@ -3015,7 +3068,7 @@ impl PocketdeskApp {
                 // What it may do and how its features stand, in its own
                 // card: below all the cards they were hard to match to one.
                 let label = model::device_label(&self.snapshot.devices, &device.id);
-                egui::CollapsingHeader::new(format!("What {label} may do"))
+                egui::CollapsingHeader::new(fold_title(ui, format!("What {label} may do")))
                 .id_salt(("permissions", &device.id))
                 .show(ui, |ui| {
                     ui.label(RichText::new(APPLIES_AT_ONCE).color(crate::theme::muted(ui)));
@@ -3158,8 +3211,7 @@ impl PocketdeskApp {
                         }
                     });
                     let mut ask_first = device.permissions.ask_first;
-                    if ui
-                        .checkbox(&mut ask_first, "Ask before each session")
+                    if crate::widgets::switch(ui, &mut ask_first, "Ask before each session")
                         .on_hover_text(
                             "Hold each session until you allow it here. Leave this off if \
                              you connect to this computer when nobody is at it.",
@@ -3206,8 +3258,7 @@ impl PocketdeskApp {
                                     .then(away_lock_unavailable)
                                     .flatten();
                                 let hint = hint_for(capability, device.computer, hint);
-                                if ui
-                                    .add_enabled(unavailable.is_none(), egui::Checkbox::new(&mut allowed, label))
+                                if crate::widgets::switch_if(ui, unavailable.is_none(), &mut allowed, label)
                                     .on_hover_text(hint)
                                     .on_disabled_hover_text(unavailable.unwrap_or(hint))
                                     .changed()
@@ -3239,9 +3290,12 @@ impl PocketdeskApp {
                 });
                 // L7: each feature as this computer, the phone and Android stand.
                 if !device.computer {
-                    egui::CollapsingHeader::new(format!("Features on both sides for {label}"))
-                        .id_salt(("switches", &device.id))
-                        .show(ui, |ui| switches_table(ui, device, &settings_off));
+                    egui::CollapsingHeader::new(fold_title(
+                        ui,
+                        format!("Features on both sides for {label}"),
+                    ))
+                    .id_salt(("switches", &device.id))
+                    .show(ui, |ui| switches_table(ui, device, &settings_off));
                 }
             });
             ui.add_space(4.0);
@@ -5483,13 +5537,50 @@ fn live_sessions(count: usize) -> String {
     }
 }
 
+/// A card's name, a step above the text under it.
+fn card_title(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(
+        RichText::new(text)
+            .size(crate::theme::CARD_TITLE_TEXT)
+            .strong(),
+    )
+}
+
+/// Where a device stands, with its dot: in `token`'s colour.
+fn card_state(ui: &mut egui::Ui, token: crate::theme::Token, text: &str) -> egui::Response {
+    crate::theme::dot(ui, token);
+    ui.label(RichText::new(text).color(crate::theme::pick(ui, token)))
+}
+
+/// One more thing a card says after [`card_state`].
+fn card_fact(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    let muted = crate::theme::muted(ui);
+    ui.label(RichText::new("·").color(muted));
+    ui.label(RichText::new(text).color(muted))
+}
+
+/// A fold's heading, cut short where the card is too narrow for it: egui
+/// draws one past the edge, and the page grew with it.
+fn fold_title(ui: &egui::Ui, text: String) -> egui::WidgetText {
+    let width = ui.available_width() - 2.0 * ui.spacing().indent;
+    egui::WidgetText::from(text)
+        .into_galley(
+            ui,
+            Some(egui::TextWrapMode::Truncate),
+            width,
+            egui::TextStyle::Button,
+        )
+        .into()
+}
+
 /// A coloured dot and a bold line. The dot is painted: the bundled fonts
 /// have no "●" glyph.
 fn status_line(ui: &mut egui::Ui, token: crate::theme::Token, text: &str) {
     let color = crate::theme::pick(ui, token);
     ui.horizontal(|ui| {
         crate::theme::dot(ui, token);
-        ui.label(RichText::new(text).color(color).strong());
+        // Down a line in a narrow card, not under the button beside it.
+        ui.add(egui::Label::new(RichText::new(text).color(color).strong()).wrap());
     });
 }
 

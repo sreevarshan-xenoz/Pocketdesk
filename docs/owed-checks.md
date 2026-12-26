@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1591 open items.
+1592 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 202 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 212 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 213 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 49 |
@@ -942,6 +942,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On Windows at 100% and 150%, the menu's icons are sharp, and all fifteen pages show in the window as it first opens. (where: owner)
 - A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
 - In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
+- With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
 
 ## A phone with a SIM
 

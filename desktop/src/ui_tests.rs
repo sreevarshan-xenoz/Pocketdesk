@@ -2102,8 +2102,8 @@ fn add_computer(state: &Path, name: &str) {
     .expect("a computers file");
 }
 
-/// UX 3: the Overview's Start is in its status card, between the words
-/// that the server is stopped and the pause, and the bar at the top is not
+/// UX 3: the Overview's Start is in its status card, at the right of the
+/// words that the server is stopped and above the pause, and the bar at the top is not
 /// drawn there (one Start, not two); other pages keep the bar. Restart
 /// takes its place with the server running, which no test here starts.
 #[test]
@@ -2114,7 +2114,7 @@ fn the_overviews_start_is_in_its_status_card() {
     // One Start on the page: get_by_label fails on two.
     let start = app.get_by_label(crate::app::START_SERVER).rect();
     let pause = app.get_by_label(crate::tray_menu::PAUSE_LABEL).rect();
-    assert!(words.bottom() <= start.top(), "{words:?} above {start:?}");
+    assert!(words.right() <= start.left(), "{words:?} beside {start:?}");
     assert!(start.bottom() <= pause.top(), "{start:?} above {pause:?}");
     go_to(&app, Tab::Devices);
     app.run_steps(3);

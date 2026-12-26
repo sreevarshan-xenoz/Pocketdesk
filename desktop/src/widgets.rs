@@ -257,7 +257,13 @@ const SWITCH: egui::Vec2 = egui::vec2(38.0, 22.0);
 
 /// `words` with a switch at their right, one control over the whole row.
 pub fn switch(ui: &mut egui::Ui, on: &mut bool, words: &str) -> egui::Response {
-    ui.scope(|ui| switch_beside(ui, on, words)).inner
+    switch_if(ui, true, on, words)
+}
+
+/// [`switch`], greyed out unless `enabled`.
+pub fn switch_if(ui: &mut egui::Ui, enabled: bool, on: &mut bool, words: &str) -> egui::Response {
+    ui.scope(|ui| switch_beside_if(ui, enabled, on, words))
+        .inner
 }
 
 /// A [`setting`]'s switch, at the right of its name and of the `words` that
@@ -378,6 +384,72 @@ fn paint_switch(ui: &egui::Ui, track: egui::Rect, on: bool, response: &egui::Res
         );
     }
 }
+
+/// The head of a device's card: its icon on a plate, its name and state
+/// (`words`), and what is done with it most (`actions`) at the right; under
+/// the words where the card is too narrow for both.
+pub fn card_head(
+    ui: &mut egui::Ui,
+    icon: crate::icons::Icon,
+    words: impl FnOnce(&mut egui::Ui),
+    actions: impl FnOnce(&mut egui::Ui),
+) {
+    // How wide the actions are on one line, as drawn last.
+    let id = ui.unique_id().with("head");
+    let known: Option<f32> = ui.data(|d| d.get_temp(id));
+    let full = ui.available_rect_before_wrap();
+    let aside = known.unwrap_or(f32::INFINITY);
+    let left = full.width() - PLATE - HEAD_GAP;
+    let beside = left - aside - HEAD_GAP >= HEAD_LEAST;
+    let head = ui
+        .horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = HEAD_GAP;
+            crate::icons::plate(ui, icon, PLATE);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(6.0, 1.0);
+                ui.set_width(if beside {
+                    left - aside - HEAD_GAP
+                } else {
+                    left
+                });
+                words(ui);
+            });
+        })
+        .response
+        .rect;
+    let drawn = if beside {
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(full.right() - aside, head.top()),
+            egui::pos2(full.right(), head.bottom()),
+        );
+        let mut there = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(rect)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        actions(&mut there);
+        there.min_rect().width()
+    } else {
+        let line = ui.horizontal_wrapped(actions).response.rect;
+        // Over several lines it says nothing of its width on one.
+        if line.height() < ui.spacing().interact_size.y * 1.5 {
+            line.width()
+        } else {
+            f32::INFINITY
+        }
+    };
+    if known.is_none_or(|w| w != drawn && (w - drawn).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(id, drawn));
+        ui.ctx()
+            .request_discard("a card's actions have a new width");
+    }
+}
+
+/// The side of a card's plate, the room beside it, and the least its words
+/// are given with the actions at their right.
+const PLATE: f32 = 38.0;
+const HEAD_GAP: f32 = 12.0;
+const HEAD_LEAST: f32 = 200.0;
 
 /// The one button a page is there for, filled with the accent: Start
 /// server, or an empty page's Pair a phone. The others stay grey.
