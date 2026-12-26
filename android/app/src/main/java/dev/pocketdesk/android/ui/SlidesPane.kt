@@ -140,7 +140,7 @@ fun SlidesPane(address: String, controlPort: Int, modifier: Modifier = Modifier,
         if (show == null) {
             Text(
                 when {
-                    failure != null -> stringResource(R.string.slides_failed, failure.orEmpty())
+                    failure != null -> stringResource(R.string.slides_failed, failure.orEmpty().trimEnd('.'))
                     shown == null -> stringResource(R.string.slides_asking)
                     else -> stringResource(shown.why)
                 },
