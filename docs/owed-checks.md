@@ -2402,7 +2402,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **300. A terminal on the phone**
 
-- On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
+- On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux) (2026-12-27, a stand-in phone with the app's own screen reader: `htop`, `vim`, `mc`, `tmux` and a dialog box draw right and take keys, and `htop` goes with the terminal. The app itself is left.)
 
 **312. zbus 6, pipewire-rs 0.10 (Linux)**
 

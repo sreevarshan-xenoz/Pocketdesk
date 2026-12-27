@@ -48,6 +48,7 @@ struct Terminal {
     address: String,
     port: u16,
     parser: vt100::Parser<Answers>,
+    codes: crate::terminal_codes::Codes,
     /// Bytes of output that came, and how many the computer was told of.
     got: u64,
     said: u64,
@@ -87,7 +88,7 @@ pub(crate) fn receive(body: &Value, address: &str, port: u16) -> Vec<Ask> {
             word("data").and_then(|d| base64::engine::general_purpose::STANDARD.decode(d).ok())
         {
             t.state = "open";
-            t.parser.process(&bytes);
+            t.codes.feed(&bytes, &mut t.parser);
             t.got += bytes.len() as u64;
             let answers = std::mem::take(&mut t.parser.callbacks_mut().0);
             if !answers.is_empty() {
@@ -146,6 +147,7 @@ pub async fn open(address: String, port: u16, cols: u16, rows: u16) -> Result<St
                 SCROLLBACK,
                 Answers::default(),
             ),
+            codes: Default::default(),
             got: 0,
             said: 0,
             state: "waiting",
@@ -496,6 +498,7 @@ mod tests {
             address: "192.0.2.7".into(),
             port: 1716,
             parser: vt100::Parser::new_with_callbacks(4, 12, SCROLLBACK, Answers::default()),
+            codes: Default::default(),
             got: 0,
             said: 0,
             state: "waiting",

@@ -39,6 +39,7 @@ mod remote_devices;
 mod session;
 mod tasks;
 mod terminal;
+mod terminal_codes;
 mod typing;
 mod unpaired;
 mod wake_helper;

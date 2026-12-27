@@ -4121,7 +4121,7 @@ A key set under "Show a window on the phone with a key" in the computer's Settin
 
 - [ ] A computer's menu, "Run a command", "Open a terminal": PowerShell on Windows with its prompt; `dir` answers, the arrows bring back the last line, Tab completes, Ctrl then C stops a `ping -t`. (where: here)
 - [ ] The phone turned, and its keyboard hidden: the text fits the new size. A drag looks back, typing returns to the end. (where: here)
-- [ ] On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
+- [ ] On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux) (2026-12-27, a stand-in phone with the app's own screen reader: `htop`, `vim`, `mc`, `tmux` and a dialog box draw right and take keys, and `htop` goes with the terminal. The app itself is left.)
 - [ ] With either switch off it says which. Turned off while one is open, it ends and says so. (where: here)
 - [ ] A Bluetooth keyboard types in it, Ctrl and the arrows with it. TalkBack reads the text. (where: here)
 
