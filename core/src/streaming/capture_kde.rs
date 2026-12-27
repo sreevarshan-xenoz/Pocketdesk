@@ -82,10 +82,10 @@ fn portal_streams(streams: &[ashpd::desktop::screencast::Stream]) -> Vec<PortalS
         .map(|s| PortalStream {
             node: s.pipe_wire_node_id(),
             kind: match s.source_type() {
-                Some(SourceType::Window) => StreamKind::Window,
-                Some(SourceType::Monitor) => StreamKind::Monitor,
-                Some(SourceType::Virtual) => StreamKind::Virtual,
-                None => StreamKind::Unknown,
+                Some(SourceType::WINDOW) => StreamKind::Window,
+                Some(SourceType::MONITOR) => StreamKind::Monitor,
+                Some(SourceType::VIRTUAL) => StreamKind::Virtual,
+                _ => StreamKind::Unknown,
             },
             size: s.size(),
             names: [s.id(), s.mapping_id()]
@@ -131,7 +131,7 @@ pub async fn start_window_capture(
     // Everything from here is undone (the session closed) if it fails.
     let picked = async {
         let mut options = SelectSourcesOptions::default()
-            .set_sources(Some(ashpd::enumflags2::BitFlags::from(SourceType::Window)))
+            .set_sources(Some(SourceType::WINDOW))
             .set_multiple(Some(false))
             .set_persist_mode(if kept.is_some() {
                 PersistMode::ExplicitlyRevoked
@@ -141,8 +141,8 @@ pub async fn start_window_capture(
             .set_restore_token(saved.as_deref());
         // The pointer stays out of the picture where the portal can say so.
         let modes = tokio::time::timeout(CALL_WAIT, screencast.available_cursor_modes()).await;
-        if matches!(&modes, Ok(Ok(modes)) if modes.contains(CursorMode::Hidden)) {
-            options = options.set_cursor_mode(Some(CursorMode::Hidden));
+        if matches!(&modes, Ok(Ok(modes)) if modes.contains(CursorMode::HIDDEN)) {
+            options = options.set_cursor_mode(Some(CursorMode::HIDDEN));
         }
         tokio::time::timeout(CALL_WAIT, screencast.select_sources(&session, options))
             .await

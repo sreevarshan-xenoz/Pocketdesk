@@ -184,7 +184,7 @@ async fn run(
                 say(events, Portal::Standing(Standing::NeedsPermission))?;
             }
             let options = StartOptions::default()
-                .set_capabilities(Capabilities::Keyboard | Capabilities::Pointer)
+                .set_capabilities(Capabilities::KEYBOARD | Capabilities::POINTER)
                 .set_persist_mode(PersistMode::ExplicitlyRevoked)
                 .set_restore_token(token.map(|t| t.as_str().to_string()));
             // The dialog may wait on the owner a long while: sharing
@@ -234,7 +234,7 @@ async fn run(
         // A version 1 portal starts the session as it creates it.
         Err(ashpd::Error::RequiresVersion(_, _)) => {
             let options = CreateSessionOptions::default()
-                .set_capabilities(Capabilities::Keyboard | Capabilities::Pointer);
+                .set_capabilities(Capabilities::KEYBOARD | Capabilities::POINTER);
             portal
                 .create_session(None, options)
                 .await

@@ -79,9 +79,8 @@ jobs:
         timeout-minutes: 30
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod* && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && sudo apt-get install -y --no-install-recommends libpipewire-0.3-dev libwayland-dev libegl1-mesa-dev libgbm-dev pkg-config libavcodec-dev libavdevice-dev libavfilter-dev libavformat-dev libavutil-dev libswresample-dev libswscale-dev
 
-      # Two builds, so the server's zbus `tokio` is not unified into the
-      # window's: AccessKit runs zbus on async-io there (N10). The tarball's
-      # server is a third, without the in-process encoder (`inproc`): it links
+      # The server and the window apart, so neither's features reach the
+      # other. The tarball's server is a third, without the in-process encoder (`inproc`): it links
       # no FFmpeg library, whose sonames change with each FFmpeg major, and
       # encodes through the system `ffmpeg` program instead, so it runs on
       # Arch's or Fedora's FFmpeg as well as this runner's. The .deb, built for

@@ -4229,3 +4229,14 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] Sound: a tap anywhere on Mute's row or on an output's row works, and TalkBack says each as one switch or one choice. (where: here)
 - [ ] Deck: the buttons of a row are equally tall with a long name among them, and the desk panel's page names can be read in the dark. (where: here)
 - [ ] Power and a computer's "…" menu show an icon beside each choice, and TalkBack reads only the words. (where: here)
+
+## 312. zbus 6, pipewire-rs 0.10 (Linux)
+
+The Linux computer's D-Bus and PipeWire libraries went up a major version for RUSTSEC-2026-0724. The tests cover them on a private bus; these want a real desktop.
+
+- [ ] The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: by hand)
+- [ ] A phone as a camera: the picture shows in a program on the computer. (where: by hand)
+- [ ] A phone's notification shows, and Reply on it answers on the phone. (where: by hand)
+- [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: by hand)
+- [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: by hand)
+- [ ] Orca reads the app's window. (where: by hand)

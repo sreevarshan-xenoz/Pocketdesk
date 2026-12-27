@@ -51,7 +51,7 @@ struct StreamUserData {
 
 /// Whether the screencast portal can leave the pointer out of the picture
 /// and send it as metadata, and the session wants that: the portal offers
-/// [`CursorMode::Metadata`]. When it does, the stream is asked for the
+/// [`CursorMode::METADATA`]. When it does, the stream is asked for the
 /// metadata; otherwise the capture is as it was and the viewer keeps
 /// whatever pointer there is in the picture. The feed is told the picture
 /// has no pointer in it only once the PipeWire capture thread holds the
@@ -66,11 +66,11 @@ async fn metadata_cursor(
         .await
         .ok()?
         .ok()?;
-    if !modes.contains(CursorMode::Metadata) {
+    if !modes.contains(CursorMode::METADATA) {
         info!("The screencast portal offers no cursor metadata: the pointer stays as it was");
         return None;
     }
-    Some((CursorMode::Metadata, feed.clone()))
+    Some((CursorMode::METADATA, feed.clone()))
 }
 
 /// Choose the PipeWire stream for the requested monitor from
@@ -188,7 +188,7 @@ pub async fn start_capture(
         // Determine which monitor to capture (F2: multi-monitor).
         // ashpd screencast captures all monitors; we'll select based on config.monitor_index.
         // For now, Portal captures primary monitor by default.
-        let source_types = ashpd::enumflags2::BitFlags::from(SourceType::Monitor);
+        let source_types = SourceType::MONITOR;
         // N8: with the owner's choice, ask the portal to keep its grant and
         // restore it from the token it gave last; a token it refuses only means
         // the dialog again.
@@ -486,7 +486,7 @@ async fn start_remote_desktop_capture(
             remote.select_devices(
                 &session,
                 SelectDevicesOptions::default()
-                    .set_devices(DeviceType::Keyboard | DeviceType::Pointer)
+                    .set_devices(DeviceType::KEYBOARD | DeviceType::POINTER)
                     .set_persist_mode(persist_mode(persist))
                     .set_restore_token(token),
             ),
@@ -501,7 +501,7 @@ async fn start_remote_desktop_capture(
             screencast.select_sources(
                 &session,
                 SelectSourcesOptions::default()
-                    .set_sources(Some(ashpd::enumflags2::BitFlags::from(SourceType::Monitor)))
+                    .set_sources(Some(SourceType::MONITOR))
                     .set_multiple(Some(true))
                     .set_cursor_mode(metadata.map(|(mode, _)| mode)),
             ),
@@ -878,7 +878,9 @@ fn run_pipewire_capture(
 
     // Run the main loop until cancellation
     loop {
-        mainloop.loop_().iterate(Duration::from_millis(100));
+        mainloop
+            .loop_()
+            .iterate(pipewire::loop_::Timeout::Finite(Duration::from_millis(100)));
         if let Some(dma) = &dma {
             for buffer in dma.returned() {
                 // SAFETY: a buffer of this stream that no frame holds any

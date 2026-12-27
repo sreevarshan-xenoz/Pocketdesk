@@ -3,15 +3,16 @@
 //! session binds them, with the keys Settings names as their preferred
 //! triggers; the desktop asks its owner once, and may give others. A press
 //! comes as the portal's `Activated` signal. A desktop without the portal
-//! takes no key, and Settings says so. Blocking zbus on threads of its own:
-//! this crate's zbus runs on async-io (N10).
+//! takes no key, and Settings says so. Asked from threads of its own, on a
+//! small runtime they share.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
+use futures_lite::StreamExt as _;
+use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant, Proxy, Variant};
 
 /// The shortcuts' ids with the portal.
 pub const CLIPBOARD: &str = "send-clipboard";
@@ -89,31 +90,41 @@ fn run(
         unsupported: true,
         ..Bound::default()
     };
-    let Ok(conn) = Connection::session() else {
+    // A worker of its own, so the connection is read while this thread waits
+    // for the next keys.
+    let Ok(runtime) = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .thread_name("portal-keys-worker")
+        .enable_all()
+        .build()
+    else {
         set(unsupported);
         return;
     };
-    let Ok(portal) = Proxy::new(&conn, DESTINATION, PATH, INTERFACE) else {
+    let opened = runtime.block_on(async {
+        let conn = Connection::session().await?;
+        let portal: Proxy<'static> = Proxy::new(&conn, DESTINATION, PATH, INTERFACE).await?;
+        // A portal without the interface answers no version.
+        portal.get_property::<u32>("version").await?;
+        zbus::Result::Ok((conn, portal))
+    });
+    let Ok((conn, portal)) = opened else {
         set(unsupported);
         return;
     };
-    // A portal without the interface answers no version.
-    if portal.get_property::<u32>("version").is_err() {
-        set(unsupported);
-        return;
-    }
     // Named, so the desktop knows whose keys these are (R4 review).
-    register_host(&conn);
+    runtime.block_on(register_host(&conn));
     let session: Arc<Mutex<Option<OwnedObjectPath>>> = Arc::new(Mutex::new(None));
     // Presses, for whichever session is current.
     {
         let conn = conn.clone();
         let session = session.clone();
         let bound = bound.clone();
+        let handle = runtime.handle().clone();
         let _ = std::thread::Builder::new()
             .name("portal-keys-presses".into())
             .spawn(move || {
-                presses(&conn, &session, &*pressed);
+                handle.block_on(presses(&conn, &session, &*pressed));
                 // Gone: no key fires any more, and Settings says so (R4 review).
                 *bound.lock().unwrap_or_else(|e| e.into_inner()) = Bound {
                     unsupported: true,
@@ -128,7 +139,7 @@ fn run(
             keys = newer;
         }
         if let Some(old) = session.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            close(&conn, &old);
+            runtime.block_on(close(&conn, &old));
         }
         let shortcuts: Vec<(&'static str, String, &'static str)> = [
             (
@@ -149,7 +160,7 @@ fn run(
             continue;
         }
         token += 1;
-        match bind(&conn, &portal, &shortcuts, token) {
+        match runtime.block_on(bind(&conn, &portal, &shortcuts, token)) {
             Ok((handle, taken)) => {
                 *session.lock().unwrap_or_else(|e| e.into_inner()) = Some(handle);
                 set(Bound {
@@ -165,22 +176,22 @@ fn run(
 }
 
 /// The portal's presses for the current session, until its signals end.
-fn presses(
+async fn presses(
     conn: &Connection,
     session: &Arc<Mutex<Option<OwnedObjectPath>>>,
     pressed: &(dyn Fn(&'static str) + Send + Sync),
 ) {
-    let Ok(portal) = Proxy::new(conn, DESTINATION, PATH, INTERFACE) else {
+    let Ok(portal) = Proxy::new(conn, DESTINATION, PATH, INTERFACE).await else {
         return;
     };
-    let Ok(signals) = portal.receive_signal("Activated") else {
+    let Ok(mut signals) = portal.receive_signal("Activated").await else {
         return;
     };
-    for message in signals {
+    while let Some(message) = signals.next().await {
         let Ok((handle, id, _, _)) =
             message
                 .body()
-                .deserialize::<(OwnedObjectPath, String, u64, HashMap<String, OwnedValue>)>()
+                .deserialize::<(OwnedObjectPath, String, u64, HashMap<String, OwnedVariant>)>()
         else {
             continue;
         };
@@ -427,7 +438,7 @@ fn system_data_dirs(
 /// package, keeping a desktop file of its id where none is installed.
 /// Portals older than the registry have none, which is no loss: they name
 /// it themselves.
-fn register_host(conn: &Connection) {
+async fn register_host(conn: &Connection) {
     let file_name = format!("{APP_ID}.desktop");
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let home = data_home(var("XDG_DATA_HOME").as_deref(), var("HOME").as_deref());
@@ -462,27 +473,30 @@ fn register_host(conn: &Connection) {
         DESTINATION,
         PATH,
         "org.freedesktop.host.portal.Registry",
-    ) {
-        let options: HashMap<&str, Value<'_>> = HashMap::new();
-        let _ = registry.call_method("Register", &(APP_ID, options));
+    )
+    .await
+    {
+        let options: HashMap<&str, Variant<'_>> = HashMap::new();
+        let _ = registry.call_method("Register", &(APP_ID, options)).await;
     }
 }
 
 /// A session with `shortcuts` bound; its handle and the ids the desktop
 /// took, which may be fewer than asked (R4 review).
-fn bind(
+async fn bind(
     conn: &Connection,
     portal: &Proxy<'_>,
     shortcuts: &[(&'static str, String, &'static str)],
     token: u32,
 ) -> zbus::Result<(OwnedObjectPath, Vec<String>)> {
     let handle_token = format!("pocketdesk_keys_{}_{token}", std::process::id());
-    let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-    options.insert("handle_token", Value::from(handle_token.as_str()));
-    options.insert("session_handle_token", Value::from(handle_token.as_str()));
-    let (code, results) = request(conn, &handle_token, || {
-        portal.call_method("CreateSession", &(options,))
-    })?;
+    let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
+    options.insert("handle_token", Variant::from(handle_token.as_str()));
+    options.insert("session_handle_token", Variant::from(handle_token.as_str()));
+    let (code, results) = request(conn, &handle_token, async {
+        portal.call_method("CreateSession", &(options,)).await
+    })
+    .await?;
     if code != 0 {
         return Err(zbus::Error::Failure("the session was refused".into()));
     }
@@ -495,45 +509,48 @@ fn bind(
                 .or_else(|| OwnedObjectPath::try_from(v.clone()).ok())
         })
         .ok_or_else(|| zbus::Error::Failure("no session handle".into()))?;
-    let list: Vec<(&str, HashMap<&str, Value<'_>>)> = shortcuts
+    let list: Vec<(&str, HashMap<&str, Variant<'_>>)> = shortcuts
         .iter()
         .map(|(id, trigger, what)| {
-            let mut details: HashMap<&str, Value<'_>> = HashMap::new();
-            details.insert("description", Value::from(*what));
-            details.insert("preferred_trigger", Value::from(trigger.as_str()));
+            let mut details: HashMap<&str, Variant<'_>> = HashMap::new();
+            details.insert("description", Variant::from(*what));
+            details.insert("preferred_trigger", Variant::from(trigger.as_str()));
             (*id, details)
         })
         .collect();
     let bind_token = format!("{handle_token}_bind");
-    let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-    options.insert("handle_token", Value::from(bind_token.as_str()));
+    let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
+    options.insert("handle_token", Variant::from(bind_token.as_str()));
     let path = ObjectPath::try_from(handle.as_str())?;
-    let answer = request(conn, &bind_token, || {
-        portal.call_method("BindShortcuts", &(path, list, "", options))
-    });
+    let answer = request(conn, &bind_token, async {
+        portal
+            .call_method("BindShortcuts", &(path, list, "", options))
+            .await
+    })
+    .await;
     let (code, results) = match answer {
         Ok(answer) => answer,
         Err(e) => {
-            close(conn, &handle);
+            close(conn, &handle).await;
             return Err(e);
         }
     };
     if code != 0 {
-        close(conn, &handle);
+        close(conn, &handle).await;
         return Err(zbus::Error::Failure("the keys were refused".into()));
     }
     Ok((handle, taken_ids(&results)))
 }
 
 /// The ids in a BindShortcuts answer's `shortcuts`, `a(sa{sv})`.
-fn taken_ids(results: &HashMap<String, OwnedValue>) -> Vec<String> {
-    let Some(Value::Array(list)) = results.get("shortcuts").map(|v| &**v) else {
+fn taken_ids(results: &HashMap<String, OwnedVariant>) -> Vec<String> {
+    let Some(Variant::Array(list)) = results.get("shortcuts").map(|v| &**v) else {
         return Vec::new();
     };
     list.iter()
         .filter_map(|item| match item {
-            Value::Structure(fields) => match fields.fields().first() {
-                Some(Value::Str(id)) => Some(id.to_string()),
+            Variant::Structure(fields) => match fields.fields().first() {
+                Some(Variant::Str(id)) => Some(id.to_string()),
                 _ => None,
             },
             _ => None,
@@ -544,11 +561,11 @@ fn taken_ids(results: &HashMap<String, OwnedValue>) -> Vec<String> {
 /// Make `call`, then wait for its Request's Response, at most
 /// [`ANSWER_WITHIN`]: subscribed before the call, at the path the portal
 /// will use, so none is missed; unanswered, the request is closed.
-fn request(
+async fn request(
     conn: &Connection,
     token: &str,
-    call: impl FnOnce() -> zbus::Result<zbus::Message>,
-) -> zbus::Result<(u32, HashMap<String, OwnedValue>)> {
+    call: impl Future<Output = zbus::Result<zbus::Message>>,
+) -> zbus::Result<(u32, HashMap<String, OwnedVariant>)> {
     let sender = conn
         .unique_name()
         .map(|n| n.trim_start_matches(':').replace('.', "_"))
@@ -559,35 +576,32 @@ fn request(
         DESTINATION,
         path.clone(),
         "org.freedesktop.portal.Request",
-    )?;
-    let mut responses = request.receive_signal("Response")?;
-    call()?;
-    let (answered, answer) = mpsc::channel();
-    let _ = std::thread::Builder::new()
-        .name("portal-keys-answer".into())
-        .spawn(move || {
-            let _ = answered.send(responses.next());
-        });
-    match answer.recv_timeout(ANSWER_WITHIN) {
+    )
+    .await?;
+    let mut responses = request.receive_signal("Response").await?;
+    call.await?;
+    match tokio::time::timeout(ANSWER_WITHIN, responses.next()).await {
         Ok(Some(response)) => response
             .body()
-            .deserialize::<(u32, HashMap<String, OwnedValue>)>(),
+            .deserialize::<(u32, HashMap<String, OwnedVariant>)>(),
         Ok(None) => Err(zbus::Error::Failure("no response".into())),
         Err(_) => {
-            let _ = request.call_method("Close", &());
+            let _ = request.call_method("Close", &()).await;
             Err(zbus::Error::Failure("the question was not answered".into()))
         }
     }
 }
 
-fn close(conn: &Connection, session: &OwnedObjectPath) {
+async fn close(conn: &Connection, session: &OwnedObjectPath) {
     if let Ok(proxy) = Proxy::new(
         conn,
         DESTINATION,
         session.as_str(),
         "org.freedesktop.portal.Session",
-    ) {
-        let _ = proxy.call_method("Close", &());
+    )
+    .await
+    {
+        let _ = proxy.call_method("Close", &()).await;
     }
 }
 
@@ -596,6 +610,168 @@ mod tests {
     use super::*;
 
     const OLD: &str = "[Desktop Entry]\nType=Application\nName=Pocketdesk\nExec=/opt/pd/pocketdesk-tray\nNoDisplay=true\n";
+
+    /// A portal that takes only the first key it is asked for.
+    struct Portal {
+        asked: Arc<Mutex<Vec<Vec<String>>>>,
+        closed: Arc<Mutex<Vec<String>>>,
+    }
+
+    type Options = HashMap<String, OwnedVariant>;
+
+    fn text(options: &Options, key: &str) -> String {
+        String::try_from(options[key].clone()).unwrap()
+    }
+
+    /// The answer to a request, at the path its token names.
+    async fn answer(conn: &Connection, sender: &str, token: &str, code: u32, results: Options) {
+        let name = sender.trim_start_matches(':').replace('.', "_");
+        conn.emit_signal(
+            Some(sender),
+            format!("{PATH}/request/{name}/{token}"),
+            "org.freedesktop.portal.Request",
+            "Response",
+            &(code, results),
+        )
+        .await
+        .unwrap();
+    }
+
+    fn variant(value: Variant<'_>) -> OwnedVariant {
+        OwnedVariant::try_from(value).unwrap()
+    }
+
+    struct Session(Arc<Mutex<Vec<String>>>, String);
+
+    #[zbus::interface(name = "org.freedesktop.portal.Session")]
+    impl Session {
+        fn close(&self) {
+            self.0.lock().unwrap().push(self.1.clone());
+        }
+    }
+
+    #[zbus::interface(name = "org.freedesktop.portal.GlobalShortcuts")]
+    impl Portal {
+        #[zbus(property, name = "version")]
+        fn version(&self) -> u32 {
+            1
+        }
+
+        async fn create_session(
+            &self,
+            #[zbus(connection)] conn: &Connection,
+            #[zbus(header)] header: zbus::message::Header<'_>,
+            options: Options,
+        ) -> OwnedObjectPath {
+            let token = text(&options, "session_handle_token");
+            let path = format!("{PATH}/session/{token}");
+            conn.object_server()
+                .at(path.as_str(), Session(self.closed.clone(), path.clone()))
+                .await
+                .unwrap();
+            let results = HashMap::from([(
+                "session_handle".to_string(),
+                variant(Variant::from(path.as_str())),
+            )]);
+            let sender = header.sender().unwrap().to_string();
+            answer(conn, &sender, &text(&options, "handle_token"), 0, results).await;
+            OwnedObjectPath::try_from("/request").unwrap()
+        }
+
+        async fn bind_shortcuts(
+            &self,
+            #[zbus(connection)] conn: &Connection,
+            #[zbus(header)] header: zbus::message::Header<'_>,
+            _session: OwnedObjectPath,
+            shortcuts: Vec<(String, Options)>,
+            _parent: String,
+            options: Options,
+        ) -> OwnedObjectPath {
+            let ids: Vec<String> = shortcuts.iter().map(|(id, _)| id.clone()).collect();
+            let given: Vec<(String, Options)> = shortcuts.into_iter().take(1).collect();
+            self.asked.lock().unwrap().push(ids);
+            let results = HashMap::from([("shortcuts".to_string(), variant(Variant::from(given)))]);
+            let sender = header.sender().unwrap().to_string();
+            answer(conn, &sender, &text(&options, "handle_token"), 0, results).await;
+            OwnedObjectPath::try_from("/request").unwrap()
+        }
+    }
+
+    /// The keys are asked for, what the desktop took is told, a press
+    /// arrives while the program waits for its next keys, and new keys
+    /// close the last session.
+    #[test]
+    fn the_portal_binds_presses_and_rebinds() {
+        use crate::bus_test::{on_private_bus, runtime, until};
+        on_private_bus(
+            "hotkey_portal::tests::the_portal_binds_presses_and_rebinds",
+            || {
+                let asked = Arc::<Mutex<Vec<Vec<String>>>>::default();
+                let closed = Arc::<Mutex<Vec<String>>>::default();
+                let portal = Portal {
+                    asked: asked.clone(),
+                    closed: closed.clone(),
+                };
+                let runtime = runtime();
+                let desktop = runtime
+                    .block_on(
+                        zbus::connection::Builder::session()
+                            .serve_at(PATH, portal)
+                            .name(DESTINATION)
+                            .build(),
+                    )
+                    .unwrap();
+                let presses = Arc::<Mutex<Vec<&'static str>>>::default();
+                let heard = presses.clone();
+                let keys = PortalKeys::start(move |id| heard.lock().unwrap().push(id));
+                let ctrl = |key: &str| Some(format!("Ctrl+Alt+{key}"));
+                keys.bind([ctrl("C"), ctrl("T"), None]);
+                until("the first keys", || keys.bound().clipboard);
+                assert_eq!(*asked.lock().unwrap(), [[CLIPBOARD, TYPING]]);
+                assert!(!keys.bound().typing, "the desktop did not take it");
+                let press = |number: u32, id: &str| {
+                    let path = format!(
+                        "{PATH}/session/pocketdesk_keys_{}_{number}",
+                        std::process::id()
+                    );
+                    let path = ObjectPath::try_from(path).unwrap();
+                    let body = (path, id, 0u64, HashMap::<String, OwnedVariant>::new());
+                    runtime
+                        .block_on(desktop.emit_signal(
+                            None::<&str>,
+                            PATH,
+                            INTERFACE,
+                            "Activated",
+                            &body,
+                        ))
+                        .unwrap();
+                };
+                press(1, CLIPBOARD);
+                until("the press", || *presses.lock().unwrap() == [CLIPBOARD]);
+                keys.bind([None, None, ctrl("W")]);
+                until("the next keys", || keys.bound().window);
+                assert_eq!(closed.lock().unwrap().len(), 1, "the last session");
+                // One from the session before is not the owner's any more.
+                press(1, CLIPBOARD);
+                press(2, WINDOW);
+                until("the new press", || presses.lock().unwrap().len() > 1);
+                assert_eq!(*presses.lock().unwrap(), [CLIPBOARD, WINDOW]);
+            },
+        );
+    }
+
+    /// A desktop without the portal says so.
+    #[test]
+    fn no_portal_reads_as_unsupported() {
+        use crate::bus_test::{on_private_bus, until};
+        on_private_bus(
+            "hotkey_portal::tests::no_portal_reads_as_unsupported",
+            || {
+                let keys = PortalKeys::start(|_| {});
+                until("the answer", || keys.bound().unsupported);
+            },
+        );
+    }
 
     fn ours(app: &str) -> String {
         stub_entry(app).expect("a path a desktop file carries")

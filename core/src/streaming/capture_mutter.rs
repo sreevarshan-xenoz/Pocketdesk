@@ -17,8 +17,8 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use ashpd::zbus::zvariant::{OwnedValue, Value};
 use ashpd::zbus::{Connection, Message};
+use ashpd::zbus::{OwnedVariant, Variant};
 use futures_lite::StreamExt;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
@@ -43,10 +43,10 @@ const CALL_WAIT: Duration = Duration::from_secs(10);
 
 /// The options for a ScreenCast session: linked to the RemoteDesktop
 /// session `remote_session_id` when the capture also takes input.
-pub fn session_options(remote_session_id: Option<&str>) -> HashMap<&'static str, Value<'_>> {
+pub fn session_options(remote_session_id: Option<&str>) -> HashMap<&'static str, Variant<'_>> {
     let mut options = HashMap::new();
     if let Some(id) = remote_session_id {
-        options.insert("remote-desktop-session-id", Value::from(id));
+        options.insert("remote-desktop-session-id", Variant::from(id));
     }
     options
 }
@@ -57,13 +57,13 @@ pub fn session_options(remote_session_id: Option<&str>) -> HashMap<&'static str,
 /// for as long as it runs. With `metadata` (a viewer that draws the
 /// pointer itself, local cursor) the cursor is still out of the picture and
 /// comes as the stream's cursor metadata (mutter's mode 2).
-pub fn record_options(metadata: bool) -> HashMap<&'static str, Value<'static>> {
+pub fn record_options(metadata: bool) -> HashMap<&'static str, Variant<'static>> {
     HashMap::from([
         (
             "cursor-mode",
-            Value::from(if metadata { 2u32 } else { 0u32 }),
+            Variant::from(if metadata { 2u32 } else { 0u32 }),
         ),
-        ("is-recording", Value::from(true)),
+        ("is-recording", Variant::from(true)),
     ])
 }
 
@@ -71,9 +71,9 @@ pub fn record_options(metadata: bool) -> HashMap<&'static str, Value<'static>> {
 /// two that `RecordMonitor` takes ([`record_options`]). The pointer is kept
 /// out of the picture (`metadata` false: a window lent to look at is shown
 /// with no trace of the owner's pointer).
-pub fn window_record_options(id: u64) -> HashMap<&'static str, Value<'static>> {
+pub fn window_record_options(id: u64) -> HashMap<&'static str, Variant<'static>> {
     let mut options = record_options(false);
-    options.insert("window-id", Value::from(id));
+    options.insert("window-id", Variant::from(id));
     options
 }
 
@@ -131,7 +131,7 @@ type LogicalRow = (
     u32,
     bool,
     Vec<MonitorSpec>,
-    HashMap<String, OwnedValue>,
+    HashMap<String, OwnedVariant>,
 );
 
 /// A mode of a physical monitor: `(id, width, height, refresh rate,
@@ -143,12 +143,12 @@ type ModeRow = (
     f64,
     f64,
     Vec<f64>,
-    HashMap<String, OwnedValue>,
+    HashMap<String, OwnedVariant>,
 );
 
 /// A physical monitor of `GetCurrentState`'s answer: `(spec, modes,
 /// properties)`. Only read so the answer's whole signature matches.
-type PhysicalRow = (MonitorSpec, Vec<ModeRow>, HashMap<String, OwnedValue>);
+type PhysicalRow = (MonitorSpec, Vec<ModeRow>, HashMap<String, OwnedVariant>);
 
 /// The whole answer of `GetCurrentState`: `(serial, monitors, logical
 /// monitors, properties)`.
@@ -156,7 +156,7 @@ type CurrentState = (
     u32,
     Vec<PhysicalRow>,
     Vec<LogicalRow>,
-    HashMap<String, OwnedValue>,
+    HashMap<String, OwnedVariant>,
 );
 
 /// The logical monitors mutter lists now.
@@ -196,7 +196,7 @@ async fn call<B>(
     body: &B,
 ) -> Result<Message>
 where
-    B: serde::ser::Serialize + ashpd::zbus::zvariant::DynamicType,
+    B: serde::ser::Serialize + ashpd::zbus::DynamicType,
 {
     let what = format!("{interface}.{method}");
     tokio::time::timeout(
@@ -210,7 +210,7 @@ where
 
 /// An object path from a call's answer.
 fn object_path(reply: &Message) -> Result<String> {
-    let path: ashpd::zbus::zvariant::OwnedObjectPath = reply.body().deserialize()?;
+    let path: ashpd::zbus::OwnedObjectPath = reply.body().deserialize()?;
     Ok(path.as_str().to_string())
 }
 
@@ -221,7 +221,7 @@ async fn property(
     path: &str,
     interface: &str,
     name: &str,
-) -> Result<OwnedValue> {
+) -> Result<OwnedVariant> {
     let reply = call(
         conn,
         destination,
@@ -231,7 +231,7 @@ async fn property(
         &(interface, name),
     )
     .await?;
-    let value: OwnedValue = reply.body().deserialize()?;
+    let value: OwnedVariant = reply.body().deserialize()?;
     Ok(value)
 }
 
@@ -300,7 +300,7 @@ impl Input {
 
     async fn notify<B>(&self, method: &str, body: &B) -> Result<()>
     where
-        B: serde::ser::Serialize + ashpd::zbus::zvariant::DynamicType,
+        B: serde::ser::Serialize + ashpd::zbus::DynamicType,
     {
         call(
             &self.conn,
@@ -1010,9 +1010,9 @@ fn destination_of(interface: &str) -> &'static str {
 }
 
 /// A stream's size from its `Parameters` (`size` is `(ii)`).
-pub fn stream_size(parameters: OwnedValue) -> Option<(u32, u32)> {
-    let parameters: HashMap<String, OwnedValue> = parameters.try_into().ok()?;
-    let Value::Structure(size) = &**parameters.get("size")? else {
+pub fn stream_size(parameters: OwnedVariant) -> Option<(u32, u32)> {
+    let parameters: HashMap<String, OwnedVariant> = parameters.try_into().ok()?;
+    let Variant::Structure(size) = &**parameters.get("size")? else {
         return None;
     };
     let [w, h] = size.fields() else {
@@ -1042,7 +1042,7 @@ mod tests {
         assert_eq!(linked.len(), 1);
         assert_eq!(
             linked["remote-desktop-session-id"],
-            Value::from("abc123"),
+            Variant::from("abc123"),
             "the id mutter gave the RemoteDesktop session"
         );
     }
@@ -1050,13 +1050,13 @@ mod tests {
     #[test]
     fn a_recording_hides_the_cursor_and_shows_gnomes_indicator() {
         let options = record_options(false);
-        assert_eq!(options["cursor-mode"], Value::from(0u32), "hidden");
-        assert_eq!(options["is-recording"], Value::from(true));
+        assert_eq!(options["cursor-mode"], Variant::from(0u32), "hidden");
+        assert_eq!(options["is-recording"], Variant::from(true));
         // A viewer that draws the pointer gets it as metadata, still out of
         // the picture.
         let options = record_options(true);
-        assert_eq!(options["cursor-mode"], Value::from(2u32), "metadata");
-        assert_eq!(options["is-recording"], Value::from(true));
+        assert_eq!(options["cursor-mode"], Variant::from(2u32), "metadata");
+        assert_eq!(options["is-recording"], Variant::from(true));
     }
 
     #[test]
@@ -1094,9 +1094,9 @@ mod tests {
     #[test]
     fn a_window_is_recorded_by_its_id_with_the_pointer_out_of_the_picture() {
         let options = window_record_options(2609479513);
-        assert_eq!(options["window-id"], Value::from(2609479513u64), "a t");
-        assert_eq!(options["cursor-mode"], Value::from(0u32), "hidden");
-        assert_eq!(options["is-recording"], Value::from(true));
+        assert_eq!(options["window-id"], Variant::from(2609479513u64), "a t");
+        assert_eq!(options["cursor-mode"], Variant::from(0u32), "hidden");
+        assert_eq!(options["is-recording"], Variant::from(true));
         assert_eq!(options.len(), 3, "nothing else is asked of mutter");
     }
 
@@ -1132,14 +1132,14 @@ mod tests {
 
     #[test]
     fn a_streams_size_is_read_from_its_parameters() {
-        let mut parameters: HashMap<String, Value> = HashMap::new();
-        parameters.insert("size".into(), Value::from((1280i32, 720i32)));
-        parameters.insert("position".into(), Value::from((0i32, 0i32)));
-        let owned = OwnedValue::try_from(Value::from(parameters)).unwrap();
+        let mut parameters: HashMap<String, Variant> = HashMap::new();
+        parameters.insert("size".into(), Variant::from((1280i32, 720i32)));
+        parameters.insert("position".into(), Variant::from((0i32, 0i32)));
+        let owned = OwnedVariant::try_from(Variant::from(parameters)).unwrap();
         assert_eq!(stream_size(owned), Some((1280, 720)));
-        let none: HashMap<String, Value> = HashMap::new();
+        let none: HashMap<String, Variant> = HashMap::new();
         assert_eq!(
-            stream_size(OwnedValue::try_from(Value::from(none)).unwrap()),
+            stream_size(OwnedVariant::try_from(Variant::from(none)).unwrap()),
             None
         );
     }

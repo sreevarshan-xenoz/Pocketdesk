@@ -172,7 +172,7 @@ async fn session_path(conn: &zbus::Connection) -> Option<String> {
     )
     .await
     .ok()?;
-    let path: zbus::zvariant::OwnedObjectPath = manager.call("GetSession", &(id,)).await.ok()?;
+    let path: zbus::OwnedObjectPath = manager.call("GetSession", &(id,)).await.ok()?;
     Some(path.as_str().to_string())
 }
 

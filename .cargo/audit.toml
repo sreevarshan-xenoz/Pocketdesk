@@ -15,4 +15,15 @@ ignore = [
     # Drop these once xcb and wayland-scanner release on quick-xml >= 0.41.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
+
+    # zbus < 6.9: a message with an unknown header field cuts a program off
+    # D-Bus. Unlike the two above this one can happen, in one place: the
+    # app's window on Linux, where AccessKit, which speaks to screen readers,
+    # is still on zbus 5. Another program of the same user could make a
+    # screen reader lose the window until the app is started again; nothing
+    # is read or run by it. Pocketdesk's own D-Bus code (the server, the
+    # tray, the portals) is on zbus 6.9, and CI fails if anything but
+    # AccessKit uses an older one.
+    # Drop this once accesskit_unix and atspi release on zbus >= 6.9.
+    "RUSTSEC-2026-0724",
 ]

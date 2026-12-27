@@ -172,8 +172,8 @@ async fn connection(state: &mut State) -> Result<Connection, Failure> {
         return Ok(conn.clone());
     }
     let built = tokio::time::timeout(CALL_WAIT, async {
-        zbus::connection::Builder::session()?
-            .serve_at(OBJECT_PATH, Sink)?
+        zbus::connection::Builder::session()
+            .serve_at(OBJECT_PATH, Sink)
             .build()
             .await
     })
@@ -194,7 +194,7 @@ async fn call<B>(
     body: &B,
 ) -> Option<zbus::Message>
 where
-    B: serde::Serialize + zbus::zvariant::DynamicType,
+    B: serde::Serialize + zbus::DynamicType,
 {
     tokio::time::timeout(
         CALL_WAIT,

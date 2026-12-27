@@ -58,14 +58,20 @@ jobs:
       - name: Build
         run: cargo build --workspace --release
 
-      # N10: zbus with `tokio` panics AccessKit's thread in the window, so
-      # the desktop crate keeps it on async-io (the release builds it apart
-      # from the server).
-      - name: The desktop's zbus stays on async-io
+      # N10: zbus 5 with `tokio` panics AccessKit's thread in the window, so
+      # that one, which only AccessKit uses, stays on async-io. Pocketdesk's
+      # own is zbus 6, on Tokio.
+      - name: AccessKit's zbus stays on async-io
         run: |
-          if cargo tree -p pocketdesk-desktop -e features -i zbus | grep -q 'zbus feature "tokio"'; then
-            echo "pocketdesk-desktop pulls zbus with tokio"; exit 1
+          tree=$(cargo tree --workspace -e features -i zbus@5)
+          if echo "$tree" | grep -q 'zbus feature "tokio"'; then
+            echo "zbus 5 is built with tokio"; exit 1
           fi
+
+      # .cargo/audit.toml ignores RUSTSEC-2026-0724 (zbus < 6.9) for
+      # AccessKit alone, so nothing else may bring an old zbus in.
+      - name: Only AccessKit uses an old zbus
+        run: python3 scripts/old_zbus.py
 
       # The test-harness feature turns a test binary's state and config to
       # throwaway folders; only test builds ([dev-dependencies]) may have it,

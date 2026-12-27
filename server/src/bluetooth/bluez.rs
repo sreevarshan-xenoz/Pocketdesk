@@ -19,8 +19,8 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
-use zbus::zvariant::{ObjectPath, OwnedFd, OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, fdo};
+use zbus::{ObjectPath, OwnedFd, OwnedObjectPath, OwnedVariant, Variant};
 
 use super::{Incoming, Kind};
 
@@ -92,19 +92,19 @@ fn specs(control: uuid::Uuid, link: uuid::Uuid, screen: uuid::Uuid) -> [ProfileS
 /// authenticated, encrypted link (a bonded phone; TLS with the bound key is
 /// what decides after it), needs no per-connection authorization (bonding is
 /// the gate, as on Windows), and is never dialled out.
-fn profile_options(name: &'static str) -> HashMap<&'static str, Value<'static>> {
+fn profile_options(name: &'static str) -> HashMap<&'static str, Variant<'static>> {
     HashMap::from([
-        ("Name", Value::from(name)),
-        ("Role", Value::from("server")),
-        ("Channel", Value::from(0u16)),
-        ("RequireAuthentication", Value::from(true)),
-        ("RequireAuthorization", Value::from(false)),
-        ("AutoConnect", Value::from(false)),
+        ("Name", Variant::from(name)),
+        ("Role", Variant::from("server")),
+        ("Channel", Variant::from(0u16)),
+        ("RequireAuthentication", Variant::from(true)),
+        ("RequireAuthorization", Variant::from(false)),
+        ("AutoConnect", Variant::from(false)),
     ])
 }
 
 /// BlueZ's `GetManagedObjects`: object, then interface, then property.
-type Objects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedValue>>>;
+type Objects = HashMap<OwnedObjectPath, HashMap<String, HashMap<String, OwnedVariant>>>;
 
 /// The address of the default adapter: the powered adapter with the lowest
 /// object path (`/org/bluez/hci0` before `hci1`); `None` with none powered.
@@ -125,20 +125,19 @@ fn default_adapter(objects: &Objects) -> Option<[u8; 6]> {
 
 /// A D-Bus error as a short phrase with no values in it.
 fn word(e: &zbus::Error) -> io::Error {
-    match e {
-        zbus::Error::MethodError(name, _, _) => {
-            let name = name.as_str();
-            let short = name.rsplit('.').next().unwrap_or(name);
+    match pocketdesk_core::dbus_error::answered(e) {
+        Some(name) => {
+            let short = name.rsplit('.').next().unwrap_or(&name);
             io::Error::other(format!("BlueZ refused ({short})"))
         }
-        _ => io::Error::other("BlueZ could not be reached"),
+        None => io::Error::other("BlueZ could not be reached"),
     }
 }
 
 /// One call to BlueZ's profile manager, bounded by [`CALL_WAIT`].
 async fn call<B>(conn: &Connection, method: &str, body: &B) -> io::Result<()>
 where
-    B: serde::Serialize + zbus::zvariant::DynamicType,
+    B: serde::Serialize + zbus::DynamicType,
 {
     tokio::time::timeout(
         CALL_WAIT,
@@ -295,7 +294,7 @@ impl Profile {
         &self,
         device: ObjectPath<'_>,
         fd: OwnedFd,
-        _properties: HashMap<String, OwnedValue>,
+        _properties: HashMap<String, OwnedVariant>,
     ) -> fdo::Result<()> {
         let fd: std::os::fd::OwnedFd = fd.into();
         let Some(slot) = self.shared.table.take(device.as_str()) else {
@@ -388,7 +387,7 @@ async fn pump(socket: tokio::net::UnixStream, theirs: DuplexStream, end: Cancell
 }
 
 /// A connection to the system bus, or to the one at `bus` (the tests').
-fn system_bus(bus: Option<&str>) -> zbus::Result<zbus::connection::Builder<'_>> {
+fn system_bus(bus: Option<&str>) -> zbus::connection::Builder<'_> {
     match bus {
         Some(address) => zbus::connection::Builder::address(address),
         None => zbus::connection::Builder::system(),
@@ -430,7 +429,7 @@ impl BlueZ {
     async fn adapter_address(&self) -> Option<[u8; 6]> {
         let mut slot = self.conn.lock().await;
         if slot.is_none() {
-            let bus = system_bus(self.bus.as_deref()).ok()?;
+            let bus = system_bus(self.bus.as_deref());
             *slot = tokio::time::timeout(CALL_WAIT, bus.build())
                 .await
                 .ok()?
@@ -455,7 +454,7 @@ impl BlueZ {
         let objects = match tokio::time::timeout(CALL_WAIT, asked).await {
             Ok(Ok(reply)) => reply.body().deserialize::<Objects>().ok(),
             // bluetoothd leaving just now is not an error of the connection.
-            Ok(Err(zbus::Error::MethodError(..))) => None,
+            Ok(Err(e)) if pocketdesk_core::dbus_error::answered(&e).is_some() => None,
             _ => {
                 *slot = None;
                 None
@@ -509,13 +508,13 @@ async fn start(
         runtime: runtime.clone(),
         ended: AtomicBool::new(false),
     });
-    let mut builder = system_bus(bus).map_err(|e| word(&e))?;
+    let mut builder = system_bus(bus);
     for spec in &specs {
         let profile = Profile {
             kind: spec.kind,
             shared: shared.clone(),
         };
-        builder = builder.serve_at(spec.path, profile).map_err(|e| word(&e))?;
+        builder = builder.serve_at(spec.path, profile);
     }
     let conn = tokio::time::timeout(CALL_WAIT, builder.build())
         .await
@@ -598,11 +597,11 @@ mod tests {
                 let properties = HashMap::from([
                     (
                         "Powered".to_string(),
-                        OwnedValue::try_from(Value::from(*powered)).unwrap(),
+                        OwnedVariant::try_from(Variant::from(*powered)).unwrap(),
                     ),
                     (
                         "Address".to_string(),
-                        OwnedValue::try_from(Value::from(*address)).unwrap(),
+                        OwnedVariant::try_from(Variant::from(*address)).unwrap(),
                     ),
                 ]);
                 (
@@ -649,12 +648,12 @@ mod tests {
     #[test]
     fn the_profile_options_ask_for_a_bonded_server() {
         let options = profile_options("Pocketdesk");
-        assert_eq!(options["Name"], Value::from("Pocketdesk"));
-        assert_eq!(options["Role"], Value::from("server"));
-        assert_eq!(options["Channel"], Value::from(0u16), "BlueZ picks one");
-        assert_eq!(options["RequireAuthentication"], Value::from(true));
-        assert_eq!(options["RequireAuthorization"], Value::from(false));
-        assert_eq!(options["AutoConnect"], Value::from(false));
+        assert_eq!(options["Name"], Variant::from("Pocketdesk"));
+        assert_eq!(options["Role"], Variant::from("server"));
+        assert_eq!(options["Channel"], Variant::from(0u16), "BlueZ picks one");
+        assert_eq!(options["RequireAuthentication"], Variant::from(true));
+        assert_eq!(options["RequireAuthorization"], Variant::from(false));
+        assert_eq!(options["AutoConnect"], Variant::from(false));
         assert_eq!(options.len(), 6, "nothing else is asked");
     }
 
@@ -832,7 +831,7 @@ mod tests {
             #[zbus(header)] header: zbus::message::Header<'_>,
             path: ObjectPath<'_>,
             uuid: String,
-            options: HashMap<String, OwnedValue>,
+            options: HashMap<String, OwnedVariant>,
         ) {
             let mut profiles = self.0.lock().unwrap();
             let picked = profiles.len() as u16 + 1;
@@ -871,15 +870,10 @@ mod tests {
         async fn start(bus: Bus) -> Self {
             let profiles = Arc::<Mutex<Vec<Registered>>>::default();
             let conn = system_bus(Some(&bus.address))
-                .unwrap()
                 .serve_at("/", fdo::ObjectManager)
-                .unwrap()
                 .serve_at("/org/bluez/hci0", Hci0)
-                .unwrap()
                 .serve_at(PROFILE_MANAGER_PATH, Manager(profiles.clone()))
-                .unwrap()
                 .name(BLUEZ)
-                .unwrap()
                 .build()
                 .await
                 .unwrap();
@@ -902,7 +896,7 @@ mod tests {
             let (phone, ours) = std::os::unix::net::UnixStream::pair().unwrap();
             let fd = OwnedFd::from(std::os::fd::OwnedFd::from(ours));
             let device = ObjectPath::try_from("/org/bluez/hci0/dev_00_00_5E_00_53_02").unwrap();
-            let none = HashMap::<String, Value<'_>>::new();
+            let none = HashMap::<String, Variant<'_>>::new();
             self.conn
                 .call_method(
                     Some(to.owner.as_str()),

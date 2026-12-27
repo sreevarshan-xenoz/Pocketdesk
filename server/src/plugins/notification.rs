@@ -1687,13 +1687,13 @@ async fn send_notification_dbus(
         Default::default()
     };
     let actions = crate::toast_answers::dbus_actions(answers, caps, mute);
-    let mut hints = std::collections::HashMap::<String, zbus::zvariant::Value>::new();
+    let mut hints = std::collections::HashMap::<String, zbus::Variant>::new();
     // K3: the app's icon as the notification's image, and its picture in
     // the body where the server shows one.
     if let Some(icon) = &pictures.icon {
         hints.insert(
             "image-path".to_string(),
-            zbus::zvariant::Value::from(crate::toast_answers::file_uri(icon)),
+            zbus::Variant::from(crate::toast_answers::file_uri(icon)),
         );
     }
     if let Some(picture) = pictures.picture.as_ref().filter(|_| caps.body_images) {
@@ -1705,16 +1705,13 @@ async fn send_notification_dbus(
     if caps.inline_reply && answers.is_some_and(|a| a.reply) {
         hints.insert(
             "x-kde-reply-placeholder-text".to_string(),
-            zbus::zvariant::Value::from("Reply"),
+            zbus::Variant::from("Reply"),
         );
     }
     // N4: a live card's bar, where the server draws one, and its words.
     if let Some(live) = &pictures.live {
         if let Some(percent) = live.percent {
-            hints.insert(
-                "value".to_string(),
-                zbus::zvariant::Value::from(i32::from(percent)),
-            );
+            hints.insert("value".to_string(), zbus::Variant::from(i32::from(percent)));
         }
         body.push_str(&format!(
             "\n{}",
@@ -1725,12 +1722,12 @@ async fn send_notification_dbus(
     // live card as the server keeps any (N4).
     // P5: an alarm is urgent and stays until closed or stopped on the phone.
     if pictures.alarm {
-        hints.insert("urgency".to_string(), zbus::zvariant::Value::from(2u8));
+        hints.insert("urgency".to_string(), zbus::Variant::from(2u8));
         // Q4: the theme's alarm sound, where the notification server
         // plays sounds (KDE's does).
         hints.insert(
             "sound-name".to_string(),
-            zbus::zvariant::Value::from("alarm-clock-elapsed"),
+            zbus::Variant::from("alarm-clock-elapsed"),
         );
     }
     let timeout: i32 = if pictures.alarm {

@@ -660,9 +660,9 @@ mod pipewire_node {
             )
             .unwrap();
         while !stop.load(std::sync::atomic::Ordering::Acquire) {
-            mainloop
-                .loop_()
-                .iterate(std::time::Duration::from_millis(5));
+            mainloop.loop_().iterate(pipewire::loop_::Timeout::Finite(
+                std::time::Duration::from_millis(5),
+            ));
         }
         let _ = stream.disconnect();
     }

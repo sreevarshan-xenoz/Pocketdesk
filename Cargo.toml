@@ -27,7 +27,10 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
 # XDG Desktop Portal (screen capture, input)
-ashpd = { version = "0.13", features = ["screencast", "remote_desktop", "tokio"] }
+# On `async-io` as xcap has it, for ashpd takes one of the two: that is only
+# for parts of it not used here, and its connections run on Tokio, which
+# zbus finds by itself.
+ashpd = { version = "0.14", default-features = false, features = ["screencast", "remote_desktop", "async-io"] }
 
 # Video encoding
 ffmpeg-sidecar = { version = "2.5", default-features = false, features = [] }
@@ -47,10 +50,10 @@ enigo = { version = "0.6", features = ["x11rb"] }
 evdev = "0.13"
 
 # X11 screen capture fallback
-xcap = "0.9"
+xcap = "0.9.8"
 
 # D-Bus for notifications, battery, etc.
-zbus = { version = "5.7", features = ["tokio"] }
+zbus = { version = "6.9", features = ["tokio"] }
 
 # Opus audio codec
 opus = "0.3"
@@ -62,8 +65,8 @@ uuid = { version = "1", features = ["v4"] }
 async-trait = "0.1"
 
 # PipeWire screen capture
-pipewire = "0.9"
-libspa = "0.9"
+pipewire = "0.10"
+libspa = "0.10"
 tokio-util = "0.7"
 
 # Unix-specific utilities

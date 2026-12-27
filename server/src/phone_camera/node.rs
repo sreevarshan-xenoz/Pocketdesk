@@ -187,7 +187,9 @@ fn run(
     let _ = opened.send(Ok(()));
     let mut sent_up_to = latest.count();
     while !stop.load(Ordering::Acquire) {
-        mainloop.loop_().iterate(TICK);
+        mainloop
+            .loop_()
+            .iterate(pipewire::loop_::Timeout::Finite(TICK));
         id.store(stream.node_id(), Ordering::Release);
         let decoded = latest.count();
         if decoded != sent_up_to && matches!(stream.state(), StreamState::Streaming) {
