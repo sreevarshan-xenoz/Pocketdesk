@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **A tray that registers just as the app stops waiting leaves no icon behind** (review of #691): the thread that registers it sends the tray itself, so however late it comes, dropping it takes the icon away. **Checked:** the tray's test on a private bus.
 - 2026-12-27: **The watch app's words are easier to read**: white, and the tile's light grey for the quiet lines, where the watch's own grey was dimmed again on black. **Checked:** drawn at 227 dp round. **Not done:** a real watch.
 - 2026-12-27: **Long words fit the state and music widgets better**: the bars' names have 84 dp, and the music widget's time leaves room for the computer's name. **Checked:** drawn, Tamil at 1.3×. **Not done:** a launcher (§141).
 - 2026-12-27: **The deck widget's labels are never cut through.** What it says of a press sits under the computer's name, so it takes no room from the buttons; a label is one line, ending in "…", until the widget is tall enough for two (`DeckWidgetPlan.twoLinesFromDp`). **Checked:** `aLabelIsTwoLinesOnlyWithRoomForThem`; drawn at 180 and 230 dp tall. **Not done:** a launcher, and Android 11 or older (§141).
