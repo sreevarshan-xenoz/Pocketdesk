@@ -1669,16 +1669,16 @@ impl ChangeWatch {
     }
 
     fn start_any() -> std::io::Result<Self> {
-        match pocketdesk_core::local::clip_tool::Tool::current() {
-            pocketdesk_core::local::clip_tool::Tool::Wayland => {
-                Self::start_with("wl-paste", &["--watch", "echo"])
-            }
+        use pocketdesk_core::local::clip_tool::{self, Watch};
+        match clip_tool::watch() {
+            Watch::WlPaste => Self::start_with("wl-paste", &["--watch", "echo"]),
             #[cfg(target_os = "linux")]
-            pocketdesk_core::local::clip_tool::Tool::X11 => Self::start_x11(),
+            Watch::X11 => Self::start_x11(),
             #[cfg(not(target_os = "linux"))]
-            pocketdesk_core::local::clip_tool::Tool::X11 => {
-                Err(std::io::Error::other("no clipboard watcher here"))
-            }
+            Watch::X11 => Err(std::io::Error::other("no clipboard watcher here")),
+            Watch::Never => Err(std::io::Error::other(
+                "GNOME tells of no change without an X display",
+            )),
         }
     }
 
@@ -1843,17 +1843,24 @@ pub(crate) async fn run() {
         }
         #[cfg(not(windows))]
         {
-            let may_watch = crate::plugins::clipboard::stand_in().is_none()
-                && crate::plugins::clipboard::image_stand_in().is_none()
+            let may_watch_at_all = crate::plugins::clipboard::stand_in().is_none()
+                && crate::plugins::clipboard::image_stand_in().is_none();
+            let may_watch = may_watch_at_all
                 && watch_again_at.is_none_or(|at| tokio::time::Instant::now() >= at);
             if change_watch.is_none() && may_watch {
                 match ChangeWatch::start() {
                     Ok(started) => change_watch = Some(started),
                     Err(e) => {
                         if !std::mem::replace(&mut said, true) {
-                            tracing::info!(
-                                "No clipboard watcher ({e}): the clipboard is read every 2 s"
-                            );
+                            if reads_unasked() {
+                                tracing::info!(
+                                    "No clipboard watcher ({e}): the clipboard is read every 2 s"
+                                );
+                            } else {
+                                tracing::warn!(
+                                    "No clipboard watcher ({e}): copies made here are not sent by themselves, as each look would take the focus from your window"
+                                );
+                            }
                         }
                         watch_again_at = Some(tokio::time::Instant::now() + WATCH_RETRY);
                     }
@@ -1874,8 +1881,11 @@ pub(crate) async fn run() {
                     }
                 }
             }
+            if change_watch.is_none() && may_watch_at_all && !reads_unasked() {
+                continue;
+            }
             let text = crate::plugins::clipboard::read_text().await.ok().flatten();
-            // Without `--watch` (GNOME), an image is read at most every
+            // Without `--watch`, an image is read at most every
             // IMAGE_FALLBACK, not every tick (M3 review): it is a whole PNG
             // and its hash. Until then nothing is decided, so the watch
             // keeps what it saw.
@@ -1893,6 +1903,15 @@ pub(crate) async fn run() {
             push_change(&mut watch, text, image, clients, linked).await;
         }
     }
+}
+
+/// Whether the clipboard may be read on a timer, with no word that it
+/// changed: not where `wl-paste` reads GNOME's, which takes the focus from
+/// the owner's window each time.
+#[cfg(not(windows))]
+fn reads_unasked() -> bool {
+    use pocketdesk_core::local::clip_tool::{self, Tool, Watch};
+    clip_tool::watch() == Watch::WlPaste || Tool::current() == Tool::X11
 }
 
 /// How often an image is read where no `wl-paste --watch` says the

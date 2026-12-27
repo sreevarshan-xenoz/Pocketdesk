@@ -12,8 +12,83 @@ use std::ffi::OsStr;
 pub enum Tool {
     /// `wl-clipboard`: `WAYLAND_DISPLAY` is set.
     Wayland,
-    /// `xclip`: any other session (X11's `DISPLAY`).
+    /// `xclip`: any other session (X11's `DISPLAY`), and GNOME's Wayland
+    /// one where it is installed ([`Tool::from_env`]).
     X11,
+}
+
+/// What the choice is made from: this session's variables.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Session<'a> {
+    pub wayland_display: Option<&'a OsStr>,
+    pub display: Option<&'a OsStr>,
+    /// `XDG_CURRENT_DESKTOP`.
+    pub desktop: Option<&'a str>,
+}
+
+impl Session<'_> {
+    fn wayland(&self) -> bool {
+        self.wayland_display.is_some_and(|v| !v.is_empty())
+    }
+
+    fn x11(&self) -> bool {
+        self.display.is_some_and(|v| !v.is_empty())
+    }
+
+    /// GNOME's Wayland session. It gives no program the clipboard but the
+    /// one with the focus, so `wl-paste` and `wl-copy` open a window to
+    /// take it: the owner's own window loses it for a moment at each read.
+    /// GNOME keeps X11's clipboard the same as Wayland's both ways, and
+    /// that one is read and watched with no window.
+    fn gnome_wayland(&self) -> bool {
+        self.wayland() && crate::streaming::gnome_unattended::is_gnome(self.desktop)
+    }
+
+    /// How the clipboard's changes are heard.
+    pub fn watch(&self) -> Watch {
+        if self.gnome_wayland() {
+            if self.x11() { Watch::X11 } else { Watch::Never }
+        } else if !self.wayland() && self.x11() {
+            Watch::X11
+        } else {
+            Watch::WlPaste
+        }
+    }
+}
+
+/// How the clipboard's changes are heard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Watch {
+    /// `wl-paste --watch`, or a read every tick where that cannot run.
+    WlPaste,
+    /// XFixes, on the X display (GNOME's Wayland session has one).
+    X11,
+    /// Not at all: GNOME with no X display, where each read on a timer
+    /// would take the focus from the owner's window.
+    Never,
+}
+
+/// The names of this session's variables, read once a call.
+fn with_session<T>(f: impl FnOnce(Session) -> T) -> T {
+    let wayland_display = std::env::var_os("WAYLAND_DISPLAY");
+    let display = std::env::var_os("DISPLAY");
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
+    f(Session {
+        wayland_display: wayland_display.as_deref(),
+        display: display.as_deref(),
+        desktop: desktop.as_deref(),
+    })
+}
+
+/// How this session's clipboard changes are heard.
+pub fn watch() -> Watch {
+    with_session(|s| s.watch())
+}
+
+/// Whether `xclip` is installed.
+fn has_xclip() -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("xclip").is_file()))
 }
 
 /// A program and its arguments.
@@ -29,13 +104,13 @@ const X11_TEXT: [&str; 5] = [
 ];
 
 impl Tool {
-    /// From `WAYLAND_DISPLAY`'s and `DISPLAY`'s values: X11 only when there
-    /// is an X display and no Wayland one. With neither (a server started
-    /// from a unit or over ssh), Wayland, as before T2: `wl-paste` finds
-    /// `wayland-0` by itself (T2 review).
-    pub fn from_env(wayland_display: Option<&OsStr>, display: Option<&OsStr>) -> Self {
-        let set = |v: Option<&OsStr>| v.is_some_and(|v| !v.is_empty());
-        if !set(wayland_display) && set(display) {
+    /// From the session's variables: X11 when there is an X display and no
+    /// Wayland one, or on GNOME's Wayland session where `xclip` is
+    /// installed ([`Session::gnome_wayland`]). With neither display (a
+    /// server started from a unit or over ssh), Wayland, as before T2:
+    /// `wl-paste` finds `wayland-0` by itself (T2 review).
+    pub fn from_env(session: Session, has_xclip: impl FnOnce() -> bool) -> Self {
+        if session.x11() && (!session.wayland() || (session.gnome_wayland() && has_xclip())) {
             Self::X11
         } else {
             Self::Wayland
@@ -44,10 +119,7 @@ impl Tool {
 
     /// This session's.
     pub fn current() -> Self {
-        Self::from_env(
-            std::env::var_os("WAYLAND_DISPLAY").as_deref(),
-            std::env::var_os("DISPLAY").as_deref(),
-        )
+        with_session(|s| Self::from_env(s, has_xclip))
     }
 
     /// The types the clipboard's copy offers, one a line (X11's targets).
@@ -125,16 +197,45 @@ fn args(list: &[&str]) -> Vec<String> {
 mod tests {
     use super::*;
 
+    fn session<'a>(wayland: Option<&'a str>, x: Option<&'a str>, desktop: &'a str) -> Session<'a> {
+        Session {
+            wayland_display: wayland.map(OsStr::new),
+            display: x.map(OsStr::new),
+            desktop: Some(desktop),
+        }
+    }
+
     #[test]
     fn x11_only_with_an_x_display_and_no_wayland_one() {
-        let os = |v: &'static str| Some(OsStr::new(v));
-        assert_eq!(Tool::from_env(os("wayland-0"), os(":0")), Tool::Wayland);
-        assert_eq!(Tool::from_env(os("wayland-0"), None), Tool::Wayland);
-        assert_eq!(Tool::from_env(None, os(":0")), Tool::X11);
-        assert_eq!(Tool::from_env(os(""), os(":1")), Tool::X11);
+        let tool = |wayland, x| Tool::from_env(session(wayland, x, "sway"), || true);
+        assert_eq!(tool(Some("wayland-0"), Some(":0")), Tool::Wayland);
+        assert_eq!(tool(Some("wayland-0"), None), Tool::Wayland);
+        assert_eq!(tool(None, Some(":0")), Tool::X11);
+        assert_eq!(tool(Some(""), Some(":1")), Tool::X11);
         // Neither (a unit, ssh): as before, wl-paste finds wayland-0 itself.
-        assert_eq!(Tool::from_env(None, None), Tool::Wayland);
-        assert_eq!(Tool::from_env(None, os("")), Tool::Wayland);
+        assert_eq!(tool(None, None), Tool::Wayland);
+        assert_eq!(tool(None, Some("")), Tool::Wayland);
+    }
+
+    /// GNOME's `wl-paste` takes the focus from the owner's window: its X11
+    /// side is used instead, and no timer reads where there is none.
+    #[test]
+    fn gnome_is_read_and_watched_on_its_x11_side() {
+        let gnome = session(Some("wayland-0"), Some(":0"), "ubuntu:GNOME");
+        assert_eq!(Tool::from_env(gnome, || true), Tool::X11);
+        assert_eq!(gnome.watch(), Watch::X11);
+        // No xclip: read with wl-paste, only when the copy changed.
+        assert_eq!(Tool::from_env(gnome, || false), Tool::Wayland);
+        // No X display.
+        let bare = session(Some("wayland-0"), None, "GNOME");
+        assert_eq!(Tool::from_env(bare, || true), Tool::Wayland);
+        assert_eq!(bare.watch(), Watch::Never);
+        // GNOME on X11, KDE and Sway, as before.
+        assert_eq!(session(None, Some(":0"), "GNOME").watch(), Watch::X11);
+        let kde = session(Some("wayland-0"), Some(":0"), "KDE");
+        assert_eq!(Tool::from_env(kde, || true), Tool::Wayland);
+        assert_eq!(kde.watch(), Watch::WlPaste);
+        assert_eq!(session(None, None, "").watch(), Watch::WlPaste);
     }
 
     #[test]
