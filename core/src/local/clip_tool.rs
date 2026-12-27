@@ -87,8 +87,20 @@ pub fn watch() -> Watch {
 
 /// Whether `xclip` is installed.
 fn has_xclip() -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("xclip").is_file()))
+    std::env::var_os("PATH").is_some_and(|path| runs_from(&path, "xclip"))
+}
+
+/// Whether one of the folders in `path` has a `program` that can be run.
+fn runs_from(path: &OsStr, program: &str) -> bool {
+    std::env::split_paths(path).any(|dir| {
+        std::fs::metadata(dir.join(program)).is_ok_and(|file| {
+            #[cfg(unix)]
+            let runs = std::os::unix::fs::PermissionsExt::mode(&file.permissions()) & 0o111 != 0;
+            #[cfg(not(unix))]
+            let runs = true;
+            file.is_file() && runs
+        })
+    })
 }
 
 /// A program and its arguments.
@@ -203,6 +215,24 @@ mod tests {
             display: x.map(OsStr::new),
             desktop: Some(desktop),
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_cannot_be_run_is_not_there() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("pd-clip-tool-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("xclip");
+        let path = std::env::join_paths(["/nowhere".into(), dir.clone()]).unwrap();
+        assert!(!runs_from(&path, "xclip"), "no such file");
+        std::fs::write(&file, "").unwrap();
+        for (mode, runs) in [(0o600, false), (0o700, true)] {
+            std::fs::set_permissions(&file, PermissionsExt::from_mode(mode)).unwrap();
+            assert_eq!(runs_from(&path, "xclip"), runs, "{mode:o}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
