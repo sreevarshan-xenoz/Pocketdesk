@@ -6,7 +6,7 @@ use std::thread::JoinHandle;
 
 use eframe::egui;
 use pocketdesk_core::local::config::Config;
-use pocketdesk_core::local::diagnostics::{self, Finding, Report, Status};
+use pocketdesk_core::local::diagnostics::{self, Finding, LastSession, Report, Status};
 use pocketdesk_core::local::shared_input::LatencyReport;
 
 #[derive(Default)]
@@ -129,13 +129,10 @@ impl DiagnosticsView {
                 ui.label("None recorded yet.");
             }
             Some(s) => {
+                ui.label(session_line(s, now_unix()));
                 ui.label(format!(
-                    "{}, {} s, {}{}; encoder: {}",
-                    crate::words::ago(now_unix(), s.unix_secs),
-                    s.duration_secs,
-                    s.outcome.replace('_', " "),
-                    if s.ever_relayed { " (relayed)" } else { "" },
-                    s.encoder.as_deref().unwrap_or("not recorded"),
+                    "Encoder: {}",
+                    s.encoder.as_deref().unwrap_or("not recorded")
                 ));
                 for (name, tail) in [
                     ("End to end", s.e2e),
@@ -191,6 +188,23 @@ impl DiagnosticsView {
 pub const NOT_RUN: &str = "No checks run yet";
 pub const DID_NOT_FINISH: &str = "The checks did not finish";
 pub const CHECKING: &str = "Running the checks";
+
+/// The last session, in the words Sessions has for it: when, how long and
+/// which way; and that a relay carried part of one that is not said to.
+fn session_line(s: &LastSession, now: u64) -> String {
+    let mut line = vec![crate::words::ago(now, s.unix_secs)];
+    if s.duration_secs > 0 {
+        line.push(format!(
+            "for {}",
+            crate::app::human_duration(s.duration_secs)
+        ));
+    }
+    line.push(crate::model::session_how(&s.outcome).to_string());
+    if s.ever_relayed && s.outcome != "wan_relayed" {
+        line.push("a relay carried part of it".to_string());
+    }
+    line.join(" · ")
+}
 
 /// The last measured latency, in words: when, then each share, in
 /// milliseconds.
@@ -704,5 +718,36 @@ mod tests {
                 super::now_unix()
             )
         );
+    }
+
+    #[test]
+    fn the_last_session_reads_as_sessions_says_it() {
+        let session = |outcome: &str, duration_secs, ever_relayed| super::LastSession {
+            unix_secs: 1_000,
+            outcome: outcome.into(),
+            duration_secs,
+            ever_relayed,
+            encoder: None,
+            device: None,
+            e2e: None,
+            encode: None,
+            rtt: None,
+        };
+        for (session, line) in [
+            (
+                session("lan_direct", 312, false),
+                "1 h ago · for 5m 12s · on this network",
+            ),
+            (
+                session("failed", 0, true),
+                "1 h ago · failed · a relay carried part of it",
+            ),
+            (
+                session("wan_relayed", 0, true),
+                "1 h ago · over the internet, through a relay",
+            ),
+        ] {
+            assert_eq!(super::session_line(&session, 4_600), line);
+        }
     }
 }
