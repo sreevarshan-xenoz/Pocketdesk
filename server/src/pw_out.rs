@@ -1,6 +1,6 @@
 //! Sound this server puts into PipeWire (Linux): the phone's microphone as
-//! a microphone of this computer ([`crate::mic_relay`]), and a stream on the
-//! default output. A stream of its own rather than a helper program:
+//! a microphone of this computer ([`crate::mic_relay`]), and another
+//! device's sound on the default output ([`crate::remote_sound`]). A stream of its own rather than a helper program:
 //! `pw-loopback` reads nothing it is given, and `pw-cat` takes plain samples
 //! on its input only without `--raw` before PipeWire 1.4 and only with it
 //! since.
@@ -29,7 +29,8 @@ const RATE: u32 = 48_000;
 const PACKET: usize = RATE as usize / 50;
 
 /// Sound waits for this much before it plays, at first and after it ran out,
-/// so one late packet is not heard as a gap.
+/// so one late packet is not heard as a gap; or until as long has passed,
+/// so the last of a sound does not wait for the next one.
 const START: usize = 2 * PACKET;
 
 /// The most sound kept waiting, 80 ms: past it the oldest goes, so a burst
@@ -49,12 +50,15 @@ const SAMPLE: usize = std::mem::size_of::<f32>();
 pub(crate) enum Role {
     /// A microphone, mono, for programs to record from.
     Microphone,
+    /// Something playing on the default output, stereo.
+    Speakers,
 }
 
 impl Role {
     fn channels(self) -> usize {
         match self {
             Role::Microphone => 1,
+            Role::Speakers => 2,
         }
     }
 
@@ -62,6 +66,7 @@ impl Role {
     fn names(self) -> (&'static str, &'static str) {
         match self {
             Role::Microphone => ("pocketdesk_mic", "Pocketdesk Mic"),
+            Role::Speakers => ("pocketdesk_sound", "Pocketdesk"),
         }
     }
 
@@ -80,6 +85,13 @@ impl Role {
                 *pipewire::keys::NODE_NICK => name,
                 *pipewire::keys::NODE_DESCRIPTION => name,
             },
+            Role::Speakers => pipewire::properties::properties! {
+                *pipewire::keys::MEDIA_TYPE => "Audio",
+                *pipewire::keys::MEDIA_CATEGORY => "Playback",
+                *pipewire::keys::MEDIA_ROLE => "Music",
+                *pipewire::keys::NODE_NAME => node,
+                *pipewire::keys::NODE_DESCRIPTION => name,
+            },
         }
     }
 
@@ -87,6 +99,9 @@ impl Role {
         match self {
             // Programs connect to it; it connects to nothing.
             Role::Microphone => StreamFlags::MAP_BUFFERS | StreamFlags::RT_PROCESS,
+            Role::Speakers => {
+                StreamFlags::AUTOCONNECT | StreamFlags::MAP_BUFFERS | StreamFlags::RT_PROCESS
+            }
         }
     }
 }
@@ -102,6 +117,8 @@ struct Waiting {
     samples: VecDeque<f32>,
     /// Whether enough has come to play ([`START`]), and not run out since.
     playing: bool,
+    /// Frames of silence played with something waiting.
+    held: usize,
 }
 
 impl Queue {
@@ -130,7 +147,12 @@ impl Queue {
     /// Fill `out` with what comes next, and silence where there is none.
     fn pull(&self, out: &mut [u8]) {
         let mut waiting = self.waiting();
-        waiting.playing |= waiting.samples.len() >= START * self.channels;
+        waiting.playing |= waiting.samples.len() >= START * self.channels || waiting.held >= START;
+        waiting.held = if waiting.playing || waiting.samples.is_empty() {
+            0
+        } else {
+            waiting.held + out.len() / (self.channels * SAMPLE)
+        };
         for sample in out.as_chunks_mut::<SAMPLE>().0 {
             let next = if waiting.playing {
                 waiting.samples.pop_front()
@@ -188,6 +210,12 @@ impl Output {
         }
         self.queue.push(samples);
         Ok(())
+    }
+
+    /// How many frames wait here, not yet played.
+    pub(crate) fn queued(&self) -> u32 {
+        let waiting = self.queue.waiting().samples.len() / self.queue.channels;
+        u32::try_from(waiting).unwrap_or(u32::MAX)
     }
 }
 
@@ -368,6 +396,16 @@ mod tests {
         assert_eq!(pulled(&queue, 1), [0.0, 0.0]);
         queue.push(&vec![0.5; PACKET * 2]);
         assert_eq!(pulled(&queue, 1), [0.5, 0.5]);
+    }
+
+    #[test]
+    fn the_last_of_a_sound_is_played_with_nothing_after_it() {
+        let queue = Queue::new(1);
+        queue.push(&[0.5; PACKET]);
+        assert!(pulled(&queue, START).iter().all(|s| *s == 0.0));
+        assert!(pulled(&queue, PACKET).iter().all(|s| *s == 0.5));
+        assert_eq!(pulled(&queue, 1), [0.0]);
+        assert!(queue.waiting().samples.is_empty());
     }
 
     /// No program is recording, or the output stalled: what is heard next is

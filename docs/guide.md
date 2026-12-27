@@ -62,7 +62,7 @@ The desktop end runs on Linux and Windows; the phone end is the Android app. It 
 | The phone's battery, state and media on the computer | yes | yes |
 | The phone's music in the system's media controls | an MPRIS player (`pocketdesk_phone`) | the volume flyout and the media keys |
 | The phone's screen or camera in a window (cast), with screenshots and recordings | yes, with `ffmpeg` | yes, with `ffmpeg.exe` on `PATH` |
-| The phone's sound with its screen | PipeWire (`pw-cat`) | the default output (WASAPI) |
+| The phone's sound with its screen | PipeWire | the default output (WASAPI) |
 | The phone as a pen | a uinput tablet (needs uinput access) | Windows' own pen (Windows 10 1809 or later) |
 | Laser pointer from the air mouse | a dot on the layer shell (Sway, Hyprland, other wlroots desktops; not GNOME or KDE) | a click-through dot over the screen |
 | A second screen at the phone's shape | Sway, Hyprland (0.56 on) | no |

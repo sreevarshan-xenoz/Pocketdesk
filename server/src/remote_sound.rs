@@ -3,7 +3,7 @@
 //! opened at the first packet and again after it fails. Two uses share it:
 //! the phone's sound in a session (K5, [`crate::phone_sound`]) and the
 //! sound of the computer this one drives (BK6). Windows plays through WASAPI, Linux
-//! through `pw-cat`; each use has its own test seam, a WAV file the sound
+//! through PipeWire ([`crate::pw_out`]); each use has its own test seam, a WAV file the sound
 //! goes to instead of the speakers.
 
 use std::io::{Seek, SeekFrom, Write};
@@ -99,89 +99,15 @@ impl Sink for WavSink {
     }
 }
 
-/// The default output on Linux: `pw-cat` reading float samples, fed by a
-/// writer thread through a hand-off of [`PW_QUEUE`] packets (K5 review: a
-/// blocking pipe write had added seconds of delay, and a stalled PipeWire
-/// held the player thread for the session's life). A full hand-off drops
-/// the packet, as the Windows output does past its target.
+/// The default output on Linux: a PipeWire stream of the server's own.
 #[cfg(not(windows))]
-struct PwCat {
-    child: std::process::Child,
-    feed: Option<std::sync::mpsc::SyncSender<Vec<u8>>>,
-}
-
-/// Packets waiting for `pw-cat`: 4, 80 ms.
-#[cfg(not(windows))]
-const PW_QUEUE: usize = 4;
-
-#[cfg(not(windows))]
-impl PwCat {
-    fn open() -> Result<Self> {
-        let mut child = std::process::Command::new("pw-cat")
-            .args([
-                "--playback",
-                "--rate",
-                "48000",
-                "--channels",
-                "2",
-                "--format",
-                "f32",
-                "--latency",
-                "60ms",
-                "--media-role",
-                "Music",
-                "-",
-            ])
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()?;
-        let mut stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| anyhow::anyhow!("pw-cat has no input"))?;
-        let (feed, packets) = std::sync::mpsc::sync_channel::<Vec<u8>>(PW_QUEUE);
-        // Ends when the hand-off closes, or when the pipe breaks as the
-        // child is killed.
-        std::thread::Builder::new()
-            .name("remote-sound-pw-cat".into())
-            .spawn(move || {
-                while let Ok(bytes) = packets.recv() {
-                    if stdin.write_all(&bytes).is_err() {
-                        break;
-                    }
-                }
-            })?;
-        Ok(Self {
-            child,
-            feed: Some(feed),
-        })
-    }
-}
-
-#[cfg(not(windows))]
-impl Sink for PwCat {
+impl Sink for crate::pw_out::Output {
     fn play(&mut self, samples: &[f32]) -> Result<()> {
-        let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        let feed = self
-            .feed
-            .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("pw-cat has no input"))?;
-        match feed.try_send(bytes) {
-            Ok(()) | Err(std::sync::mpsc::TrySendError::Full(_)) => Ok(()),
-            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
-                Err(anyhow::anyhow!("pw-cat stopped"))
-            }
-        }
+        Ok(self.push(samples)?)
     }
-}
 
-#[cfg(not(windows))]
-impl Drop for PwCat {
-    fn drop(&mut self) {
-        self.feed.take();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+    fn queued(&mut self) -> u32 {
+        crate::pw_out::Output::queued(self)
     }
 }
 
@@ -281,7 +207,9 @@ fn open(seam: Option<&Path>) -> Result<Box<dyn Sink>> {
     }
     #[cfg(not(windows))]
     {
-        Ok(Box::new(PwCat::open()?))
+        Ok(Box::new(crate::pw_out::Output::open(
+            crate::pw_out::Role::Speakers,
+        )?))
     }
 }
 
@@ -398,5 +326,59 @@ mod tests {
     fn a_log_line_starts_with_a_capital() {
         assert_eq!(capitalized("the phone's sound"), "The phone's sound");
         assert_eq!(capitalized(""), "");
+    }
+
+    /// Against this machine's PipeWire: a sound played here is what the
+    /// default output plays.
+    /// `cargo test -p pocketdesk-server --lib sound_live -- --ignored`
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs a running PipeWire with an output, and pw-record; it makes a sound"]
+    fn sound_live() {
+        use pocketdesk_core::streaming::audio::{AudioConfig, AudioEncoder};
+        let mut encoder = AudioEncoder::new(AudioConfig::default()).unwrap();
+        let mut player = Player::new("a test tone", None).unwrap();
+        let file =
+            std::env::temp_dir().join(format!("pocketdesk-sound-{}.wav", std::process::id()));
+        let mut recorder = None;
+        let start = Instant::now();
+        for packet in 0..150u32 {
+            let tone: Vec<i16> = (0..960)
+                .flat_map(|i| {
+                    let t = f64::from(packet * 960 + i) / 48_000.0;
+                    let s = ((t * 440.0 * std::f64::consts::TAU).sin() * 9000.0) as i16;
+                    [s, s]
+                })
+                .collect();
+            player.play(&encoder.encode(&tone).unwrap().unwrap().data);
+            assert!(player.queued() <= TARGET_FRAMES, "{}", player.queued());
+            if packet == 40 {
+                let mut command = std::process::Command::new("pw-record");
+                command.args(["-P", "stream.capture.sink=true", "--channels", "1"]);
+                command
+                    .args(["--rate", "48000", "--format", "s16"])
+                    .arg(&file);
+                recorder = Some(command.spawn().unwrap());
+            }
+            let next = Duration::from_millis(20) * (packet + 1);
+            std::thread::sleep(next.saturating_sub(start.elapsed()));
+        }
+        let mut recorder = recorder.unwrap();
+        recorder.kill().unwrap();
+        recorder.wait().unwrap();
+        let wav = std::fs::read(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        let heard: Vec<i16> = wav[44..]
+            .as_chunks()
+            .0
+            .iter()
+            .map(|b| i16::from_le_bytes(*b))
+            .collect();
+        let loud = heard.iter().filter(|s| s.unsigned_abs() > 4000).count();
+        assert!(
+            loud * 2 > heard.len(),
+            "{loud} of {} samples are the tone",
+            heard.len()
+        );
     }
 }

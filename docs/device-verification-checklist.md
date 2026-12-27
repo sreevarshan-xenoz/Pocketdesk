@@ -2369,7 +2369,7 @@ Built 2026-10-20; tested through units, a loopback cast and the WAV seam, nothin
 - [ ] By ear: a video on the phone plays on the computer's speakers, behind the picture by how much.
 - [ ] With another app in front on the phone (the use case): the sound still comes. (where: by hand) (by ear.)
 - [ ] "Play its sound here" off mid-cast: the cast ends. Without it: the phone does not capture. (where: by hand)
-- [ ] Linux: the sound through `pw-cat`.
+- [ ] Linux: the phone's sound is heard.
 
 ## 156. Cleared on the computer, cleared on the phone (L1)
 

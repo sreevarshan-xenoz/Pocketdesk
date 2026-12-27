@@ -2063,7 +2063,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **155. The phone's sound with its screen (K5)**
 
-- Linux: the sound through `pw-cat`.
+- Linux: the phone's sound is heard.
 
 **156. Cleared on the computer, cleared on the phone (L1)**
 
