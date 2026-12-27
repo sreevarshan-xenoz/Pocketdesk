@@ -878,7 +878,9 @@ fn run_pipewire_capture(
 
     // Run the main loop until cancellation
     loop {
-        mainloop.loop_().iterate(Duration::from_millis(100));
+        mainloop
+            .loop_()
+            .iterate(pipewire::loop_::Timeout::Finite(Duration::from_millis(100)));
         if let Some(dma) = &dma {
             for buffer in dma.returned() {
                 // SAFETY: a buffer of this stream that no frame holds any

@@ -131,7 +131,9 @@ fn run_pipewire_audio_capture(
     loop {
         mainloop
             .loop_()
-            .iterate(Duration::from_millis(frame_duration_ms as u64));
+            .iterate(pipewire::loop_::Timeout::Finite(Duration::from_millis(
+                frame_duration_ms as u64,
+            )));
         if cancel.is_cancelled() {
             info!("Cancellation received, exiting PipeWire audio main loop");
             break;

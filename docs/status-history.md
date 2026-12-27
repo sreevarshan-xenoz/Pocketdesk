@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **pipewire-rs 0.10 and xcap 0.9.11**, which zbus 6 needs (below): one pipewire can be linked, and xcap on zbus 6 wants 0.10. The loop takes a `Timeout` now, with the same times. **Checked:** the Rust gates. **Not done:** a real screen and sound captured on Linux (§312).
 - 2026-12-27: **The checklist says how wide Home's two columns need** (PR #689 review): 680 dp, which a small phone on its side does not have.
 - 2026-12-27: **The chat's test holds a text sent to the right edge** (PR #689 review): against the reply's box, not the button at the left under it.
 - 2026-12-27: **A long reply keeps "Send reply" in sight** (PR #689 review). The box grew with its lines and pushed the button under the window's edge. It takes from the texts above down to their least, 140 px at most, and scrolls with the cursor from there. **Checked:** `a_reply_stays_in_sight_in_the_smallest_window` with a draft of twelve lines at 640×440 and 1000×800, failing without it; drawn while typed.

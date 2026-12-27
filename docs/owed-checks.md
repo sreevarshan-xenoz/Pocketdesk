@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1602 open items.
+1608 open items.
 
 | Where | Items |
 |---|---|
@@ -15,7 +15,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
-| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
+| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 406 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
 
@@ -3624,3 +3624,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Home over the real Wi-Fi, not the reverse: the phone saved the throwaway at this PC's address on the home network, Wi-Fi off then on by the phone's own quick settings: over Bluetooth within the target, back at home within about 30 s. (where: by hand)
 - Earbuds on the laptop while `bt2-clipboard` and `bt3-notification` run (and while a file crosses): music in them does not stutter or drop. If it does, a server-side throttle comes in before phase 1 ships (the design's call 2); say how bad. (where: by hand)
 - Earbuds on the phone: music playing to them, or a call, while over Bluetooth: a share says "Waits until the call or music stops" and goes once it stops (or gives up after 8 minutes); the clipboard and notifications still go; the music does not stutter. (where: by hand)
+
+**312. zbus 6, pipewire-rs 0.10 (Linux)**
+
+- The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: by hand)
+- A phone as a camera: the picture shows in a program on the computer. (where: by hand)
+- A phone's notification shows, and Reply on it answers on the phone. (where: by hand)
+- The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: by hand)
+- The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: by hand)
+- Orca reads the app's window. (where: by hand)

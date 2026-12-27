@@ -47,7 +47,7 @@ enigo = { version = "0.6", features = ["x11rb"] }
 evdev = "0.13"
 
 # X11 screen capture fallback
-xcap = "0.9"
+xcap = "0.9.8"
 
 # D-Bus for notifications, battery, etc.
 zbus = { version = "5.7", features = ["tokio"] }
@@ -62,8 +62,8 @@ uuid = { version = "1", features = ["v4"] }
 async-trait = "0.1"
 
 # PipeWire screen capture
-pipewire = "0.9"
-libspa = "0.9"
+pipewire = "0.10"
+libspa = "0.10"
 tokio-util = "0.7"
 
 # Unix-specific utilities
