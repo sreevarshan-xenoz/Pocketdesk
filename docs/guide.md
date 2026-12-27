@@ -46,7 +46,7 @@ The desktop end runs on Linux and Windows; the phone end is the Android app. It 
 | Screen capture | wlroots screencopy (Hyprland, Sway), the portal (GNOME, KDE; it asks at each session, or with Settings "Remember the screen-sharing grant" on, off by default, once until you revoke it, so sessions start with no one at the desk; on KDE Plasma 6 it can be [allowed ahead](#kde-plasma-no-dialog-at-all), so it never asks), X11 | Windows.Graphics.Capture, DXGI duplication |
 | Hardware encoding | VAAPI (in process), NVENC (through `ffmpeg`); software is libx264, or on Fedora's `ffmpeg-free` Cisco's OpenH264 (0.9.0 on) | NVENC (in process from the release after 0.9.2), AMF, Quick Sync, Media Foundation and software through `ffmpeg.exe` on `PATH` |
 | Remote input | uinput (Wayland), else the compositor's virtual pointer and keyboard on wlroots (Sway, Hyprland) when uinput is root-only, or GNOME's and KDE's RemoteDesktop portal through the session's screen sharing (one grant for both; a remote without the screen gets no input there; GNOME also has the off-by-default "Unattended on GNOME", mutter's own D-Bus with no dialog), XTEST (X11); text typed from the phone goes through the compositor's virtual keyboard on wlroots (Sway, Hyprland), so any character arrives on any layout, else as US-layout keys with Shift | `SendInput`: elevated windows need `install --elevated`; the UAC prompt and the lock screen are never reachable |
-| Clipboard: text and images, anywhere | `wl-clipboard` on Wayland, `xclip` on X11 | Win32 clipboard |
+| Clipboard: text and images, anywhere | `wl-clipboard` on Wayland, `xclip` on X11 and GNOME | Win32 clipboard |
 | Files both ways, remote browsing (anywhere) | yes | yes |
 | Desktop sound on the phone | PipeWire | WASAPI loopback |
 | The phone's mic on the desktop | a PipeWire source, "Pocketdesk Mic" | needs a virtual audio cable (VB-CABLE) |
@@ -62,7 +62,7 @@ The desktop end runs on Linux and Windows; the phone end is the Android app. It 
 | The phone's battery, state and media on the computer | yes | yes |
 | The phone's music in the system's media controls | an MPRIS player (`pocketdesk_phone`) | the volume flyout and the media keys |
 | The phone's screen or camera in a window (cast), with screenshots and recordings | yes, with `ffmpeg` | yes, with `ffmpeg.exe` on `PATH` |
-| The phone's sound with its screen | PipeWire (`pw-cat`) | the default output (WASAPI) |
+| The phone's sound with its screen | PipeWire | the default output (WASAPI) |
 | The phone as a pen | a uinput tablet (needs uinput access) | Windows' own pen (Windows 10 1809 or later) |
 | Laser pointer from the air mouse | a dot on the layer shell (Sway, Hyprland, other wlroots desktops; not GNOME or KDE) | a click-through dot over the screen |
 | A second screen at the phone's shape | Sway, Hyprland (0.56 on) | no |
@@ -106,7 +106,7 @@ The Android app needs Android 8 or newer. It was device-checked on a Galaxy A71 
 - **Single-window streaming** (Hyprland) — pick any window on the phone and the server crops + re-encodes to just that window
 
 ### KDE Connect Integration
-- **Clipboard sync** — the Win32 clipboard on Windows, `wl-clipboard` on Linux under Wayland and `xclip` under X11 (its changes heard through XFixes):
+- **Clipboard sync** — the Win32 clipboard on Windows, `wl-clipboard` on Linux under Wayland and `xclip` under X11 (its changes heard through XFixes) and under GNOME (whose Wayland session lets only the window in front read the clipboard, so `wl-paste` would take the focus from your window; without `xclip` it does so once for each copy):
   - **In a session:** text and images, both ways.
   - **Without a session,** text, and images too: what you copy on the computer reaches the phone in the background (phone Settings "Computer's clipboard in the background", which uses notification access to stay connected; desktop Settings "Clipboard to phones"). An image copied on the computer comes too with desktop Settings "Images to phones' clipboards" and the phone's "Computer's copied images in the background" (both off by default), fetched on Wi-Fi only, never a copy marked private. An image sent as a file can go onto the clipboard as it arrives: desktop Settings "Images sent here onto the clipboard" and the phone's "Images from the computer onto my clipboard" (both off) do it for a PNG or a JPEG of at most 32 MB sent on its own, which is still saved as a file. The phone's Quick Settings tile "Send clipboard" sends the phone's clipboard, text or an image, to the computer, from home or away, and on Windows a key you choose sends the computer's to the phone (see [Desktop App](#desktop-app)).
   - **Images** go as PNG, up to 32 MB, through the same TLS-pinned transfer as files, and need only the phone's clipboard permission. A copied screenshot pastes on the phone, and a copied photo pastes into Paint. Text wins when both are on the clipboard.
@@ -316,7 +316,7 @@ From 0.7.0 on, each release has `pocketdesk-<version>-linux-amd64.deb`, built on
 sudo apt install ./pocketdesk-<version>-linux-amd64.deb
 ```
 
-apt pulls in the libraries it needs. It also recommends FFmpeg, PipeWire, the desktop portal and `wl-clipboard` or `xclip`.
+apt pulls in the libraries it needs. It also recommends FFmpeg, PipeWire, the desktop portal and `wl-clipboard` with `xclip`.
 
 The package installs:
 - `pocketdesk`, the desktop app `pocketdesk-app` and the tray;
@@ -472,7 +472,8 @@ The row's hint gives the exact command for the tool in use, for the ports it fou
 sudo ufw allow 1716/tcp && sudo ufw allow 4716/udp
 sudo ufw allow 1714:1764/tcp && sudo ufw allow 1714:1764/udp && sudo ufw allow 5353/udp
 # firewalld
-sudo firewall-cmd --permanent --add-port=1716/tcp --add-port=4716/udp --add-service=kdeconnect --add-service=mdns
+sudo firewall-cmd --permanent --add-port=1716/tcp --add-port=4716/udp
+sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns
 sudo firewall-cmd --reload
 # nftables (insert: above the stock rules' reject line); these last until a restart
 sudo nft 'insert rule inet filter input tcp dport 1714-1764 accept'
@@ -526,7 +527,7 @@ The tray:
 - **A program of its own,** `pocketdesk-tray`, which the app starts beside it: closing the window ends the window and leaves the tray, a few MB where the window holds about 80. Open, Pair a phone and Send file… start the window again, or raise the one open, on that page, and so does a phone waiting for Allow, a task that asks first, or a phone showing its screen; Quit ends the tray and the window.
 - **Its menu** has Pause notifications, and lists each paired phone with its battery, and Ring, Mute for an hour (or Unmute), Send the clipboard (this computer's clipboard as it is then, never a copy a password manager marks private; a notification says when it is not sent), Send file… and Take a photo, each greyed out when the phone is away or the permission is off.
 - **The keyboard and mouse:** while the shared keyboard and mouse is on and the server runs, the menu says which computer has them now ("Keyboard and mouse: this computer", or the other computer's name), within about a second of a switch.
-- **Copied files:** files copied in Explorer or a file manager go with Send the clipboard (the tray's or its key) as Send file… sends them, under the phone's Files permission; the Files page's "Paste copied files" takes them as a drop. On Linux they are read with `wl-paste` on Wayland and `xclip` on X11.
+- **Copied files:** files copied in Explorer or a file manager go with Send the clipboard (the tray's or its key) as Send file… sends them, under the phone's Files permission; the Files page's "Paste copied files" takes them as a drop. On Linux they are read with `wl-paste` on Wayland and `xclip` on X11 and GNOME.
 - **A key for the clipboard** (Windows; on Linux through the desktop's GlobalShortcuts portal, which asks once): desktop Settings "Send the clipboard with a key" (such as `win+shift+c`) sends it from anywhere, through the tray program, which then names the key beside that phone's Send the clipboard.
 - **Show this window on the phone** (Windows, Hyprland and Sway) — Settings → "Show a window on the phone with a key" (empty, so off, until you set one; it needs the tray program), or `pocketdesk window <phone>` bound to a key of your own, offers the window in front to the phone. The phone gets a notification with the window's title; a tap opens a session with that window alone, or shows it in the session already open. "Whole desktop" in the session's window list goes back. The phone needs "Phone actions" on the Devices page and "Windows from the computer" on in its own Settings (on by default), and, with no session open, notification access for Pocketdesk. The title is not shown on a lock screen that hides private content.
 - **Typing on the phone from the tray or a key** (Windows for the key): the tray's menu has "Type on the phone" for each linked phone this computer may control, and desktop Settings "Type on the phone with a key" (such as `win+shift+t`) opens that window from anywhere, for the phone in the newest session.

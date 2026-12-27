@@ -499,7 +499,7 @@ impl AppsPage {
     fn try_pin(&self, state_dir: &Path, phone: &str, app: &PhoneApp) -> std::io::Result<()> {
         let places = phone_pins::places(state_dir)
             .ok_or_else(|| std::io::Error::other("this system's folders are not known"))?;
-        let exe = std::env::current_exe()?;
+        let exe = pocketdesk_core::local::server::own_exe()?;
         // The app's own icon as the phone sent it, else Pocketdesk's.
         let png =
             pocketdesk_core::local::phone_app_icons::kept(state_dir, phone, &app.id, app.version)

@@ -74,6 +74,13 @@ fn seam_player(v: &Value, player: Option<&str>) -> Value {
         .unwrap_or_else(|| v.clone())
 }
 
+/// Where the cover of the seam's player with the id `player` is.
+fn seam_cover(v: &Value, player: &str) -> Option<String> {
+    let v = seam_player(v, Some(player));
+    let its = seam_playing(&v).player == player;
+    Some(v.get("art").filter(|_| its)?.as_str()?.to_string())
+}
+
 fn seam_playing(v: &Value) -> NowPlaying {
     let text = |key: &str| {
         v.get(key)
@@ -172,14 +179,12 @@ pub fn command(command: Command, player: Option<&str>) -> Result<(), String> {
 pub const MAX_COVER: usize = 256 << 10;
 
 /// The playing track's cover, if it has one: a JPEG or a PNG by its header,
-/// at most [`MAX_COVER`] (N5); `player`'s, else the system's own player's.
-pub fn cover(player: Option<&str>) -> Option<Vec<u8>> {
+/// at most [`MAX_COVER`] (N5). `player` is the id of the one whose track it
+/// is ([`NowPlaying::player`]): with that one gone there is no cover, never
+/// another player's.
+pub fn cover(player: &str) -> Option<Vec<u8>> {
     let bytes = match seam() {
-        Some(file) => {
-            let v = seam_player(&seam_value(&file)?, player);
-            let path = v.get("art")?.as_str()?.to_string();
-            std::fs::read(path).ok()?
-        }
+        Some(file) => std::fs::read(seam_cover(&seam_value(&file)?, player)?).ok()?,
         None => platform::cover(player)?,
     };
     let picture =
@@ -275,6 +280,27 @@ pub fn parse_playerctl(output: &str) -> Option<NowPlaying> {
     })
 }
 
+/// Which of `all` the players to show: the one `asked` for by its id or its
+/// name, else one that plays (`playerctl` takes the first in its list, a
+/// paused one too), else the one that played `last`, else the first.
+pub fn pick(
+    mut all: Vec<NowPlaying>,
+    asked: Option<&str>,
+    last: Option<&str>,
+) -> Option<NowPlaying> {
+    let at = |wanted: Option<&str>| {
+        let wanted = wanted?;
+        all.iter()
+            .position(|p| p.player == wanted)
+            .or_else(|| all.iter().position(|p| p.app == wanted))
+    };
+    let index = at(asked)
+        .or_else(|| all.iter().position(|p| p.is_playing))
+        .or_else(|| at(last))
+        .unwrap_or(0);
+    (index < all.len()).then(|| all.swap_remove(index))
+}
+
 /// The format `playerctl metadata` is asked for (U+001F between fields).
 pub const PLAYERCTL_FORMAT: &str =
     "{{status}}\u{1f}{{title}}\u{1f}{{artist}}\u{1f}{{playerName}}\u{1f}{{playerInstance}}";
@@ -318,6 +344,15 @@ mod tests {
         for other in ["stop", "PlayPause", "", "seek", "open"] {
             assert_eq!(Command::parse(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_cover_is_the_named_players_or_none() {
+        let v =
+            json!({"app": "vlc", "art": "/v.png", "players": [{"app": "mpv", "art": "/m.png"}]});
+        assert_eq!(seam_cover(&v, "vlc").as_deref(), Some("/v.png"));
+        assert_eq!(seam_cover(&v, "mpv").as_deref(), Some("/m.png"));
+        assert_eq!(seam_cover(&v, "gone"), None, "not another's");
     }
 
     #[test]
@@ -379,6 +414,52 @@ mod tests {
                 .map(|p| p.player),
             Some("firefox.instance_1_23".to_string())
         );
+    }
+
+    #[test]
+    fn the_song_that_plays_is_shown_and_kept_to_once_paused() {
+        let player = |id: &str, app: &str, is_playing| NowPlaying {
+            title: format!("{app}'s song"),
+            artist: String::new(),
+            app: app.to_string(),
+            player: id.to_string(),
+            is_playing,
+            can_play_pause: true,
+            can_next: true,
+            can_previous: true,
+        };
+        let shown = |playing: Option<&str>, asked, last| {
+            let all = [("firefox.1", "firefox"), ("mpv", "mpv"), ("vlc", "vlc")]
+                .map(|(id, app)| player(id, app, playing == Some(id)));
+            pick(all.to_vec(), asked, last).map(|p| p.player)
+        };
+        assert_eq!(shown(Some("vlc"), None, None).as_deref(), Some("vlc"));
+        // Paused, it is still the one Play goes on with.
+        assert_eq!(shown(None, None, Some("vlc")).as_deref(), Some("vlc"));
+        // Another that starts takes its place.
+        assert_eq!(
+            shown(Some("mpv"), None, Some("vlc")).as_deref(),
+            Some("mpv")
+        );
+        assert_eq!(shown(None, None, None).as_deref(), Some("firefox.1"));
+        assert_eq!(
+            shown(None, None, Some("gone")).as_deref(),
+            Some("firefox.1")
+        );
+        // The phone's own choice, by the player's id or its name, comes first.
+        assert_eq!(
+            shown(Some("vlc"), Some("mpv"), None).as_deref(),
+            Some("mpv")
+        );
+        assert_eq!(
+            shown(Some("vlc"), Some("firefox"), None).as_deref(),
+            Some("firefox.1")
+        );
+        assert_eq!(
+            shown(Some("vlc"), Some("gone"), None).as_deref(),
+            Some("vlc")
+        );
+        assert_eq!(pick(Vec::new(), Some("mpv"), Some("vlc")), None);
     }
 
     #[test]

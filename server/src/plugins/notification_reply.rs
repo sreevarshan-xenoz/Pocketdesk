@@ -61,7 +61,11 @@ impl Plugin for NotificationReplyPlugin {
         }
         copy_to_clipboard(reply).await;
         notify_desktop_reply(id, reply, from);
-        tracing::info!("Notification reply to {id} from {from}: {reply:?}");
+        // Its words are private: in replies.log alone, never this log.
+        tracing::info!(
+            "Notification reply to {id} from {from} ({} characters)",
+            reply.chars().count()
+        );
         Ok(())
     }
 }

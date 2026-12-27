@@ -1642,14 +1642,30 @@ pub async fn run_clears() {
     }
 }
 
-/// The session bus's notification server.
+/// The session bus connection every notification is shown, closed and heard
+/// on; a new one when the bus went away. One for them all: GNOME (46 on)
+/// tells of a press or a close only to the connection that showed the
+/// notification, and a source whose connection ended may be cleared away.
 #[cfg(target_os = "linux")]
-async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
+async fn notifications_bus() -> Result<zbus::Connection> {
+    static BUS: tokio::sync::Mutex<Option<zbus::Connection>> = tokio::sync::Mutex::const_new(None);
+    let mut bus = BUS.lock().await;
+    if let Some(conn) = bus.as_ref().filter(|conn| !conn.is_closed()) {
+        return Ok(conn.clone());
+    }
     let conn = zbus::Connection::session().await.map_err(|e| {
         pocketdesk_core::error::PocketdeskError::Other {
             detail: format!("D-Bus session failed: {e}"),
         }
     })?;
+    *bus = Some(conn.clone());
+    Ok(conn)
+}
+
+/// The session bus's notification server.
+#[cfg(target_os = "linux")]
+async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
+    let conn = notifications_bus().await?;
     zbus::Proxy::new(
         &conn,
         "org.freedesktop.Notifications",
@@ -1675,8 +1691,8 @@ async fn send_notification_dbus(
     pictures: &crate::toast_answers::Pictures,
 ) -> Result<(u32, bool)> {
     let proxy = notifications_proxy().await?;
-    // Markup is escaped: the text may be a stranger's (N5a).
-    let summary = crate::platform::markup_escaped(summary);
+    // The body's markup is escaped: the text may be a stranger's (N5a). The
+    // summary has none by the specification and is shown as written.
     let mut body = crate::platform::markup_escaped(body);
     // N3: an answerable one carries its buttons, and KDE's inline reply
     // when it takes one, as far as the server shows them; it stays longer,
@@ -1751,7 +1767,7 @@ async fn send_notification_dbus(
                 "Pocketdesk", // app_name
                 replaces,     // replaces_id
                 "",           // app_icon
-                summary.as_str(),
+                summary,
                 body.as_str(),
                 actions,
                 hints,
@@ -2500,5 +2516,130 @@ mod tests {
         assert!(!rings(true, true, ALARM_LATE_SECS), "late: not rung");
         assert!(!rings(false, true, 0));
         assert!(is_alarm(&json!({"alarm": true})) && !is_alarm(&json!({"alarm": "yes"})));
+    }
+
+    /// A notification server as GNOME's is from 46 on: a press is told only
+    /// to the connection that showed the notification.
+    #[cfg(target_os = "linux")]
+    #[derive(Clone, Default)]
+    struct Gnome(std::sync::Arc<Mutex<Vec<Shown>>>);
+
+    #[cfg(target_os = "linux")]
+    #[derive(Clone)]
+    struct Shown {
+        sender: String,
+        summary: String,
+        body: String,
+        actions: Vec<String>,
+    }
+
+    #[cfg(target_os = "linux")]
+    #[zbus::interface(name = "org.freedesktop.Notifications")]
+    impl Gnome {
+        fn get_capabilities(&self) -> Vec<String> {
+            vec!["actions".into(), "body".into(), "body-markup".into()]
+        }
+
+        #[allow(clippy::too_many_arguments)]
+        fn notify(
+            &self,
+            #[zbus(header)] header: zbus::message::Header<'_>,
+            _app: String,
+            _replaces: u32,
+            _icon: String,
+            summary: String,
+            body: String,
+            actions: Vec<String>,
+            _hints: std::collections::HashMap<String, zbus::zvariant::OwnedVariant>,
+            _timeout: i32,
+        ) -> u32 {
+            let sender = header.sender().unwrap().to_string();
+            let mut shown = self.0.lock().unwrap();
+            shown.push(Shown {
+                sender,
+                summary,
+                body,
+                actions,
+            });
+            shown.len() as u32
+        }
+    }
+
+    /// Every notification comes from one connection, and a press told to it
+    /// alone is heard: each had one of its own, so on GNOME no button did
+    /// anything and no close was cleared on the phone.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_press_told_only_to_who_showed_it_is_heard() {
+        use pocketdesk_core::test_bus::{on_private_bus, runtime, until};
+        on_private_bus(
+            "plugins::notification::tests::a_press_told_only_to_who_showed_it_is_heard",
+            || {
+                const PATH: &str = "/org/freedesktop/Notifications";
+                const NAME: &str = "org.freedesktop.Notifications";
+                let gnome = Gnome::default();
+                let (theirs, ours) = (runtime(), runtime());
+                let desktop = theirs.block_on(async {
+                    let conn = zbus::Connection::session().await.unwrap();
+                    conn.object_server().at(PATH, gnome.clone()).await.unwrap();
+                    conn.request_name(NAME).await.unwrap();
+                    conn
+                });
+                for key in ["first", "second"] {
+                    let answers = crate::toast_answers::Answerable {
+                        device_id: "phone-1".into(),
+                        key: key.into(),
+                        actions: vec!["Mark as read".into()],
+                        reply: false,
+                        open: false,
+                    };
+                    ours.block_on(show_desktop_notification(
+                        Some(key),
+                        "Chat",
+                        "Ann & Bob",
+                        "<b>1</b> & 2",
+                        Some(answers),
+                        true,
+                        Default::default(),
+                    ))
+                    .unwrap();
+                }
+                let shown = gnome.0.lock().unwrap().clone();
+                assert_eq!(shown.len(), 2);
+                assert_eq!(shown[0].sender, shown[1].sender, "one connection for both");
+                let Shown {
+                    sender,
+                    summary,
+                    body,
+                    actions,
+                } = &shown[1];
+                assert_eq!(summary, "Chat: Ann & Bob", "a title is plain text");
+                assert_eq!(body, "&lt;b&gt;1&lt;/b&gt; &amp; 2");
+                let button =
+                    &actions[actions.iter().position(|a| a == "Mark as read").unwrap() - 1];
+                let dir = crate::state::state_dir().unwrap();
+                let mut answered = Vec::new();
+                // Said until heard: the listener may still be starting.
+                until("the press", || {
+                    theirs
+                        .block_on(desktop.emit_signal(
+                            Some(sender.as_str()),
+                            PATH,
+                            NAME,
+                            "ActionInvoked",
+                            &(2u32, button.as_str()),
+                        ))
+                        .unwrap();
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    answered = pocketdesk_core::local::phone_notes::take_all(&dir, unix_now());
+                    !answered.is_empty()
+                });
+                assert_eq!(answered[0].key, "second");
+                assert_eq!(
+                    answered[0].answer,
+                    pocketdesk_core::local::phone_notes::Answer::Action("Mark as read".into())
+                );
+            },
+        );
     }
 }

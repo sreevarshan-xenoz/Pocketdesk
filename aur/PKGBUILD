@@ -12,7 +12,7 @@ optdepends=(
   'pipewire: screen capture through the portal, and sound'
   'xdg-desktop-portal: screen capture on GNOME and KDE'
   'wl-clipboard: the clipboard on Wayland'
-  'xclip: the clipboard on X11'
+  'xclip: the clipboard on X11 and GNOME'
   'playerctl: what is playing, and Play/Pause and skip from the phone'
   'tailscale: reaching the computer through a tailnet'
 )

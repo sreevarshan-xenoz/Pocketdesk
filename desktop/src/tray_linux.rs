@@ -215,7 +215,7 @@ mod tests {
     /// now, and it goes when it is dropped.
     #[test]
     fn the_tray_registers_is_clicked_and_goes() {
-        use crate::bus_test::{on_private_bus, runtime, until};
+        use pocketdesk_core::test_bus::{on_private_bus, runtime, until};
         on_private_bus(
             "tray::tests::the_tray_registers_is_clicked_and_goes",
             || {

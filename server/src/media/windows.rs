@@ -131,9 +131,12 @@ fn current(wanted: Option<&str>) -> Result<Option<Session>, String> {
 
 /// The session's cover (its thumbnail), at most a little over the largest
 /// sent, read whole.
-pub fn cover(player: Option<&str>) -> Option<Vec<u8>> {
+pub fn cover(player: &str) -> Option<Vec<u8>> {
     use windows::Storage::Streams::DataReader;
-    let session = current(player).ok()??;
+    let session = current(Some(player)).ok()??;
+    if session.SourceAppUserModelId().ok()? != player {
+        return None;
+    }
     let properties = within(session.TryGetMediaPropertiesAsync().ok()?).ok()?;
     let stream = within(properties.Thumbnail().ok()?.OpenReadAsync().ok()?).ok()?;
     let size = stream.Size().ok()?;

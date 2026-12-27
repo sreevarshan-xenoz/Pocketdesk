@@ -1142,6 +1142,44 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// No box, list or switch of a page is only "edit" to a screen reader.
+#[test]
+fn every_box_has_a_name() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::NodeT as _;
+    let fixture = Fixture::new();
+    let mut boxes = 0;
+    for page in Tab::ALL {
+        let mut app = fixture.open(Some(page));
+        crate::screen_reader::install(&app.ctx);
+        app.run_steps(3);
+        if page == Tab::Settings {
+            // A letter most rows have opens their sections.
+            find(&app).focus();
+            find(&app).type_text("e");
+            app.run_steps(4);
+        }
+        for role in [
+            Role::TextInput,
+            Role::MultilineTextInput,
+            Role::ComboBox,
+            Role::CheckBox,
+        ] {
+            for found in app.query_all_by_role(role) {
+                let node = found.accesskit_node();
+                let name = node.label().unwrap_or_default();
+                assert!(
+                    !name.is_empty(),
+                    "{page:?}: a {role:?} at {:?}",
+                    found.rect()
+                );
+                boxes += 1;
+            }
+        }
+    }
+    assert!(boxes > 80, "only {boxes} were looked at");
+}
+
 /// Ctrl+S with a number still being typed saves the value it comes to, not
 /// the one it had.
 #[test]

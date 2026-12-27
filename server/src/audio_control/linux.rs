@@ -34,21 +34,49 @@ pub fn parse_wpctl_volume(line: &str) -> Option<(u32, bool)> {
     Some(((frac * 100.0).round().clamp(0.0, 100.0) as u32, muted))
 }
 
-/// Parse one `pactl list short sinks` row: `index\tname\tdriver\t...`.
+/// The outputs in `pactl -f json list sinks`, each with the name a person
+/// knows it by; one with none goes by its technical name.
+fn parse_sinks_json(out: &str) -> Vec<Value> {
+    let Ok(Value::Array(all)) = serde_json::from_str(out) else {
+        return Vec::new();
+    };
+    all.iter()
+        .filter_map(|sink| {
+            let index = sink.get("index")?.as_u64()?;
+            let name = sink.get("name")?.as_str()?;
+            let description = sink
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|d| !d.is_empty() && *d != "(null)")
+                .unwrap_or(name);
+            Some(json!({ "index": index, "name": name, "description": description }))
+        })
+        .collect()
+}
+
+/// Parse one `pactl list short sinks` row: index, name, driver, format and
+/// state. It has no name for people (its last column is `RUNNING` or
+/// `SUSPENDED`), so the technical one stands in.
 pub fn parse_sink_line(line: &str) -> Option<Value> {
     let mut cols = line.split('\t');
     let index: u32 = cols.next()?.trim().parse().ok()?;
-    let name = cols.next()?.trim().to_string();
-    // Description may live in a later column (pactl versions differ); take
-    // the last non-driver field when present.
-    let rest: Vec<&str> = cols.map(str::trim).filter(|s| !s.is_empty()).collect();
-    let description = rest
-        .iter()
-        .rev()
-        .find(|c| !c.contains('@') && !c.contains('.'))
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| name.clone());
-    Some(json!({ "index": index, "name": name, "description": description }))
+    let name = cols.next()?.trim();
+    Some(json!({ "index": index, "name": name, "description": name }))
+}
+
+/// The outputs, by `pactl`'s whole list, or its short one where it is too
+/// old to give JSON (before 16).
+fn read_sinks() -> Vec<Value> {
+    let whole = run("pactl", &["-f", "json", "list", "sinks"])
+        .map(|out| parse_sinks_json(&out))
+        .unwrap_or_default();
+    if !whole.is_empty() {
+        return whole;
+    }
+    run("pactl", &["list", "short", "sinks"])
+        .map(|out| out.lines().filter_map(parse_sink_line).collect())
+        .unwrap_or_default()
 }
 
 fn default_sink_name() -> Option<String> {
@@ -95,17 +123,9 @@ pub fn set_muted(muted: bool) -> Result<(), String> {
 /// Enumerate sinks with the default flagged.
 pub fn sinks() -> Result<Value, String> {
     let default = default_sink_name().unwrap_or_default();
-    let mut list = Vec::new();
-    if let Ok(out) = run("pactl", &["list", "short", "sinks"]) {
-        for line in out.lines().filter(|l| !l.trim().is_empty()) {
-            if let Some(mut sink) = parse_sink_line(line) {
-                let name = sink["name"].as_str().unwrap_or("").to_string();
-                if let Some(obj) = sink.as_object_mut() {
-                    obj.insert("isDefault".to_string(), json!(name == default));
-                }
-                list.push(sink);
-            }
-        }
+    let mut list = read_sinks();
+    for sink in &mut list {
+        sink["isDefault"] = json!(sink["name"] == default.as_str());
     }
     if list.is_empty() {
         return Err("no sinks enumerated (pactl missing or silent)".to_string());
@@ -142,7 +162,31 @@ mod tests {
                 .unwrap();
         assert_eq!(v["index"], 5);
         assert_eq!(v["name"], "alsa_output.pci-0000_00_1f.3.analog-stereo");
+        let whole = parse_sink_line("5\tspeaker\tPipeWire\tfloat32le 2ch 48000Hz\tSUSPENDED");
+        assert_eq!(whole.unwrap()["description"], "speaker", "not its state");
         assert!(parse_sink_line("not-a-row").is_none());
+    }
+
+    #[test]
+    fn outputs_go_by_the_name_a_person_knows() {
+        let out = r#"[
+            {"index": 5, "state": "RUNNING", "name": "alsa_output.usb", "description": "USB Headphones"},
+            {"index": 7, "state": "SUSPENDED", "name": "alsa_output.hdmi", "description": "(null)"},
+            {"index": 9, "state": "IDLE", "name": "null_sink"},
+            {"state": "IDLE"}
+        ]"#;
+        assert_eq!(
+            parse_sinks_json(out),
+            [
+                json!({"index": 5, "name": "alsa_output.usb", "description": "USB Headphones"}),
+                json!({"index": 7, "name": "alsa_output.hdmi", "description": "alsa_output.hdmi"}),
+                json!({"index": 9, "name": "null_sink", "description": "null_sink"}),
+            ]
+        );
+        assert!(
+            parse_sinks_json("Sink #5").is_empty(),
+            "an old pactl's answer"
+        );
     }
 
     #[test]

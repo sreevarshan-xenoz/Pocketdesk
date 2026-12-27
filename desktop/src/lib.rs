@@ -3,8 +3,6 @@
 
 pub mod hotkey;
 // R4: the keys through the GlobalShortcuts portal.
-#[cfg(all(test, target_os = "linux"))]
-mod bus_test;
 #[cfg(target_os = "linux")]
 pub mod hotkey_portal;
 pub mod icon;

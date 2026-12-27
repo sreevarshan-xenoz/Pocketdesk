@@ -226,19 +226,19 @@ async fn look(
                 covers.remove(&player);
             }
             Some(t) if cover_due(covers.get(&player), t) => {
-                let asked = player.clone();
-                let read =
-                    tokio::task::spawn_blocking(move || crate::media::cover(asked.as_deref()))
-                        .await
-                        .ok()
-                        .flatten()
-                        .map(|bytes| {
-                            use base64::Engine;
-                            (
-                                art_id(&bytes),
-                                base64::engine::general_purpose::STANDARD.encode(bytes),
-                            )
-                        });
+                // Whose track it is, not who plays by now: that may be another.
+                let shown = playing["player"].as_str().unwrap_or("").to_string();
+                let read = tokio::task::spawn_blocking(move || crate::media::cover(&shown))
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|bytes| {
+                        use base64::Engine;
+                        (
+                            art_id(&bytes),
+                            base64::engine::general_purpose::STANDARD.encode(bytes),
+                        )
+                    });
                 let tries = match covers.get(&player) {
                     Some(c) if c.track == *t => c.tries + 1,
                     _ => 1,

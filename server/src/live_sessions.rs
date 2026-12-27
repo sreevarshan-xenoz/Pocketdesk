@@ -199,20 +199,27 @@ fn session_summary(streamed: &pocketdesk_core::streaming::sessions::Streamed) ->
     }
 }
 
+/// Who a session is with, and from where: its notification's second line.
+/// `name` is the phone's as the owner sees it, given its id.
+fn session_line(session: &LiveSession, name: impl Fn(&str) -> String) -> String {
+    let who = match &session.device_id {
+        Some(id) => name(id),
+        None => "A device that did not say which".to_string(),
+    };
+    format!(
+        "{who} · {} · {}",
+        if session.lan { "LAN" } else { "WAN" },
+        session.peer
+    )
+}
+
 /// "phone is watching this desktop" — desktop notification, log fallback
 /// (same delivery discipline as the pairing PIN notification).
 fn notify_session_started(session: &LiveSession) {
-    let who = match &session.device_id {
-        Some(id) => id.clone(),
-        None => session.peer.ip().to_string(),
-    };
-    let summary = session_summary(&session.streamed);
-    let body = format!(
-        "device {who} · {} · {peer}",
-        if session.lan { "LAN" } else { "WAN" },
-        peer = session.peer
-    );
+    let session = session.clone();
     tokio::task::spawn_blocking(move || {
+        let summary = session_summary(&session.streamed);
+        let body = session_line(&session, crate::state::phone_name);
         let ok = crate::platform::notify(summary, &body, std::time::Duration::from_secs(10));
         if !ok {
             tracing::info!("{summary} — {body}");
@@ -781,6 +788,23 @@ mod tests {
             ..screen
         };
         assert!(session_summary(&sound).contains("speaker and mic"));
+    }
+
+    #[test]
+    fn a_sessions_notification_names_the_phone_not_its_id() {
+        let name = |id: &str| {
+            assert_eq!(id, "phone-a");
+            "Kitchen tablet".to_string()
+        };
+        let known = session(Some("phone-a"), true);
+        let line = session_line(&known, name);
+        assert_eq!(line, format!("Kitchen tablet · LAN · {}", known.peer));
+        // A client too old to say which it is.
+        let unsaid = session_line(&session(None, false), name);
+        assert!(
+            unsaid.starts_with("A device that did not say which · WAN · "),
+            "{unsaid}"
+        );
     }
 
     #[test]

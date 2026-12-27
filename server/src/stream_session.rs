@@ -48,8 +48,8 @@ impl SessionSetup {
             Arc::clone(&self.cert_manager),
         );
         server.set_input_channel(self.input_tx.clone());
-        // R4 E2: phone-mic frames feed a pw-loopback virtual source for the
-        // life of this session.
+        // R4 E2: phone-mic frames feed a virtual microphone for the life of
+        // this session.
         let (mic_tx, mic_rx) = mpsc::channel(64);
         tokio::spawn(crate::mic_relay::run_mic_relay(
             mic_rx,

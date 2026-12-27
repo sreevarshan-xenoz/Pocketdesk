@@ -147,7 +147,8 @@ fn wheel_events(log: &Path) -> Vec<Wheel> {
         }
         let kind = if event.starts_with("axis_value120:") {
             "value120"
-        } else if event.starts_with("axis_discrete:") {
+        } else if event.starts_with("axis_discrete:") || event.contains(", discrete: ") {
+            // wev 1.0.0 prints it as "axis_stop: axis: .., discrete: ..".
             "discrete"
         } else if event.starts_with("axis:") {
             "axis"

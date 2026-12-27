@@ -837,6 +837,19 @@ pub fn parse_ufw(status: &str, control_port: u16, stream_port: u16) -> LinuxFire
     }
 }
 
+/// The zones in use (at most four), from `firewall-cmd --get-active-zones`:
+/// each starts its line, "public" or, from firewalld 2 on, "public
+/// (default)"; the lines under it are indented.
+pub fn firewalld_zones(answer: &str) -> Vec<String> {
+    answer
+        .lines()
+        .filter(|l| !l.starts_with(char::is_whitespace))
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .take(4)
+        .collect()
+}
+
 /// O9: firewalld read for the two ports, from `firewall-cmd --state` and
 /// `--list-all` of each active zone (their lists one after another; a port
 /// let in by any of them counts): its `ports:`, rich rules that accept a
@@ -1233,22 +1246,29 @@ fn open_hint(tool: &str, chains: &[String], open: &[Need], needs: &FirewallNeeds
             format!("Run {}.", quote(cmds))
         }
         "firewalld" => {
-            let mut args: Vec<String> = Vec::new();
+            // Ports and services each in a command of their own: firewalld 2
+            // refuses both in one.
+            let (mut ports, mut services) = (Vec::new(), Vec::new());
             if has(Need::Control) && !in_kde(needs.control_port) {
-                args.push(format!("--add-port={}/tcp", needs.control_port));
+                ports.push(format!("--add-port={}/tcp", needs.control_port));
             }
             if has(Need::Stream) && !in_kde(needs.stream_port) {
-                args.push(format!("--add-port={}/udp", needs.stream_port));
+                ports.push(format!("--add-port={}/udp", needs.stream_port));
             }
             if has(Need::Kde) {
-                args.push("--add-service=kdeconnect".into());
+                services.push("--add-service=kdeconnect".to_string());
             }
             if has(Need::Mdns) {
-                args.push("--add-service=mdns".into());
+                services.push("--add-service=mdns".to_string());
             }
+            let adds = [ports, services]
+                .into_iter()
+                .filter(|args| !args.is_empty())
+                .map(|args| format!("`sudo firewall-cmd --permanent {}`", args.join(" ")))
+                .collect::<Vec<_>>();
             format!(
-                "Run `sudo firewall-cmd --permanent {}` and then `sudo firewall-cmd --reload`.",
-                args.join(" ")
+                "Run {} and then `sudo firewall-cmd --reload`.",
+                adds.join(" and ")
             )
         }
         "iptables" => {
@@ -1842,6 +1862,14 @@ mod tests {
 
     /// O9: firewalld's zone read for the two ports.
     #[test]
+    fn a_firewalld_zone_is_its_name_alone() {
+        let new = "public (default)\n  interfaces: wlan0\nhome\n  sources: 192.168.1.0/24\n";
+        assert_eq!(firewalld_zones(new), ["public", "home"]);
+        assert_eq!(firewalld_zones("public\n  interfaces: wlan0\n"), ["public"]);
+        assert!(firewalld_zones("").is_empty());
+    }
+
+    #[test]
     fn firewalld_says_which_ports_it_lets_in() {
         let zone = |ports: &str, services: &str| {
             format!(
@@ -2205,6 +2233,15 @@ mod tests {
             f.hint.as_deref(),
             Some(
                 "Run `sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns` and then `sudo firewall-cmd --reload`."
+            )
+        );
+        // firewalld refuses ports and services in one command.
+        let shut = zone.replace("1716/tcp 4716/udp", "");
+        let fw = parse_firewalld("running", Some(&shut), 1716, 4716);
+        assert_eq!(
+            check_linux_firewall(&fw, &all).hint.as_deref(),
+            Some(
+                "Run `sudo firewall-cmd --permanent --add-port=4716/udp` and `sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns` and then `sudo firewall-cmd --reload`."
             )
         );
         let zone = zone.replace("services: ssh", "services: ssh kdeconnect mdns");

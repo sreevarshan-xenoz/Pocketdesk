@@ -209,7 +209,8 @@ pub fn setting(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
         ui.add_space(3.0);
         thin_line(ui);
     }
-    ui.scope(|ui| {
+    let across = ui.max_rect().x_range();
+    let drawn = ui.scope(|ui| {
         let width = ui.available_width() - beside_width(ui) - BESIDE_GAP;
         ui.horizontal(|ui| {
             ui.set_max_width(width.max(BESIDE_LEAST));
@@ -217,6 +218,8 @@ pub fn setting(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
         });
         add(ui);
     });
+    let rect = egui::Rect::from_x_y_ranges(across, drawn.response.rect.y_range());
+    crate::screen_reader::row(ui.ctx(), name, rect);
 }
 
 /// The room between a row's words and its control, and the least the words

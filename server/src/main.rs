@@ -91,10 +91,8 @@ async fn main_async() -> Result<()> {
     };
 
     let background = matches!(cli.command, Some(cli::Commands::Start { background: true }));
-    let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        tracing_subscriber::EnvFilter::try_new(&config.log_level)
-            .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"))
-    });
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| log_filter(&config.log_level));
     // Held for the process lifetime: dropping it stops the log writer.
     let _log_guard = if background {
         platform::detach_console();
@@ -139,6 +137,17 @@ async fn main_async() -> Result<()> {
         std::process::exit(local_api::exit::FAILED);
     }
     result
+}
+
+/// What is logged for the config's `log_level` (`RUST_LOG` replaces it all).
+/// The DHT library's "Could not bootstrap the routing table" is left out: on
+/// a network that does not let it through it comes as an error every two
+/// seconds for as long as the server runs, and Diagnostics says the same
+/// once. A level that names it brings it back.
+fn log_filter(level: &str) -> tracing_subscriber::EnvFilter {
+    const QUIET: &str = "n0_mainline::core=off";
+    tracing_subscriber::EnvFilter::try_new(format!("{QUIET},{level}"))
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(format!("{QUIET},info")))
 }
 
 async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
@@ -343,5 +352,51 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
         cli::Commands::FirewallAdd => install_windows::apply_firewall(true),
         #[cfg(windows)]
         cli::Commands::FirewallRemove => install_windows::apply_firewall(false),
+    }
+}
+
+#[cfg(test)]
+mod log_tests {
+    use std::io::Write;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct Kept(Arc<Mutex<Vec<u8>>>);
+    impl Write for Kept {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// What a server with `level` writes of one line of its own, the DHT
+    /// library's repeated error and another of its lines.
+    fn written(level: &str) -> String {
+        let kept = Kept::default();
+        let writer = kept.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_env_filter(super::log_filter(level))
+            .with_writer(move || writer.clone())
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!("ours");
+            tracing::error!(target: "n0_mainline::core", "no table");
+            tracing::warn!(target: "n0_mainline::actor", "another");
+        });
+        String::from_utf8(kept.0.lock().unwrap().clone()).unwrap()
+    }
+
+    #[test]
+    fn the_dhts_repeated_error_is_left_out_unless_asked_for() {
+        for level in ["info", "debug", "not a level at all=="] {
+            let said = written(level);
+            assert!(said.contains("ours") && said.contains("another"), "{level}");
+            assert!(!said.contains("no table"), "{level}: {said}");
+        }
+        assert!(!written("warn").contains("ours"));
+        assert!(written("info,n0_mainline::core=error").contains("no table"));
     }
 }

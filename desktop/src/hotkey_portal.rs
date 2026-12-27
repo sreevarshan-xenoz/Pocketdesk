@@ -702,7 +702,7 @@ mod tests {
     /// close the last session.
     #[test]
     fn the_portal_binds_presses_and_rebinds() {
-        use crate::bus_test::{on_private_bus, runtime, until};
+        use pocketdesk_core::test_bus::{on_private_bus, runtime, until};
         on_private_bus(
             "hotkey_portal::tests::the_portal_binds_presses_and_rebinds",
             || {
@@ -763,7 +763,7 @@ mod tests {
     /// A desktop without the portal says so.
     #[test]
     fn no_portal_reads_as_unsupported() {
-        use crate::bus_test::{on_private_bus, until};
+        use pocketdesk_core::test_bus::{on_private_bus, until};
         on_private_bus(
             "hotkey_portal::tests::no_portal_reads_as_unsupported",
             || {

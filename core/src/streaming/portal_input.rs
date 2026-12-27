@@ -229,9 +229,30 @@ pub fn send(event: PortalEvent) -> bool {
 /// dropping it clears only its own.
 pub struct Registered(u64);
 
-/// Register `tx` as the live session's worker.
+/// What a session does first: a move of nothing, and a key that types
+/// nothing (`KEY_UNKNOWN`). On a computer with no mouse or keyboard of its
+/// own the desktop has a pointer and a keyboard only from the session's
+/// first event of each, and a program hears nothing until it has taken them:
+/// GNOME lost every session's first tap and first key. It also tells at once
+/// of a session that takes no input.
+const WARM_UP: [PortalEvent; 3] = [
+    PortalEvent::Motion { dx: 0.0, dy: 0.0 },
+    PortalEvent::Key {
+        code: 240,
+        pressed: true,
+    },
+    PortalEvent::Key {
+        code: 240,
+        pressed: false,
+    },
+];
+
+/// Register `tx` as the live session's worker, with [`WARM_UP`] to do first.
 pub fn register(tx: Sender) -> Registered {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    for event in WARM_UP {
+        let _ = tx.send(event);
+    }
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     SESSIONS
         .lock()
@@ -318,11 +339,17 @@ mod tests {
         let (new_tx, mut new_rx) = tokio::sync::mpsc::unbounded_channel();
         let old = register(old_tx);
         let new = register(new_tx);
-        assert!(send(PortalEvent::Key {
+        // Each starts by having the desktop make its pointer and keyboard.
+        for rx in [&mut old_rx, &mut new_rx] {
+            let first: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+            assert_eq!(first, WARM_UP);
+        }
+        let key = PortalEvent::Key {
             code: 30,
-            pressed: true
-        }));
-        assert!(new_rx.try_recv().is_ok());
+            pressed: true,
+        };
+        assert!(send(key));
+        assert_eq!(new_rx.try_recv(), Ok(key));
         assert_eq!(
             old_rx.try_recv(),
             Err(tokio::sync::mpsc::error::TryRecvError::Empty),
