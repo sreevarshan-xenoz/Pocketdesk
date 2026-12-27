@@ -205,15 +205,25 @@ impl Output {
     /// Send interleaved `samples`; an error once PipeWire has gone, when it
     /// has to be opened again.
     pub(crate) fn push(&self, samples: &[f32]) -> io::Result<()> {
-        if self.thread.as_ref().is_none_or(|t| t.is_finished()) {
+        if self.gone() {
             return Err(io::Error::other("PipeWire has gone"));
         }
         self.queue.push(samples);
         Ok(())
     }
 
-    /// How many frames wait here, not yet played.
+    /// Whether PipeWire has gone, and the thread with it.
+    fn gone(&self) -> bool {
+        self.thread.as_ref().is_none_or(|t| t.is_finished())
+    }
+
+    /// How many frames wait here, not yet played: none once PipeWire has
+    /// gone, or who sends only while few wait would never [`Self::push`]
+    /// again and hear of it.
     pub(crate) fn queued(&self) -> u32 {
+        if self.gone() {
+            return 0;
+        }
         let waiting = self.queue.waiting().samples.len() / self.queue.channels;
         u32::try_from(waiting).unwrap_or(u32::MAX)
     }
@@ -406,6 +416,26 @@ mod tests {
         assert!(pulled(&queue, PACKET).iter().all(|s| *s == 0.5));
         assert_eq!(pulled(&queue, 1), [0.0]);
         assert!(queue.waiting().samples.is_empty());
+    }
+
+    #[test]
+    fn nothing_waits_at_an_output_whose_pipewire_has_gone() {
+        let (end, ended) = mpsc::channel::<()>();
+        let output = Output {
+            queue: Arc::new(Queue::new(2)),
+            stop: Arc::default(),
+            thread: Some(std::thread::spawn(move || {
+                let _ = ended.recv();
+            })),
+        };
+        output.push(&[0.5; 3 * PACKET * 2]).unwrap();
+        assert_eq!(output.queued(), 3 * PACKET as u32);
+        drop(end);
+        while !output.gone() {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(output.queued(), 0, "so the next packet is sent");
+        assert!(output.push(&[0.5; 2]).is_err(), "and says it has gone");
     }
 
     /// No program is recording, or the output stalled: what is heard next is
