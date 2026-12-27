@@ -44,6 +44,8 @@ mod reveal;
 mod search_box;
 mod settings_view;
 mod single_instance;
+#[cfg(target_os = "linux")]
+mod system_theme;
 mod theme;
 mod type_view;
 #[cfg(test)]
@@ -209,6 +211,8 @@ fn main() -> eframe::Result {
             fonts::install(&cc.egui_ctx);
             // Lesser text readable in both themes (U1 review).
             theme::install(&cc.egui_ctx);
+            #[cfg(target_os = "linux")]
+            system_theme::follow(&cc.egui_ctx);
             if tray.is_some() {
                 let ctx = cc.egui_ctx.clone();
                 tray::Tray::wake_on_click(move || ctx.request_repaint());
