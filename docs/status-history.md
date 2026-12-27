@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **The checklist says how wide Home's two columns need** (PR #689 review): 680 dp, which a small phone on its side does not have.
 - 2026-12-27: **The chat's test holds a text sent to the right edge** (PR #689 review): against the reply's box, not the button at the left under it.
 - 2026-12-27: **A long reply keeps "Send reply" in sight** (PR #689 review). The box grew with its lines and pushed the button under the window's edge. It takes from the texts above down to their least, 140 px at most, and scrolls with the cursor from there. **Checked:** `a_reply_stays_in_sight_in_the_smallest_window` with a draft of twelve lines at 640×440 and 1000×800, failing without it; drawn while typed.
 - 2026-12-27: **Diagnostics says the last session in words.** It showed the record's own ("312 s, lan direct"); it reads as Sessions does now: "1 h ago · for 5m 12s · on this network" (`model::session_how`, for both pages). **Checked:** `the_last_session_reads_as_sessions_says_it` and the app's tests.

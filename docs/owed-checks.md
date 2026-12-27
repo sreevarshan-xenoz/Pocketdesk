@@ -419,7 +419,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
 - Show screen from the card's menu puts the phone's screen on the computer. (where: here)
 - TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
-- With two computers saved, the phone on its side shows their cards side by side; upright, one under the other. A computer added, renamed or removed leaves the list at its place. (where: here)
+- With two computers saved, a phone on its side with 680 dp or more across shows their cards side by side; narrower, or upright, one under the other. A computer added, renamed or removed leaves the list at its place. (where: here)
 
 **311. The phone's sheets and menus, tidied**
 
