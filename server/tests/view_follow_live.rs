@@ -90,6 +90,9 @@ fn join(a_state: &Path, b_id: &str) -> (TcpStream, Arc<Mutex<Heard>>) {
 }
 
 fn say_focus(window: &mut TcpStream, focused: bool) {
+    // The app says one only after it held for 300 ms, and the server drops
+    // one sooner than its FOCUS_GAP after the last.
+    std::thread::sleep(Duration::from_millis(300));
     Message::Focus(focused).write(window).unwrap();
 }
 
