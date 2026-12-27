@@ -337,6 +337,10 @@ impl WlrInput {
                 if notches != 0 {
                     let (value, steps) = wheel(vertical, notches);
                     l.pointer.axis_discrete(time, axis, value, steps);
+                    // Again: wlroots keeps the source with the axis named
+                    // last, which above is still the last turn's, so a
+                    // change of axis would go with another's source.
+                    l.pointer.axis_source(AxisSource::Wheel);
                 }
             }
             l.pointer.frame();
@@ -365,6 +369,8 @@ impl WlrInput {
                     ] {
                         if v120 != 0 {
                             l.pointer.axis(time, axis, fine_pixels(vertical, v120));
+                            // Again: see `scroll`.
+                            l.pointer.axis_source(AxisSource::Continuous);
                         }
                     }
                     l.pointer.frame();
