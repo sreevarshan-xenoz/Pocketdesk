@@ -82,9 +82,8 @@ fn run_pipewire_audio_capture(
     let stream = pipewire::stream::StreamBox::new(&core, "pocketdesk-audio-capture", stream_props)
         .context("Failed to create PipeWire audio stream")?;
 
-    // Calculate frames per buffer
-    let _frame_bytes =
-        (sample_rate as usize * frame_duration_ms as usize) / 1000 * channels as usize * 2; // s16 = 2 bytes
+    let frame_samples =
+        (sample_rate as usize * frame_duration_ms as usize) / 1000 * channels as usize;
     let frame_count = AtomicU64::new(0);
     let has_audio = AtomicBool::new(false);
 
@@ -93,6 +92,7 @@ fn run_pipewire_audio_capture(
         cancel: cancel.clone(),
         sample_rate,
         channels,
+        framer: Framer::new(frame_samples),
         frame_count: &frame_count,
         has_audio: &has_audio,
     };
@@ -179,6 +179,7 @@ struct AudioStreamData<'a> {
     cancel: CancellationToken,
     sample_rate: u32,
     channels: u16,
+    framer: Framer,
     frame_count: &'a AtomicU64,
     has_audio: &'a AtomicBool,
 }
@@ -230,15 +231,92 @@ fn on_audio_process(stream: &pipewire::stream::Stream, ud: &mut AudioStreamData)
         info!("First audio frame captured: {} samples", pcm_data.len());
     }
 
-    let buffer = PcmBuffer {
-        data: pcm_data,
-        sample_rate: ud.sample_rate,
-        channels: ud.channels,
-        timestamp: Instant::now(),
-    };
+    for data in ud.framer.push(&pcm_data) {
+        let buffer = PcmBuffer {
+            data,
+            sample_rate: ud.sample_rate,
+            channels: ud.channels,
+            timestamp: Instant::now(),
+        };
+        if ud.pcm_tx.blocking_send(buffer).is_err() {
+            debug!("PCM channel closed, cancelling audio capture");
+            ud.cancel.cancel();
+            return;
+        }
+    }
+}
 
-    if ud.pcm_tx.blocking_send(buffer).is_err() {
-        debug!("PCM channel closed, cancelling audio capture");
-        ud.cancel.cancel();
+/// Cuts PipeWire's blocks into whole frames. A block is as long as the audio
+/// graph's cycle (1024 samples a channel by default, up to 8192 with some
+/// players), and Opus takes only a whole frame (960 for 20 ms), refusing
+/// anything else.
+struct Framer {
+    /// Samples in a frame, every channel's.
+    frame: usize,
+    /// What has come and does not fill a frame yet.
+    pending: Vec<i16>,
+}
+
+impl Framer {
+    fn new(frame: usize) -> Self {
+        Self {
+            frame: frame.max(1),
+            pending: Vec::new(),
+        }
+    }
+
+    /// Take a block; every frame it completes, in order.
+    fn push(&mut self, block: &[i16]) -> Vec<Vec<i16>> {
+        self.pending.extend_from_slice(block);
+        let whole = self.pending.len() / self.frame * self.frame;
+        let frames = self.pending[..whole]
+            .chunks_exact(self.frame)
+            .map(<[i16]>::to_vec)
+            .collect();
+        self.pending.drain(..whole);
+        frames
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blocks_of_any_length_become_whole_frames_with_nothing_lost() {
+        for block in [512, 1024, 1920, 2048, 16384] {
+            let sound: Vec<i16> = (0..32768u32).map(|n| (n % 30000) as i16).collect();
+            let mut framer = Framer::new(1920);
+            let frames: Vec<Vec<i16>> = sound
+                .chunks(block)
+                .flat_map(|block| framer.push(block))
+                .collect();
+            assert_eq!(frames.len(), sound.len() / 1920, "blocks of {block}");
+            assert!(frames.iter().all(|frame| frame.len() == 1920));
+            let mut back = frames.concat();
+            back.extend(&framer.pending);
+            assert_eq!(back, sound, "blocks of {block}");
+        }
+    }
+
+    /// PipeWire's usual block is 1024 samples a channel, which Opus refuses.
+    #[cfg(feature = "opus")]
+    #[test]
+    fn opus_takes_every_frame_of_pipewires_usual_block() {
+        let config = crate::streaming::audio::AudioConfig {
+            sample_rate: 48000,
+            channels: 2,
+            bitrate_bps: 64_000,
+            frame_duration_ms: 20,
+        };
+        let mut encoder = crate::streaming::audio::AudioEncoder::new(config).unwrap();
+        let block = vec![100i16; 2048];
+        assert!(encoder.encode(&block).is_err(), "a block as it comes");
+        let mut framer = Framer::new(1920);
+        let frames: Vec<_> = (0..15).flat_map(|_| framer.push(&block)).collect();
+        assert_eq!(frames.len(), 16);
+        for frame in frames {
+            assert!(encoder.encode(&frame).unwrap().is_some());
+        }
     }
 }

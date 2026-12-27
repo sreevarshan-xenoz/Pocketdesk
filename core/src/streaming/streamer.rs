@@ -3117,6 +3117,7 @@ async fn run_audio_pipeline(connection: SharedConnection, cancel: CancellationTo
     let mut packet_seq = 0u64;
     let mut packets_sent = 0u64;
     let mut connection_closed = false;
+    let mut refusal_said = false;
 
     loop {
         tokio::select! {
@@ -3135,7 +3136,13 @@ async fn run_audio_pipeline(connection: SharedConnection, cancel: CancellationTo
                 let packet = match encoder.encode(&pcm.data) {
                     Ok(Some(p)) => p,
                     Ok(None) => continue,
-                    Err(e) => { debug!(error = %e, "Opus encode skip"); continue; }
+                    Err(e) => {
+                        // Every frame refused is a session with no sound.
+                        if !std::mem::replace(&mut refusal_said, true) {
+                            warn!(error = %e, samples = pcm.data.len(), "Opus did not take a frame of sound");
+                        }
+                        continue;
+                    }
                 };
 
                 if let Err(e) = send_audio_packet(
