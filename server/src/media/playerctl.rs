@@ -108,9 +108,10 @@ fn for_player(player: Option<&str>, args: &[&str]) -> Result<Option<Vec<String>>
     }))
 }
 
-/// The track's cover, where the player names a local file (`mpris:artUrl`).
-pub fn cover(player: Option<&str>) -> Option<Vec<u8>> {
-    let output = playerctl(&for_player(player, &["metadata", "mpris:artUrl"]).ok()??).ok()?;
+/// The cover of `player`'s track, where it names a local file
+/// (`mpris:artUrl`).
+pub fn cover(player: &str) -> Option<Vec<u8>> {
+    let output = playerctl(&["-p", player, "metadata", "mpris:artUrl"]).ok()?;
     let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let path = url.strip_prefix("file://")?;
     // Its percent-escapes, as a file URI has them.

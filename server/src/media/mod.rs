@@ -74,6 +74,13 @@ fn seam_player(v: &Value, player: Option<&str>) -> Value {
         .unwrap_or_else(|| v.clone())
 }
 
+/// Where the cover of the seam's player with the id `player` is.
+fn seam_cover(v: &Value, player: &str) -> Option<String> {
+    let v = seam_player(v, Some(player));
+    let its = seam_playing(&v).player == player;
+    Some(v.get("art").filter(|_| its)?.as_str()?.to_string())
+}
+
 fn seam_playing(v: &Value) -> NowPlaying {
     let text = |key: &str| {
         v.get(key)
@@ -172,14 +179,12 @@ pub fn command(command: Command, player: Option<&str>) -> Result<(), String> {
 pub const MAX_COVER: usize = 256 << 10;
 
 /// The playing track's cover, if it has one: a JPEG or a PNG by its header,
-/// at most [`MAX_COVER`] (N5); `player`'s, else the system's own player's.
-pub fn cover(player: Option<&str>) -> Option<Vec<u8>> {
+/// at most [`MAX_COVER`] (N5). `player` is the id of the one whose track it
+/// is ([`NowPlaying::player`]): with that one gone there is no cover, never
+/// another player's.
+pub fn cover(player: &str) -> Option<Vec<u8>> {
     let bytes = match seam() {
-        Some(file) => {
-            let v = seam_player(&seam_value(&file)?, player);
-            let path = v.get("art")?.as_str()?.to_string();
-            std::fs::read(path).ok()?
-        }
+        Some(file) => std::fs::read(seam_cover(&seam_value(&file)?, player)?).ok()?,
         None => platform::cover(player)?,
     };
     let picture =
@@ -339,6 +344,15 @@ mod tests {
         for other in ["stop", "PlayPause", "", "seek", "open"] {
             assert_eq!(Command::parse(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_cover_is_the_named_players_or_none() {
+        let v =
+            json!({"app": "vlc", "art": "/v.png", "players": [{"app": "mpv", "art": "/m.png"}]});
+        assert_eq!(seam_cover(&v, "vlc").as_deref(), Some("/v.png"));
+        assert_eq!(seam_cover(&v, "mpv").as_deref(), Some("/m.png"));
+        assert_eq!(seam_cover(&v, "gone"), None, "not another's");
     }
 
     #[test]
