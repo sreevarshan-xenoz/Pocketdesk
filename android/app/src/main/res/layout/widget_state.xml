@@ -6,7 +6,8 @@
     android:background="@drawable/widget_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="6dp">
 
     <ImageView
         android:layout_width="28dp"
@@ -34,10 +35,14 @@
 
         <TextView
             android:id="@+id/widget_state_numbers"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="match_parent"
+            android:layout_height="20sp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeTextType="uniform"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:gravity="center_vertical"
+            android:maxLines="1"
             android:textColor="@color/widget_on_surface"
             android:textSize="13sp" />
 
