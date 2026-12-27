@@ -331,8 +331,8 @@ is still filling in is dimmed. What to confirm on a real phone:
 
 - [x] "Mic: off" tap → RECORD_AUDIO permission dialog; denying it toasts "Microphone permission denied" and the toggle stays off. (2026-10-25, the runner's `af3-mic-refused`, once: Phone mic share asked, Don't allow left the switch off and the permission not granted. The toast cannot be read by uiautomator. The OPPO's permission now carries that one refusal (USER_SET; the shell may not clear it): it still asks next time, and the check SKIPs.)
 - [ ] Granting it → button reads "Mic: on" (amber) and the desktop gains a source: `pactl list short sources | grep pocketdesk_mic` (or pavucontrol → Recording). (where: linux)
-- [ ] Speaking moves the pavucontrol input meter for "Pocketdesk Mic"; `pw-record --target pocketdesk_mic /tmp/mic.wav` captures audible speech (play it back). (where: linux)
-- [ ] "Mic: on" tap → source disappears immediately; `pgrep -f pocketdesk_mic` empty (no leaked pw-loopback children after repeated toggling). (where: linux)
+- [x] Speaking moves the pavucontrol input meter for "Pocketdesk Mic"; `pw-record --target pocketdesk_mic /tmp/mic.wav` captures audible speech (play it back). (where: linux) (2026-12-27, PipeWire 1.0.5: a stand-in phone's 660 Hz tone was recorded as 660 Hz, by two programs at once. Before that day it was always silent.)
+- [ ] "Mic: on" tap → source disappears immediately, and is back at the next "Mic: off" tap, however often. (where: linux)
 - [ ] View-only latched → mic keeps flowing (it is session media, not injected input); input is still dropped. (where: linux)
 - [ ] Exit the session while mic is on → source disappears (release-on-dispose); force-killing the phone app → source gone within the QUIC idle timeout (~45 s). (where: linux)
 - [ ] Screen off / PiP while mic is on (Android 14+): audio keeps flowing — the FGS carries the microphone type (logcat: no SecurityException, no silent AudioRecord). (where: linux)
@@ -1701,7 +1701,7 @@ On the A71 against this box (a throwaway server, the internet road):
 - [x] Ten minutes without the computer: it stops trying and releases the service. (2026-10-25, the runner's `af4-sound-gives-up`, the media volume at 0: a sound session admitted, the computer stopped, the service released 10.9 and 10.8 min later.)
 - [ ] By ear: the computer's sound on the phone (lag, quality, across the room).
 - [ ] Windows with VB-CABLE: the phone's mic heard in a recording or a call on the computer.
-- [ ] Linux: the computer's sound through PipeWire and the phone's mic as "Pocketdesk Mic" (`pw-loopback`).
+- [ ] Linux: the computer's sound through PipeWire and the phone's mic as "Pocketdesk Mic".
 - [ ] An hour with the screen off: the session holds, and what it costs the phone's battery. (where: by hand)
 
 ## 98. An Android 17 pass (N4)

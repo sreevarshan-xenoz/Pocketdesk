@@ -63,7 +63,7 @@ pub struct AudioFormat {
     /// Whether the device on the *receiving* end turns this stream into sound.
     ///
     /// Encoding and sending is half a feature (roadmap 2054). The desktop's mic
-    /// sink plays what the phone sends (`mic_relay.rs` → `pw-loopback`), and the
+    /// sink plays what the phone sends (`mic_relay.rs` → PipeWire), and the
     /// phone plays the desktop's sound (`DesktopAudioPlayer.kt`, roadmap 2791).
     pub played_on_the_receiving_end: bool,
 }
@@ -243,8 +243,8 @@ impl Capabilities {
                         bitrate_bps: None,
                         frame_duration_ms: out.frame_duration_ms,
                         this_build_encodes: cfg!(feature = "opus"),
-                        // The desktop plays it: on Linux `mic_relay.rs` feeds a
-                        // `pw-loopback` source named "Pocketdesk Mic"; on Windows
+                        // The desktop plays it: on Linux `mic_relay.rs` makes
+                        // a PipeWire source named "Pocketdesk Mic"; on Windows
                         // `mic_relay_windows.rs` plays into a virtual audio cable
                         // (the note below says that one needs installing).
                         played_on_the_receiving_end: cfg!(any(target_os = "linux", windows)),
@@ -725,7 +725,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no `{direction}` row in the audio table"))
         };
         assert!(played("desktop -> phone"));
-        // Linux plays the phone's mic into a pw-loopback source, Windows into a
+        // Linux plays the phone's mic into a PipeWire source, Windows into a
         // virtual audio cable.
         assert!(played("phone -> desktop"));
         // With every row played, the doc has no unplayed note to explain.

@@ -12,8 +12,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
 /**
  * R4 E2 phone-mic share: capture the phone microphone, encode it to Opus
  * with MediaCodec, and stream 20 ms packets to the desktop, where the
- * server's mic relay feeds a pw-loopback virtual source ("Pocketdesk Mic")
- * apps can select.
+ * server's mic relay makes it a microphone ("Pocketdesk Mic") apps can
+ * select.
  *
  * Opus encoding lives here, not in the Rust bridge, deliberately: the
  * `opus` crate builds libopus through CMake, which does not survive

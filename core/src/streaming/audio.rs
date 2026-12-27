@@ -198,8 +198,7 @@ impl AudioDecoder {
         Ok(Self { decoder, channels })
     }
 
-    /// Decode one Opus packet into interleaved f32 samples (the format
-    /// pw-loopback consumes on stdin).
+    /// Decode one Opus packet into interleaved f32 samples.
     pub fn decode(&mut self, packet: &[u8]) -> Result<Vec<f32>> {
         // Opus frames are at most 120 ms; 48 kHz is our fixed rate.
         let mut buf = vec![0f32; 48000 / 1000 * 120 * self.channels as usize];

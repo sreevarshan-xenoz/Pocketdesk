@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1610 open items.
+1609 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 283 |
+| A Linux desktop (the Azure VM serves for some) | 282 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -1800,8 +1800,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **10a. Phone mic share (R4 E2)**
 
 - Granting it → button reads "Mic: on" (amber) and the desktop gains a source: `pactl list short sources | grep pocketdesk_mic` (or pavucontrol → Recording). (where: linux)
-- Speaking moves the pavucontrol input meter for "Pocketdesk Mic"; `pw-record --target pocketdesk_mic /tmp/mic.wav` captures audible speech (play it back). (where: linux)
-- "Mic: on" tap → source disappears immediately; `pgrep -f pocketdesk_mic` empty (no leaked pw-loopback children after repeated toggling). (where: linux)
+- "Mic: on" tap → source disappears immediately, and is back at the next "Mic: off" tap, however often. (where: linux)
 - View-only latched → mic keeps flowing (it is session media, not injected input); input is still dropped. (where: linux)
 - Exit the session while mic is on → source disappears (release-on-dispose); force-killing the phone app → source gone within the QUIC idle timeout (~45 s). (where: linux)
 - Screen off / PiP while mic is on (Android 14+): audio keeps flowing — the FGS carries the microphone type (logcat: no SecurityException, no silent AudioRecord). (where: linux)
@@ -1976,7 +1975,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **97. The phone as the computer's speaker and mic (N5)**
 
-- Linux: the computer's sound through PipeWire and the phone's mic as "Pocketdesk Mic" (`pw-loopback`).
+- Linux: the computer's sound through PipeWire and the phone's mic as "Pocketdesk Mic".
 
 **99. The phone panel and a Linux tray (N6)**
 
