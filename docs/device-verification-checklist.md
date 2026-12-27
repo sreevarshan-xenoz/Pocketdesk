@@ -4241,4 +4241,4 @@ The Linux computer's D-Bus and PipeWire libraries went up a major version for RU
 - [ ] A phone's notification shows, and Reply on it answers on the phone. (where: linux)
 - [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux)
 - [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
-- [ ] Orca reads the app's window. (where: linux)
+- [ ] Orca reads the app's window. (where: linux) Half checked 2026-12-27 (GNOME 46, AT-SPI, what Orca reads from): every button, switch, box and list of the window is there with its name and state, and a press through it opens a page. Orca itself was not run.

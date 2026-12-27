@@ -164,13 +164,15 @@ impl InputOptions {
                 "Moves on from another computer. Empty is off. Read at start."
             },
         );
-        ui.label(crate::settings_view::name("shared_input_lock_programs"));
-        let edit = ui.add_enabled(
-            on,
-            crate::widgets::lines(&mut self.programs)
-                .desired_rows(2)
-                .hint_text("Blender.exe or blender, one a line"),
-        );
+        let title = ui.label(crate::settings_view::name("shared_input_lock_programs"));
+        let edit = ui
+            .add_enabled(
+                on,
+                crate::widgets::lines(&mut self.programs)
+                    .desired_rows(2)
+                    .hint_text("Blender.exe or blender, one a line"),
+            )
+            .labelled_by(title.id);
         if edit.lost_focus() && programs(&self.programs) != config.shared_input_lock_programs {
             config.shared_input_lock_programs = programs(&self.programs);
             changed.push("shared_input_lock_programs");

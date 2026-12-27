@@ -41,6 +41,7 @@ mod pick_file;
 mod quick_share_view;
 mod restart;
 mod reveal;
+mod screen_reader;
 mod search_box;
 mod settings_view;
 mod single_instance;
@@ -211,6 +212,7 @@ fn main() -> eframe::Result {
             fonts::install(&cc.egui_ctx);
             // Lesser text readable in both themes (U1 review).
             theme::install(&cc.egui_ctx);
+            screen_reader::install(&cc.egui_ctx);
             #[cfg(target_os = "linux")]
             system_theme::follow(&cc.egui_ctx);
             if tray.is_some() {
