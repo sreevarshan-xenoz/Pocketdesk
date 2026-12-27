@@ -878,6 +878,27 @@ fn own_icon_png() -> Option<Vec<u8>> {
     Some(png)
 }
 
+/// An app's name under its icon in the cell `rect`, on two lines at most,
+/// and where it goes. A centred galley's lines stand to both sides of the
+/// place it is given, which is the cell's middle and not a line's left end:
+/// that cut the start of a long name off.
+fn name_under(
+    ui: &egui::Ui,
+    name: &str,
+    rect: egui::Rect,
+) -> (egui::Pos2, std::sync::Arc<egui::Galley>) {
+    let mut job = egui::text::LayoutJob::simple(
+        name.to_string(),
+        egui::FontId::proportional(11.0),
+        ui.visuals().text_color(),
+        CELL.x - 8.0,
+    );
+    job.wrap.max_rows = 2;
+    job.halign = egui::Align::Center;
+    let at = egui::pos2(rect.center().x, rect.top() + ICON + 12.0);
+    (at, ui.painter().layout_job(job))
+}
+
 /// One app in the grid: its icon and name, a button, and (with `pin` set to
 /// whether it is pinned) a right-click menu to pin it. What it was used for.
 fn cell(
@@ -915,7 +936,9 @@ fn cell(
                 );
             }
             None => {
-                painter.rect_filled(icon_rect, 8.0, ui.visuals().faint_bg_color);
+                // The plate of a card's icon, seen on either theme's page.
+                let plate = crate::theme::pick(ui, crate::theme::ACCENT_FILL);
+                painter.rect_filled(icon_rect, 8.0, plate);
                 painter.text(
                     icon_rect.center(),
                     egui::Align2::CENTER_CENTER,
@@ -930,21 +953,8 @@ fn cell(
                 );
             }
         }
-        let mut job = egui::text::LayoutJob::simple(
-            app.name.clone(),
-            egui::FontId::proportional(11.0),
-            ui.visuals().text_color(),
-            CELL.x - 8.0,
-        );
-        job.wrap.max_rows = 2;
-        job.wrap.break_anywhere = true;
-        job.halign = egui::Align::Center;
-        let galley = ui.painter().layout_job(job);
-        let at = egui::pos2(
-            rect.center().x - galley.size().x / 2.0,
-            rect.top() + ICON + 12.0,
-        );
-        painter.galley(at, galley, ui.visuals().text_color());
+        let (at, name) = name_under(ui, &app.name, rect);
+        painter.galley(at, name, ui.visuals().text_color());
     }
     let hint = if pin.is_some() {
         format!(
@@ -1030,6 +1040,31 @@ mod tests {
 
     /// Apps part 2 review: a phone's icon is decoded and written again before
     /// it reaches a shortcut's icon file, so anything riding in the file goes.
+    /// A name stands in the middle of its cell, and a long one inside it.
+    #[test]
+    fn a_name_stands_under_its_icon() {
+        for name in [
+            "Maps",
+            "A very long name for an application",
+            "Averylongnameforanapplicationinoneword",
+        ] {
+            let mut harness = egui_kittest::Harness::new_ui(|ui| {
+                let cell = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), CELL);
+                let (at, galley) = name_under(ui, name, cell);
+                let drawn = galley.rect.translate(at.to_vec2());
+                assert!(
+                    drawn.left() >= cell.left() && drawn.right() <= cell.right(),
+                    "{name}: {drawn:?} in {cell:?}"
+                );
+                assert!(
+                    (drawn.center().x - cell.center().x).abs() < 1.0,
+                    "{name}: {drawn:?} in the middle of {cell:?}"
+                );
+            });
+            harness.run();
+        }
+    }
+
     #[test]
     fn a_phone_s_icon_is_written_again_before_it_is_kept() {
         let own = own_icon_png().unwrap();
