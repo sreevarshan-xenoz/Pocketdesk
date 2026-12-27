@@ -2659,6 +2659,29 @@ fn a_new_text_fits_the_smallest_window() {
     }
 }
 
+/// At the smallest window what a file goes to stays on its card: a device
+/// of a long name held the whole page past the right edge.
+#[test]
+fn sending_a_file_fits_the_smallest_window() {
+    let fixture = Fixture::new();
+    let smallest = egui::vec2(640.0, 440.0);
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(smallest)
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Files))
+        });
+    app.run_steps(3);
+    app.state_mut().as_linked_to(
+        LAPTOP,
+        "A Test Laptop With A Name Long Enough To Matter Even On A Card",
+    );
+    app.run_steps(3);
+    let to = app.get_by_role(egui::accesskit::Role::ComboBox).rect();
+    assert!(to.right() <= smallest.x - 10.0, "{to:?} on its card");
+}
+
 /// At the smallest window the list on the left scrolls to the page that
 /// opened, at the start and by its key.
 #[test]

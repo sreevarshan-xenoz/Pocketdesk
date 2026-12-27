@@ -927,6 +927,15 @@ impl PocketdeskApp {
         self.refreshed = None;
     }
 
+    /// For the drawn tests: a server that runs, with this computer linked,
+    /// and nothing read again over it.
+    #[cfg(test)]
+    pub fn as_linked_to(&mut self, id: &str, name: &str) {
+        self.snapshot.running = true;
+        self.snapshot.linked_computers = vec![(id.to_string(), name.to_string())];
+        self.refreshed = Some(Instant::now() + Duration::from_secs(3600));
+    }
+
     fn refresh(&mut self) {
         self.snapshot = model::snapshot(&self.state_dir, now_unix());
         self.config = Config::load().ok();
@@ -4522,6 +4531,12 @@ impl PocketdeskApp {
             }
             return;
         };
+        crate::theme::card(ui, |ui| self.send_form(ui, device));
+    }
+
+    /// What [`Self::send_box`] holds with a device to send to: which one,
+    /// a file or folder, and a link.
+    fn send_form(&mut self, ui: &mut egui::Ui, device: String) {
         let here = model::send_target_ids(&self.snapshot);
         // Those away come last, each saying it is (deliver later).
         let targets: Vec<String> = here
@@ -4533,7 +4548,10 @@ impl PocketdeskApp {
         let label = |id: &str| model::send_label(&self.snapshot, id);
         ui.horizontal(|ui| {
             ui.label("To");
+            // No wider than the card: a long name held it past the edge of
+            // the smallest window.
             egui::ComboBox::from_id_salt("send-to")
+                .truncate()
                 .selected_text(label(&chosen))
                 .show_ui(ui, |ui| {
                     for id in &targets {
