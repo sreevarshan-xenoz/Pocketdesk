@@ -2544,11 +2544,11 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         .expect("recorded");
     }
     let mut app = fixture.open(Some(Tab::Files));
-    assert!(app.query_by_label("saved there").is_some());
-    assert!(app.query_by_label("waiting for it to connect").is_some());
-    assert!(app.query_by_label("waiting to be taken").is_some());
+    assert!(app.query_by_label("Saved there").is_some());
+    assert!(app.query_by_label("Waiting for it to connect").is_some());
+    assert!(app.query_by_label("Waiting to be taken").is_some());
     assert!(
-        app.query_by_label("not sent: the phone went away")
+        app.query_by_label("Not sent: the phone went away")
             .is_some()
     );
     assert!(
@@ -2559,7 +2559,7 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
     assert!(app.query_by_label(crate::app::SEND_AGAIN_OFF).is_some());
     assert!(app.query_by_label("kept.txt").is_some());
     assert!(app.query_by_label("Show in folder").is_some());
-    assert!(app.query_by_label("moved or deleted").is_some());
+    assert!(app.query_by_label("Moved or deleted").is_some());
     assert!(
         app.query_by_label(crate::app::FILES_NONE_RECEIVED)
             .is_none()

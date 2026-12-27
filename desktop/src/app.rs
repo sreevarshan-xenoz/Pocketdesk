@@ -4808,38 +4808,44 @@ impl PocketdeskApp {
             .collect();
         let mut again = None;
         let mut cancel = None;
-        // A block a row, wrapping at a narrow width (I3), as Devices' are.
-        // UX 4: a card each, its dot saying how it went.
+        // UX 4: a card each, built as a device's: the file, how it went
+        // with its dot, and what can be done at the right.
         for file in &self.snapshot.sent {
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    crate::theme::dot(
-                        ui,
-                        match file.state {
-                            SentState::Sent => crate::theme::GOOD,
-                            SentState::Offered | SentState::Waiting => crate::theme::MUTED,
-                            SentState::Failed(_) => crate::theme::BAD,
-                        },
-                    );
-                    ui.label(RichText::new(&file.name).strong())
-                        .on_hover_text(&file.path);
-                    ui.label(
-                        RichText::new(format!(
-                            "to {} · {}",
-                            model::target_label(&self.snapshot, &file.device_id),
-                            crate::words::ago(now, file.sent_unix)
-                        ))
-                        .color(crate::theme::muted(ui)),
-                    );
-                    // What a folder send left out goes beside its state.
-                    let note = file
-                        .note
-                        .as_deref()
-                        .map(|n| format!(" · {n}"))
-                        .unwrap_or_default();
-                    match &file.state {
+                // What a folder send left out goes beside its state.
+                let note = file
+                    .note
+                    .as_deref()
+                    .map(|n| format!(" · {n}"))
+                    .unwrap_or_default();
+                let (token, state) = match &file.state {
+                    SentState::Waiting => {
+                        (crate::theme::MUTED, "Waiting for it to connect".to_string())
+                    }
+                    // U3: the row says to whom; a computer or a KDE device
+                    // takes files too.
+                    SentState::Offered => {
+                        (crate::theme::MUTED, format!("Waiting to be taken{note}"))
+                    }
+                    SentState::Sent => (crate::theme::GOOD, format!("Saved there{note}")),
+                    SentState::Failed(reason) => {
+                        (crate::theme::BAD, format!("Not sent: {reason}{note}"))
+                    }
+                };
+                let to = model::target_label(&self.snapshot, &file.device_id);
+                crate::widgets::card_head(
+                    ui,
+                    crate::icons::Icon::File,
+                    |ui| {
+                        card_title(ui, &file.name).on_hover_text(&file.path);
+                        ui.horizontal_wrapped(|ui| {
+                            card_state(ui, token, &state);
+                            card_fact(ui, format!("to {to}"));
+                            card_fact(ui, crate::words::ago(now, file.sent_unix));
+                        });
+                    },
+                    |ui| match &file.state {
                         SentState::Waiting => {
-                            ui.label("waiting for it to connect");
                             if ui
                                 .button("Cancel")
                                 .on_hover_text("Do not send it")
@@ -4848,19 +4854,7 @@ impl PocketdeskApp {
                                 cancel = Some((file.id.clone(), file.name.clone()));
                             }
                         }
-                        SentState::Offered => {
-                            // U3: the row says to whom; a computer or a KDE
-                            // device takes files too.
-                            ui.label(format!("waiting to be taken{note}"));
-                        }
-                        SentState::Sent => {
-                            ui.label(format!("saved there{note}"));
-                        }
-                        SentState::Failed(reason) => {
-                            ui.label(
-                                RichText::new(format!("not sent: {reason}{note}"))
-                                    .color(crate::theme::bad(ui)),
-                            );
+                        SentState::Failed(_) => {
                             // I3: tried again while its phone can take files.
                             let reachable = targets.contains(&file.device_id);
                             if ui
@@ -4871,8 +4865,9 @@ impl PocketdeskApp {
                                 again = Some((file.device_id.clone(), file.path.clone()));
                             }
                         }
-                    }
-                });
+                        SentState::Offered | SentState::Sent => {}
+                    },
+                );
                 // UX 1's pattern: why Send again is off, in a line.
                 if matches!(file.state, SentState::Failed(_)) && !targets.contains(&file.device_id)
                 {
@@ -4914,31 +4909,29 @@ impl PocketdeskApp {
         let now = now_unix();
         let mut show = None;
         let mut open = None;
-        // A block a row, wrapping at a narrow width (I3).
+        // UX 4: a card each, as the sent ones; a file moved away is greyed.
         for row in &self.snapshot.received {
             let file = &row.file;
-            // UX 4: a card each; a file moved away is greyed.
             crate::theme::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    crate::theme::dot(
-                        ui,
-                        if row.exists {
-                            crate::theme::GOOD
-                        } else {
-                            crate::theme::MUTED
-                        },
-                    );
-                    ui.label(RichText::new(&file.name).strong())
-                        .on_hover_text(&file.path);
-                    ui.label(
-                        RichText::new(format!(
-                            "{} · {}",
-                            human_size(file.size),
-                            crate::words::ago(now, file.received_unix)
-                        ))
-                        .color(crate::theme::muted(ui)),
-                    );
-                    if row.exists {
+                crate::widgets::card_head(
+                    ui,
+                    crate::icons::Icon::File,
+                    |ui| {
+                        card_title(ui, &file.name).on_hover_text(&file.path);
+                        ui.horizontal_wrapped(|ui| {
+                            if row.exists {
+                                card_state(ui, crate::theme::GOOD, "Received");
+                            } else {
+                                card_state(ui, crate::theme::MUTED, "Moved or deleted");
+                            }
+                            card_fact(ui, human_size(file.size));
+                            card_fact(ui, crate::words::ago(now, file.received_unix));
+                        });
+                    },
+                    |ui| {
+                        if !row.exists {
+                            return;
+                        }
                         // I3: what opens in a viewer opens from here.
                         // Judged by the file opened as well as the name shown
                         // (I3 review): the two come from different places.
@@ -4955,10 +4948,8 @@ impl PocketdeskApp {
                         if ui.button("Show in folder").clicked() {
                             show = Some(file.path.clone());
                         }
-                    } else {
-                        ui.label(RichText::new("moved or deleted").color(crate::theme::muted(ui)));
-                    }
-                })
+                    },
+                );
             });
         }
         if let Some(path) = show
