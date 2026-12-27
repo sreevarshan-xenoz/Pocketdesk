@@ -2544,11 +2544,11 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
         .expect("recorded");
     }
     let mut app = fixture.open(Some(Tab::Files));
-    assert!(app.query_by_label("saved there").is_some());
-    assert!(app.query_by_label("waiting for it to connect").is_some());
-    assert!(app.query_by_label("waiting to be taken").is_some());
+    assert!(app.query_by_label("Saved there").is_some());
+    assert!(app.query_by_label("Waiting for it to connect").is_some());
+    assert!(app.query_by_label("Waiting to be taken").is_some());
     assert!(
-        app.query_by_label("not sent: the phone went away")
+        app.query_by_label("Not sent: the phone went away")
             .is_some()
     );
     assert!(
@@ -2559,7 +2559,7 @@ fn files_lists_sent_and_received_cards_and_why_send_again_is_off() {
     assert!(app.query_by_label(crate::app::SEND_AGAIN_OFF).is_some());
     assert!(app.query_by_label("kept.txt").is_some());
     assert!(app.query_by_label("Show in folder").is_some());
-    assert!(app.query_by_label("moved or deleted").is_some());
+    assert!(app.query_by_label("Moved or deleted").is_some());
     assert!(
         app.query_by_label(crate::app::FILES_NONE_RECEIVED)
             .is_none()
@@ -2657,6 +2657,106 @@ fn a_new_text_fits_the_smallest_window() {
             "{what}: {rect:?} inside {smallest:?}"
         );
     }
+}
+
+/// At the smallest window a long conversation leaves its reply in sight: the
+/// texts were up to 320 px tall whatever the window, over a page that does
+/// not scroll.
+#[test]
+fn a_reply_stays_in_sight_in_the_smallest_window() {
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    for i in 0..30 {
+        pocketdesk_core::local::sms::record(
+            fixture.state(),
+            pocketdesk_core::local::sms::Message {
+                device_id: PHONE.to_string(),
+                address: "+15550100100".to_string(),
+                body: format!("text {i} of a long conversation"),
+                at_unix: i,
+                direction: pocketdesk_core::local::sms::Direction::Received,
+                reply: None,
+                name: None,
+            },
+            100,
+        )
+        .expect("text");
+    }
+    let smallest = egui::vec2(640.0, 440.0);
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(smallest)
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Messages))
+        });
+    app.run_steps(3);
+    app.get_by_label_contains("+15550100100").click();
+    app.run_steps(4);
+    let send = app.get_by_label("Send reply").rect();
+    assert!(send.bottom() <= smallest.y, "{send:?} inside {smallest:?}");
+}
+
+/// A conversation reads as a chat: a text that came at the left, one sent
+/// from here at the right, which a screen reader hears as "You:".
+#[test]
+fn a_text_sent_stands_at_the_right_and_is_read_as_yours() {
+    use pocketdesk_core::local::sms::Direction;
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    for (at_unix, body, direction) in [
+        (1, "Coming home?", Direction::Received),
+        (2, "At eight", Direction::Reply),
+    ] {
+        pocketdesk_core::local::sms::record(
+            fixture.state(),
+            pocketdesk_core::local::sms::Message {
+                device_id: PHONE.to_string(),
+                address: "+15550100100".to_string(),
+                body: body.to_string(),
+                at_unix,
+                direction,
+                reply: None,
+                name: None,
+            },
+            100,
+        )
+        .expect("text");
+    }
+    let mut app = fixture.open(Some(Tab::Messages));
+    app.get_by_label_contains("+15550100100").click();
+    app.run_steps(4);
+    let came = app.get_by_label("Coming home?").rect();
+    let sent = app.get_by_label("You: At eight").rect();
+    let reply = app.get_by_label("Send reply").rect();
+    assert!(came.left() < reply.left() + 20.0, "{came:?} at the left");
+    assert!(
+        sent.right() > reply.right() - 20.0,
+        "{sent:?} at the right of {reply:?}"
+    );
+}
+
+/// At the smallest window what a file goes to stays on its card: a device
+/// of a long name held the whole page past the right edge.
+#[test]
+fn sending_a_file_fits_the_smallest_window() {
+    let fixture = Fixture::new();
+    let smallest = egui::vec2(640.0, 440.0);
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(smallest)
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Files))
+        });
+    app.run_steps(3);
+    app.state_mut().as_linked_to(
+        LAPTOP,
+        "A Test Laptop With A Name Long Enough To Matter Even On A Card",
+    );
+    app.run_steps(3);
+    let to = app.get_by_role(egui::accesskit::Role::ComboBox).rect();
+    assert!(to.right() <= smallest.x - 10.0, "{to:?} on its card");
 }
 
 /// At the smallest window the list on the left scrolls to the page that

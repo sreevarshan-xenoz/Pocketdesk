@@ -633,7 +633,7 @@
     <string name="approve_invalidated">Se añadió una huella nueva a este teléfono, así que su clave de aprobación ya no sirve. En Ajustes, desactiva y activa \"Aprobar las solicitudes de mi equipo\" y fija la clave nueva en el equipo.</string>
     <string name="approve_no_key">Este teléfono no tiene clave de aprobación. Activa \"Aprobar las solicitudes de mi equipo\" en Ajustes.</string>
     <string name="settings_approve">Aprobar las solicitudes de mi equipo</string>
-    <string name="settings_approve_summary">sudo, las solicitudes de administrador y (si el equipo lo permite) su pantalla de bloqueo se pueden aprobar aquí con tu huella o el bloqueo de pantalla. La contraseña sigue funcionando siempre. Desactivado</string>
+    <string name="settings_approve_summary">sudo, las solicitudes de administrador y (si el equipo lo permite) su pantalla de bloqueo se pueden aprobar aquí con tu huella o el bloqueo de pantalla. La contraseña sigue funcionando siempre.</string>
     <string name="settings_approve_on">Activado. Clave de este teléfono: %1$s. En el equipo, fíjala como root con sudo /usr/lib/pocketdesk/pocketdesk-pam-ask --pin TU-USUARIO y comprueba cada dígito de la clave que muestra</string>
     <string name="settings_approve_no_computer">Primero empareja un equipo.</string>
     <string name="settings_approve_no_key_made">No se pudo crear la clave. Solo huella requiere una huella configurada en los Ajustes de Android.</string>

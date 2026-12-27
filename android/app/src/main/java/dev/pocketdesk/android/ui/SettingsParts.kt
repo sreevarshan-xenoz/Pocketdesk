@@ -4,8 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -268,6 +271,16 @@ fun SettingRow(
         )
     }
 }
+
+/** The widest a page of rows is: past it, a row's switch is too far from its words. */
+private val READABLE_WIDTH = 640.dp
+
+/** As wide as the screen up to [READABLE_WIDTH], then in its middle (a tablet, a TV). */
+internal fun Modifier.readable(): Modifier =
+    fillMaxWidth()
+        .wrapContentWidth(Alignment.CenterHorizontally)
+        .widthIn(max = READABLE_WIDTH)
+        .fillMaxWidth()
 
 /**
  * How many times the screen has come back to the front: a section reads its

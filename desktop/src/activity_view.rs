@@ -225,11 +225,20 @@ impl ActivityView {
             .show(ui, |ui| {
                 // E5: a row per event that wraps; a grid of four columns
                 // ran a long link or title off the page.
-                for event in shown {
+                // What happened comes first, then whose and when.
+                crate::theme::card(ui, |ui| {
+                for (i, event) in shown.into_iter().enumerate() {
+                    if i > 0 {
+                        crate::widgets::thin_line(ui);
+                    }
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(crate::words::ago(now_unix, event.at)).weak());
-                        ui.label(phone(event, devices));
-                        ui.label(describe(event));
+                        ui.label(RichText::new(describe(event)).strong());
+                        let ago = crate::words::ago(now_unix, event.at);
+                        let said = match phone(event, devices) {
+                            who if who.is_empty() => ago,
+                            who => format!("{who} · {ago}"),
+                        };
+                        ui.label(RichText::new(said).color(crate::theme::muted(ui)));
                         if let Some(path) = file_path(event, received)
                             && ui.small_button("Show in folder").clicked()
                         {
@@ -249,8 +258,8 @@ impl ActivityView {
                             }
                         }
                     });
-                    ui.separator();
                 }
+                });
             });
         action
     }
