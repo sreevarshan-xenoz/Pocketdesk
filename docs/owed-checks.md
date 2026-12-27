@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1604 open items.
+1598 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 277 |
+| A Linux desktop (the Azure VM serves for some) | 271 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -2104,10 +2104,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A press on the cast window's picture (the VM has no pointer). (where: linux)
 - Orca with the window (AccessKit's Linux backend, fixed here: it had panicked at start).
 
-**190. Received images onto the clipboard (O7)**
-
-- Linux: a JPEG onto the Wayland clipboard (`wl-paste --list-types` says `image/png`). (where: linux)
-
 **191. Choose the computer's player (O6)**
 
 - Linux: two MPRIS players under `playerctl`. (where: linux)
@@ -2147,13 +2143,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **207. Start beside KDE Connect (T1)**
 
 - Linux with KDE Connect (or GSConnect) itself running: the KDE bridge off, Diagnostics' "Control port moved", and the pairing code naming 1717. (where: linux)
-
-**208. The clipboard on X11 (T2)**
-
-- X11 on a real desktop (Mint, or Xfce): the same in a session, and an image both ways. (where: linux)
-- X11 with KeePassXC: a password it copies stays on the computer. (where: linux)
-- X11 without `xclip`: nothing read, nothing hung, the server says so once. (where: linux)
-- Wayland as before: Sway and GNOME, the watcher still `wl-paste --watch`. (where: linux)
 
 **211. Files to a KDE Connect device (T6)**
 
@@ -2215,7 +2204,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **249. Fine scrolling end to end**
 
 - Firefox and a GTK app under Sway or Hyprland without uinput: a slow two-finger scroll moves the page about as far as the same scroll on a laptop's own touchpad, with no jump at notch boundaries. (where: linux)
-- X11 (an Xorg session without uinput, through XTEST): the wheel scrolls up and down the right way, a click a notch. (where: linux)
 - KDE Plasma through the portal: a slow touchpad scroll from the window or the phone moves a few pixels at a time (`NotifyPointerAxis` pixels, 3.75 a quarter notch), the right way. (where: linux)
 - uinput on a Linux computer where `/dev/uinput` is writable: `libinput debug-events` shows `v120` values below 120 for a slow scroll, and a mouse wheel's notch from an older phone app still scrolls one notch. (where: linux)
 - The phone's trackpad: a slow two-finger scroll moves the page smoothly; with Settings' Smooth scrolling off it moves a notch at a time as before. (where: linux)

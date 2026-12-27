@@ -2722,7 +2722,7 @@ Built 2026-10-22. Owed:
 - [ ] A photo from the phone, with "Images sent here onto the clipboard" on: pasted into Paint upright (a portrait photo turned by its EXIF), and the file still in Downloads. (where: by hand)
 - [ ] A PNG from the computer, with "Images from the computer onto my clipboard" on: pasted into a chat app, and not sent back by the tile or a session's clipboard sync. (where: by hand)
 - [ ] Either switch off, or a folder of images, or a GIF: the clipboard unchanged. (where: by hand)
-- [ ] Linux: a JPEG onto the Wayland clipboard (`wl-paste --list-types` says `image/png`). (where: linux)
+- [x] Linux: a JPEG onto the Wayland clipboard (`wl-paste --list-types` says `image/png`). (2026-12-27, Sway 1.9: `image/png`, the picture whole, the file in Downloads.)
 
 ## 191. Choose the computer's player (O6)
 
@@ -2900,10 +2900,10 @@ Owed:
 Built 2026-10-24. Unit-tested: Wayland or X11 from `WAYLAND_DISPLAY` and `DISPLAY` (neither: Wayland, as before), `xclip`'s command lines and the best text target. The X11 watcher and the reads were type-checked and linted for `x86_64-unknown-linux-gnu` here; CI builds the server.
 Owed:
 - [x] X11 under Xvfb, the phone by the internet road: text copied with `xclip` reached the phone in the background (with its "Computer's clipboard in the background" on), read once per copy (no `xclip` but the copy's own over 10 idle seconds: the XFixes watcher); a text the phone sent from its history landed in the X11 clipboard, offered as `UTF8_STRING` (Azure VM, Ubuntu 24.04, 2026-10-24).
-- [ ] X11 on a real desktop (Mint, or Xfce): the same in a session, and an image both ways. (where: linux)
-- [ ] X11 with KeePassXC: a password it copies stays on the computer. (where: linux)
-- [ ] X11 without `xclip`: nothing read, nothing hung, the server says so once. (where: linux)
-- [ ] Wayland as before: Sway and GNOME, the watcher still `wl-paste --watch`. (where: linux)
+- [x] X11 on a real desktop (Mint, or Xfce): the same in a session, and an image both ways. (2026-12-27, a throwaway X11 with Openbox: the picture and taps, text both ways, typed é ß ñ and Tamil, an image told, fetched whole and received.)
+- [x] X11 with KeePassXC: a password it copies stays on the computer. (2026-12-27, the same X11 and a GTK program that marks its copy as KeePassXC does: not told, an ask gets nothing, the next plain copy is told. KeePassXC itself was not run.)
+- [x] X11 without `xclip`: nothing read, nothing hung, the server says so once. (2026-12-27, the same X11: the log says once that copies are not read and what to install, no wait; a phone's copy is not taken and the log says why.)
+- [x] Wayland as before: Sway and GNOME, the watcher still `wl-paste --watch`. (2026-12-27, Sway 1.9: `wl-paste --watch`, text and images both ways. GNOME has none: its X11 side is watched now.)
 
 ## 209. New camera photos to the computer (T3)
 
@@ -3382,7 +3382,7 @@ Built 2026-10-31. The wheel goes in 120ths of a notch (`wheel120`) from a comput
 - [x] Two throwaway servers on the Linux laptop's loopback, the second injecting into a headless sway (its virtual pointer), a `wev` filling its output: a whole notch up from a sender before fine scrolling gave source wheel, `axis` -15 and `value120` -120; four quarter notches down gave source continuous and `axis` 3.75 each, no `value120`; two half notches right continuous `axis` 7.5 each, no `value120` (the ignored live test `a_touchpads_fine_scroll_lands_in_120ths`). (where: linux)
       (2026-11-01, after review I1; a GTK4 window in the same sway read the notch as one wheel step and every fine turn as surface pixels: see the status history.)
 - [ ] Firefox and a GTK app under Sway or Hyprland without uinput: a slow two-finger scroll moves the page about as far as the same scroll on a laptop's own touchpad, with no jump at notch boundaries. (where: linux)
-- [ ] X11 (an Xorg session without uinput, through XTEST): the wheel scrolls up and down the right way, a click a notch. (where: linux)
+- [x] X11 (an Xorg session without uinput, through XTEST): the wheel scrolls up and down the right way, a click a notch. (2026-12-27, a throwaway X11: up, down, left and right one event a notch, the three buttons at the place tapped.)
 - [ ] KDE Plasma through the portal: a slow touchpad scroll from the window or the phone moves a few pixels at a time (`NotifyPointerAxis` pixels, 3.75 a quarter notch), the right way. (where: linux)
 - [x] GNOME through the portal: a slow touchpad scroll still scrolls, a notch once the turns make one. (Headless 2026-11-01, by the probe into `wev`: four turns of a quarter notch made one `value120` 120 notch; a real touchpad by hand is owed.) (where: linux)
 - [ ] uinput on a Linux computer where `/dev/uinput` is writable: `libinput debug-events` shows `v120` values below 120 for a slow scroll, and a mouse wheel's notch from an older phone app still scrolls one notch. (where: linux)

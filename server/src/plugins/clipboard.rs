@@ -910,6 +910,10 @@ async fn clip_copy(mime: Option<&str>, bytes: &[u8]) -> Result<()> {
 #[cfg(not(windows))]
 const PASTE_TIME: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// Whether the log has said that the clipboard's program is missing: once.
+#[cfg(not(windows))]
+static TOOL_MISSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// `wl-paste` or `xclip` as [`ClipTool`] says, its output on success.
 #[cfg(not(windows))]
 async fn paste((program, args): pocketdesk_core::local::clip_tool::Command) -> Result<Vec<u8>> {
@@ -923,7 +927,22 @@ async fn paste((program, args): pocketdesk_core::local::clip_tool::Command) -> R
             operation: "read the clipboard",
             detail: format!("{program} did not answer within {PASTE_TIME:?}"),
         }
-    })??;
+    })?;
+    if let Err(e) = &output
+        && e.kind() == std::io::ErrorKind::NotFound
+        && !TOOL_MISSED.swap(true, std::sync::atomic::Ordering::Relaxed)
+    {
+        // Its callers read a failure as an empty clipboard.
+        tracing::warn!(
+            "Copies made here are not read: {program} is missing (install {})",
+            if program == "wl-paste" {
+                "wl-clipboard"
+            } else {
+                program
+            }
+        );
+    }
+    let output = output?;
     if output.status.success() {
         Ok(output.stdout)
     } else {
