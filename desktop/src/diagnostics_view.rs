@@ -114,13 +114,17 @@ impl DiagnosticsView {
         };
         ui.add_space(8.0);
         // A block per finding, wrapping at a narrow width (I3).
-        for finding in &report.findings {
-            finding_row(ui, finding);
-            ui.add_space(6.0);
-        }
+        crate::theme::card(ui, |ui| {
+            for (i, finding) in report.findings.iter().enumerate() {
+                if i > 0 {
+                    crate::widgets::thin_line(ui);
+                }
+                finding_row(ui, finding);
+            }
+        });
         ui.add_space(10.0);
         crate::theme::section(ui, "Last session");
-        match &report.last_session {
+        crate::theme::card(ui, |ui| match &report.last_session {
             None => {
                 ui.label("None recorded yet.");
             }
@@ -146,35 +150,40 @@ impl DiagnosticsView {
                     }
                 }
             }
-        }
+        });
         // Only once one was measured: most owners never run the test.
         if let Some(latency) = &self.latency {
             ui.add_space(10.0);
             crate::theme::section(ui, "Keyboard and mouse to another computer");
-            for line in latency_lines(latency, now_unix()) {
-                ui.label(line);
-            }
+            crate::theme::card(ui, |ui| {
+                for line in latency_lines(latency, now_unix()) {
+                    ui.label(line);
+                }
+            });
         }
         ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if ui.button("Copy debug report").clicked() {
-                let text = diagnostics::report_text(
-                    report,
-                    env!("CARGO_PKG_VERSION"),
-                    std::env::consts::OS,
-                    self.ran_at,
-                );
-                ui.ctx().copy_text(text);
-                self.copied = Some(std::time::Instant::now());
-            }
-            crate::notice::copied(ui, &mut self.copied);
-        });
-        ui.label(
+        crate::theme::section(ui, "Debug report");
+        crate::theme::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Copy debug report").clicked() {
+                    let text = diagnostics::report_text(
+                        report,
+                        env!("CARGO_PKG_VERSION"),
+                        std::env::consts::OS,
+                        self.ran_at,
+                    );
+                    ui.ctx().copy_text(text);
+                    self.copied = Some(std::time::Instant::now());
+                }
+                crate::notice::copied(ui, &mut self.copied);
+            });
+            ui.label(
             egui::RichText::new(
                 "For an issue. It includes this computer's addresses (local, and any public or Tailscale ones), but no PINs, keys or file names.",
             )
             .color(crate::theme::muted(ui)),
         );
+        });
     }
 }
 
