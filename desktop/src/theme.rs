@@ -142,6 +142,8 @@ pub fn install(ctx: &egui::Context) {
             let visuals = &mut style.visuals;
             visuals.weak_text_color = Some(pick(MUTED));
             visuals.disabled_alpha = DISABLED_ALPHA;
+            visuals.warn_fg_color = pick(WARN);
+            visuals.error_fg_color = pick(BAD);
             let accent = pick(ACCENT);
             visuals.selection.bg_fill = pick(ACCENT_FILL);
             visuals.selection.stroke = egui::Stroke::new(FOCUS_WIDTH, accent);
@@ -299,6 +301,23 @@ mod tests {
             let dark = contrast(token.dark, DARK_PANEL);
             assert!(light >= 4.5, "{name} on the light panel: {light:.2}");
             assert!(dark >= 4.5, "{name} on the dark panel: {dark:.2}");
+        }
+    }
+
+    /// egui's own warning is a bright orange that a light window drowns.
+    #[test]
+    fn eguis_warning_and_error_are_the_apps() {
+        let ctx = egui::Context::default();
+        install(&ctx);
+        for (theme, panel) in [
+            (egui::Theme::Light, LIGHT_PANEL),
+            (egui::Theme::Dark, DARK_PANEL),
+        ] {
+            let visuals = &ctx.style_of(theme).visuals;
+            for color in [visuals.warn_fg_color, visuals.error_fg_color] {
+                let ratio = contrast(color, panel);
+                assert!(ratio >= 4.5, "{color:?} on {theme:?}: {ratio:.2}");
+            }
         }
     }
 
