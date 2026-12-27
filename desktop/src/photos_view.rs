@@ -225,9 +225,14 @@ impl PhotosView {
 
     /// The photos part of the Phone page, for `phone`.
     pub fn show(&mut self, ui: &mut egui::Ui, state_dir: &Path, phone: &str, now_unix: u64) {
-        self.refresh(state_dir);
         ui.add_space(12.0);
-        ui.strong("Recent photos");
+        crate::theme::section(ui, "Recent photos");
+        crate::theme::card(ui, |ui| self.photos(ui, state_dir, phone, now_unix));
+    }
+
+    /// The card's content: its buttons, and the photos the phone last named.
+    fn photos(&mut self, ui: &mut egui::Ui, state_dir: &Path, phone: &str, now_unix: u64) {
+        self.refresh(state_dir);
         let kept = self.kept.get(phone).cloned();
         if let Some((asking, asked)) = self.waiting.clone()
             && asking == phone

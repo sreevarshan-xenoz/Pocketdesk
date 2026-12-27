@@ -11,6 +11,7 @@ use eframe::egui::{self, RichText};
 use pocketdesk_core::local::drive::DriveInfo;
 use pocketdesk_core::local::phone_files::{self as store, Kept, Kind};
 
+use crate::icons::Icon;
 use crate::model::Device;
 
 const REFRESH: Duration = Duration::from_secs(1);
@@ -161,18 +162,19 @@ impl PhoneFilesView {
         ui.ctx().request_repaint_after(REFRESH);
         if let Some(info) = &self.drive {
             let (address, how) = drive_address(info);
-            ui.label(RichText::new("As a drive").strong());
-            ui.horizontal_wrapped(|ui| {
-                ui.monospace(&address);
-                if ui.button("Copy").clicked() {
-                    ui.ctx().copy_text(address.clone());
-                    self.drive_copied = Some(Instant::now());
-                }
-                crate::notice::copied(ui, &mut self.drive_copied);
-            });
-            ui.label(RichText::new(how).small().color(crate::theme::muted(ui)));
-            // N6: where a copy onto it may go.
-            ui.label(
+            crate::theme::section(ui, "As a drive");
+            crate::theme::card(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.monospace(&address);
+                    if ui.button("Copy").clicked() {
+                        ui.ctx().copy_text(address.clone());
+                        self.drive_copied = Some(Instant::now());
+                    }
+                    crate::notice::copied(ui, &mut self.drive_copied);
+                });
+                ui.label(RichText::new(how).small().color(crate::theme::muted(ui)));
+                // N6: where a copy onto it may go.
+                ui.label(
                 RichText::new(
                     "Files copied onto it go only into a folder whose \"The computer may add files\" \
                      is on in Pocketdesk's Settings on the phone, with \"The phone's folders take files\" \
@@ -181,6 +183,7 @@ impl PhoneFilesView {
                 .small()
                 .color(crate::theme::muted(ui)),
             );
+            });
             ui.add_space(8.0);
         }
         let phones: Vec<&Device> = devices.iter().filter(|d| d.takes_files).collect();
@@ -255,10 +258,17 @@ impl PhoneFilesView {
                 }
             }
         }
-        let kept = self.listings.get(&phone).cloned();
+        ui.add_space(6.0);
+        crate::theme::section(ui, "Folders");
+        crate::theme::card(ui, |ui| self.folders(ui, state_dir, &phone, now_unix));
+    }
+
+    /// The folders `phone` shares, and what the one open holds.
+    fn folders(&mut self, ui: &mut egui::Ui, state_dir: &Path, phone: &str, now_unix: u64) {
+        let kept = self.listings.get(phone).cloned();
         let Some(Kept { listing, at_unix }) = kept else {
             if ui.button("Show the phone's shared folders").clicked() {
-                self.ask(state_dir, &phone, Kind::List, 0, Vec::new(), now_unix);
+                self.ask(state_dir, phone, Kind::List, 0, Vec::new(), now_unix);
             }
             return;
         };
@@ -287,7 +297,7 @@ impl PhoneFilesView {
             for root in &listing.roots {
                 let here = listing.root == Some(root.id) && listing.path.is_empty();
                 if ui.selectable_label(here, &root.name).clicked() {
-                    self.ask(state_dir, &phone, Kind::List, root.id, Vec::new(), now_unix);
+                    self.ask(state_dir, phone, Kind::List, root.id, Vec::new(), now_unix);
                 }
             }
             if ui.button("Refresh folders").clicked()
@@ -295,7 +305,7 @@ impl PhoneFilesView {
             {
                 self.ask(
                     state_dir,
-                    &phone,
+                    phone,
                     Kind::List,
                     root,
                     listing.path.clone(),
@@ -323,7 +333,7 @@ impl PhoneFilesView {
             if !listing.path.is_empty() && ui.button("Up").clicked() {
                 let mut up = listing.path.clone();
                 up.pop();
-                self.ask(state_dir, &phone, Kind::List, root, up, now_unix);
+                self.ask(state_dir, phone, Kind::List, root, up, now_unix);
             }
         });
         if listing.truncated {
@@ -341,24 +351,42 @@ impl PhoneFilesView {
             ui.label(RichText::new("This folder is empty.").color(crate::theme::muted(ui)));
         }
         for entry in &listing.entries {
-            ui.horizontal_wrapped(|ui| {
-                let mut path = listing.path.clone();
-                path.push(entry.name.clone());
-                if entry.dir {
-                    if ui.link(format!("{}/", entry.name)).clicked() {
-                        self.ask(state_dir, &phone, Kind::List, root, path, now_unix);
-                    }
-                } else {
-                    ui.label(&entry.name);
-                    ui.label(
-                        RichText::new(crate::words::human_size(entry.size))
-                            .color(crate::theme::muted(ui)),
-                    );
-                    if ui.small_button("Download").clicked() {
-                        self.ask(state_dir, &phone, Kind::Fetch, root, path, now_unix);
-                    }
-                }
-            });
+            crate::widgets::thin_line(ui);
+            let mut path = listing.path.clone();
+            path.push(entry.name.clone());
+            // The size and Download at the right; a long name goes on
+            // under itself, short of them.
+            let (open, fetch) = egui::Sides::new()
+                .shrink_left()
+                .wrap_mode(egui::TextWrapMode::Wrap)
+                .show(
+                    ui,
+                    |ui| {
+                        crate::icons::small(ui, if entry.dir { Icon::Folder } else { Icon::File });
+                        if entry.dir {
+                            ui.link(format!("{}/", entry.name)).clicked()
+                        } else {
+                            ui.label(&entry.name);
+                            false
+                        }
+                    },
+                    |ui| {
+                        if entry.dir {
+                            return false;
+                        }
+                        let fetch = ui.button("Download").clicked();
+                        ui.label(
+                            RichText::new(crate::words::human_size(entry.size))
+                                .color(crate::theme::muted(ui)),
+                        );
+                        fetch
+                    },
+                );
+            if open {
+                self.ask(state_dir, phone, Kind::List, root, path, now_unix);
+            } else if fetch {
+                self.ask(state_dir, phone, Kind::Fetch, root, path, now_unix);
+            }
         }
     }
 }
