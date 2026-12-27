@@ -1675,8 +1675,8 @@ async fn send_notification_dbus(
     pictures: &crate::toast_answers::Pictures,
 ) -> Result<(u32, bool)> {
     let proxy = notifications_proxy().await?;
-    // Markup is escaped: the text may be a stranger's (N5a).
-    let summary = crate::platform::markup_escaped(summary);
+    // The body's markup is escaped: the text may be a stranger's (N5a). The
+    // summary has none by the specification and is shown as written.
     let mut body = crate::platform::markup_escaped(body);
     // N3: an answerable one carries its buttons, and KDE's inline reply
     // when it takes one, as far as the server shows them; it stays longer,
@@ -1751,7 +1751,7 @@ async fn send_notification_dbus(
                 "Pocketdesk", // app_name
                 replaces,     // replaces_id
                 "",           // app_icon
-                summary.as_str(),
+                summary,
                 body.as_str(),
                 actions,
                 hints,

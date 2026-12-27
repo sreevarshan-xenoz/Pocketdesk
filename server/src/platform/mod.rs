@@ -79,7 +79,8 @@ pub fn notify(summary: &str, body: &str, expire: Duration) -> bool {
 /// `notify-send`'s arguments for a notification. Notification servers read
 /// the body as markup, and the text may be a stranger's (a phone's
 /// notification, N5a): escaped, and after `--`, so a body like `--wait` is
-/// not taken for an option. The expiry is `--expire-time`: libnotify's
+/// not taken for an option. The summary is plain text by the specification,
+/// and goes as written: escaped, GNOME showed "Ann &amp; Bob". The expiry is `--expire-time`: libnotify's
 /// notify-send rejects `--expire` and shows nothing.
 #[cfg_attr(windows, allow(dead_code))]
 pub fn notify_send_args(summary: &str, body: &str, expire: Duration) -> Vec<String> {
@@ -89,7 +90,7 @@ pub fn notify_send_args(summary: &str, body: &str, expire: Duration) -> Vec<Stri
         "--expire-time".to_string(),
         expire.as_millis().to_string(),
         "--".to_string(),
-        markup_escaped(summary),
+        summary.to_string(),
         markup_escaped(body),
     ]
 }
@@ -274,7 +275,8 @@ mod markup_tests {
     /// and rejects `--expire`, which made every Linux notification fail.
     #[test]
     fn notify_send_is_given_options_it_knows() {
-        let args = super::notify_send_args("Text <b>", "--wait", std::time::Duration::from_secs(8));
+        let args =
+            super::notify_send_args("Ann & Bob", "--wait <b>", std::time::Duration::from_secs(8));
         assert_eq!(
             args,
             [
@@ -283,8 +285,9 @@ mod markup_tests {
                 "--expire-time",
                 "8000",
                 "--",
-                "Text &lt;b&gt;",
-                "--wait"
+                // Plain text, as the specification has it.
+                "Ann & Bob",
+                "--wait &lt;b&gt;"
             ]
         );
     }
