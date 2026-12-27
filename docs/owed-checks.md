@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1608 open items.
+1609 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 208 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 215 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 216 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -954,6 +954,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
 - Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
 - Phone files with a phone linked and "Recent photos on the computer" on: every photo of the page can be seen and saved, in the window as it first opens and in the smallest. (where: owner)
+- A computer's and a phone's screen windows in the light theme: the bar over the picture is dark with edged buttons that can be read, and every one of them still works. (where: owner)
 
 ## A phone with a SIM
 

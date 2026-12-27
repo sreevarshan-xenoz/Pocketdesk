@@ -3077,6 +3077,7 @@ fn draw(shared: &Arc<Mutex<State>>, state_dir: &Path, config: Option<&Path>, ui:
     let mut send_key: Option<SendKey> = None;
     let mut privacy_ask: Option<u8> = None;
     egui::Panel::top("computer-view-bar")
+        .show_separator_line(false)
         .frame(
             egui::Frame::NONE
                 .fill(egui::Color32::from_gray(24))
@@ -3084,7 +3085,7 @@ fn draw(shared: &Arc<Mutex<State>>, state_dir: &Path, config: Option<&Path>, ui:
         )
         .show(ui, |ui| {
             // Dark whatever the theme, as the cast window's bar.
-            ui.style_mut().visuals = egui::Visuals::dark();
+            crate::theme::dark(ui);
             ui.add_enabled_ui(!pointer_locked, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     let mut said = wanted.name.clone();

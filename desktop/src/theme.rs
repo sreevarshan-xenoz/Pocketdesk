@@ -192,6 +192,13 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
+/// The app's dark look for what `ui` draws, whatever the theme: the bar over
+/// a screen's picture.
+pub fn dark(ui: &mut egui::Ui) {
+    let visuals = ui.ctx().style_of(egui::Theme::Dark).visuals.clone();
+    ui.style_mut().visuals = visuals;
+}
+
 /// A coloured dot (UX 3), as a device's card and the status card show
 /// where it stands. Painted: the bundled fonts have no "●" glyph.
 pub fn dot(ui: &mut egui::Ui, token: Token) {
@@ -302,6 +309,24 @@ mod tests {
             assert!(light >= 4.5, "{name} on the light panel: {light:.2}");
             assert!(dark >= 4.5, "{name} on the dark panel: {dark:.2}");
         }
+    }
+
+    #[test]
+    fn a_dark_bar_is_the_apps_dark_in_a_light_window() {
+        let mut seen = None;
+        let mut harness = egui_kittest::Harness::builder()
+            .with_theme(egui::Theme::Light)
+            .build_ui(|ui| {
+                install(ui.ctx());
+                dark(ui);
+                seen = Some((ui.visuals().dark_mode, ui.visuals().widgets.inactive));
+            });
+        harness.run();
+        drop(harness);
+        let (is_dark, button) = seen.expect("drawn");
+        assert!(is_dark);
+        assert_eq!(button.fg_stroke.color, BUTTON_TEXT.dark);
+        assert_eq!(button.bg_stroke.color, EDGE.dark);
     }
 
     /// egui's own warning is a bright orange that a light window drowns.

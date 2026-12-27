@@ -747,13 +747,14 @@ fn draw(shared: &Arc<Mutex<State>>, ui: &mut egui::Ui, control: bool, keymaps: b
     let mut buttons = Vec::new();
     // L5: a screenshot and a recording, whatever control says.
     egui::Panel::top("cast-capture")
+        .show_separator_line(false)
         .frame(
             egui::Frame::NONE
                 .fill(egui::Color32::from_gray(24))
                 .inner_margin(4.0),
         )
         .show(ui, |ui| {
-            ui.style_mut().visuals = egui::Visuals::dark();
+            crate::theme::dark(ui);
             ui.horizontal_wrapped(|ui| {
                 let shot = ui
                     .add_enabled(texture.is_some(), egui::Button::new("Screenshot"))
@@ -803,11 +804,12 @@ fn draw(shared: &Arc<Mutex<State>>, ui: &mut egui::Ui, control: bool, keymaps: b
         });
     if control {
         egui::Panel::top("cast-control")
+            .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(egui::Color32::from_gray(24)).inner_margin(4.0))
             .show(ui, |ui| {
                 // The bar is dark whatever the theme: in the light one its
                 // buttons were dark text on near black, about 1.5:1 (E5).
-                ui.style_mut().visuals = egui::Visuals::dark();
+                crate::theme::dark(ui);
                 ui.horizontal_wrapped(|ui| {
                     if phone_takes {
                         ui.add_enabled_ui(!watch_only && !keys_locked, |ui| {
@@ -912,7 +914,7 @@ fn draw(shared: &Arc<Mutex<State>>, ui: &mut egui::Ui, control: bool, keymaps: b
                     .inner_margin(8.0),
             )
             .show(ui, |ui| {
-                ui.style_mut().visuals = egui::Visuals::dark();
+                crate::theme::dark(ui);
                 egui::ScrollArea::vertical().show(ui, |ui| k.edit_panel(ui));
             });
     }
