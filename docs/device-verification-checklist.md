@@ -4236,9 +4236,9 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 
 The Linux computer's D-Bus and PipeWire libraries went up a major version for RUSTSEC-2026-0724. The tests cover them on a private bus; these want a real desktop.
 
-- [ ] The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: by hand)
-- [ ] A phone as a camera: the picture shows in a program on the computer. (where: by hand)
-- [ ] A phone's notification shows, and Reply on it answers on the phone. (where: by hand)
-- [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: by hand)
-- [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: by hand)
-- [ ] Orca reads the app's window. (where: by hand)
+- [ ] The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: linux)
+- [ ] A phone as a camera: the picture shows in a program on the computer. (where: linux)
+- [ ] A phone's notification shows, and Reply on it answers on the phone. (where: linux)
+- [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux)
+- [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
+- [ ] Orca reads the app's window. (where: linux)

@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **§312's checks are in the Linux queue** (review of #691), where they can be run, not in the by-hand one of the Windows computer.
 - 2026-12-27: **The old zbus checks look at every feature** (review of #691), not only the default ones, so one that only an optional feature brings in is seen too. **Checked:** both pass.
 - 2026-12-27: **The desktop's bus tests fail in CI without a `dbus-daemon`** (review of #691) instead of passing without having run; on a computer without one they still do nothing. **Checked:** with and without it, with `CI` set and not.
 - 2026-12-27: **A tray that registers just as the app stops waiting leaves no icon behind** (review of #691): the thread that registers it sends the tray itself, so however late it comes, dropping it takes the icon away. **Checked:** the tray's test on a private bus.
