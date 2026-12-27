@@ -192,17 +192,22 @@ const NUMBER_TYPED: &str = "number typed";
 /// The width of a [`number`]'s box: six digits.
 const NUMBER_WIDTH: f32 = 56.0;
 
+/// A line between the rows of a card, as light as the card's edge.
+pub fn thin_line(ui: &mut egui::Ui) {
+    let edge = crate::theme::pick(ui, crate::theme::CARD_EDGE);
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets.noninteractive.bg_stroke.color = edge;
+        ui.separator();
+    });
+}
+
 /// A setting's row: its `name` at the left with the words under it, and its
 /// control at the right of both ([`beside`], [`switch_beside`]); what else
 /// `add` draws goes below. A line parts it from the row before.
 pub fn setting(ui: &mut egui::Ui, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     if ui.min_rect().height() > 1.0 {
         ui.add_space(3.0);
-        let edge = crate::theme::pick(ui, crate::theme::CARD_EDGE);
-        ui.scope(|ui| {
-            ui.visuals_mut().widgets.noninteractive.bg_stroke.color = edge;
-            ui.separator();
-        });
+        thin_line(ui);
     }
     ui.scope(|ui| {
         let width = ui.available_width() - beside_width(ui) - BESIDE_GAP;
