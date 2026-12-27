@@ -275,6 +275,27 @@ pub fn parse_playerctl(output: &str) -> Option<NowPlaying> {
     })
 }
 
+/// Which of `all` the players to show: the one `asked` for by its id or its
+/// name, else one that plays (`playerctl` takes the first in its list, a
+/// paused one too), else the one that played `last`, else the first.
+pub fn pick(
+    mut all: Vec<NowPlaying>,
+    asked: Option<&str>,
+    last: Option<&str>,
+) -> Option<NowPlaying> {
+    let at = |wanted: Option<&str>| {
+        let wanted = wanted?;
+        all.iter()
+            .position(|p| p.player == wanted)
+            .or_else(|| all.iter().position(|p| p.app == wanted))
+    };
+    let index = at(asked)
+        .or_else(|| all.iter().position(|p| p.is_playing))
+        .or_else(|| at(last))
+        .unwrap_or(0);
+    (index < all.len()).then(|| all.swap_remove(index))
+}
+
 /// The format `playerctl metadata` is asked for (U+001F between fields).
 pub const PLAYERCTL_FORMAT: &str =
     "{{status}}\u{1f}{{title}}\u{1f}{{artist}}\u{1f}{{playerName}}\u{1f}{{playerInstance}}";
@@ -379,6 +400,52 @@ mod tests {
                 .map(|p| p.player),
             Some("firefox.instance_1_23".to_string())
         );
+    }
+
+    #[test]
+    fn the_song_that_plays_is_shown_and_kept_to_once_paused() {
+        let player = |id: &str, app: &str, is_playing| NowPlaying {
+            title: format!("{app}'s song"),
+            artist: String::new(),
+            app: app.to_string(),
+            player: id.to_string(),
+            is_playing,
+            can_play_pause: true,
+            can_next: true,
+            can_previous: true,
+        };
+        let shown = |playing: Option<&str>, asked, last| {
+            let all = [("firefox.1", "firefox"), ("mpv", "mpv"), ("vlc", "vlc")]
+                .map(|(id, app)| player(id, app, playing == Some(id)));
+            pick(all.to_vec(), asked, last).map(|p| p.player)
+        };
+        assert_eq!(shown(Some("vlc"), None, None).as_deref(), Some("vlc"));
+        // Paused, it is still the one Play goes on with.
+        assert_eq!(shown(None, None, Some("vlc")).as_deref(), Some("vlc"));
+        // Another that starts takes its place.
+        assert_eq!(
+            shown(Some("mpv"), None, Some("vlc")).as_deref(),
+            Some("mpv")
+        );
+        assert_eq!(shown(None, None, None).as_deref(), Some("firefox.1"));
+        assert_eq!(
+            shown(None, None, Some("gone")).as_deref(),
+            Some("firefox.1")
+        );
+        // The phone's own choice, by the player's id or its name, comes first.
+        assert_eq!(
+            shown(Some("vlc"), Some("mpv"), None).as_deref(),
+            Some("mpv")
+        );
+        assert_eq!(
+            shown(Some("vlc"), Some("firefox"), None).as_deref(),
+            Some("firefox.1")
+        );
+        assert_eq!(
+            shown(Some("vlc"), Some("gone"), None).as_deref(),
+            Some("vlc")
+        );
+        assert_eq!(pick(Vec::new(), Some("mpv"), Some("vlc")), None);
     }
 
     #[test]

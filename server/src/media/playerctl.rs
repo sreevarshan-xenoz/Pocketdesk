@@ -2,23 +2,21 @@
 //! Sound sheet drives `wpctl`/`pactl`.
 
 use std::process::{Command as Process, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{
     Command, DEADLINE, NowPlaying, PLAYERCTL_FORMAT, PLAYERCTL_LIST_FORMAT, Player,
-    parse_playerctl, parse_playerctl_list,
+    parse_playerctl, parse_playerctl_list, pick,
 };
 
-/// `args` for `player` first, else whichever `playerctl` picks (O6).
-fn for_player(player: Option<&str>, args: &[&str]) -> Vec<String> {
-    let mut all = Vec::new();
-    if let Some(p) = player {
-        all.push("-p".to_string());
-        all.push(format!("{p},%any"));
-    }
-    all.extend(args.iter().map(|a| a.to_string()));
-    all
-}
+/// The desktop app's own player on the bus: the phone's song, for this
+/// computer's media controls. It is no music of this computer's.
+const PHONES_SONG: &str = "pocketdesk_phone";
+
+/// The player last seen playing with none asked for: kept to once paused, so
+/// Play goes on with the song Pause stopped.
+static LAST_PLAYING: Mutex<Option<String>> = Mutex::new(None);
 
 /// Run `playerctl` with `args`, waiting at most [`DEADLINE`]: a player that
 /// hangs on D-Bus must not hold the phone's control connection. One still
@@ -54,7 +52,14 @@ fn playerctl<S: AsRef<std::ffi::OsStr>>(args: &[S]) -> Result<std::process::Outp
 
 /// The running players (O6).
 pub fn players() -> Result<Vec<Player>, String> {
-    let output = playerctl(&["-a", "metadata", "--format", PLAYERCTL_LIST_FORMAT])?;
+    let output = playerctl(&[
+        "-i",
+        PHONES_SONG,
+        "-a",
+        "metadata",
+        "--format",
+        PLAYERCTL_LIST_FORMAT,
+    ])?;
     // With no player it fails, saying "No players found".
     if !output.status.success() {
         return Ok(Vec::new());
@@ -64,22 +69,48 @@ pub fn players() -> Result<Vec<Player>, String> {
     )))
 }
 
-/// What is playing now, or `None` when no player is running.
+/// What is playing now, or `None` when no player is running: `player` when
+/// it is there, else the one [`pick`] says.
 pub fn now_playing(player: Option<&str>) -> Result<Option<NowPlaying>, String> {
-    let output = playerctl(&for_player(
-        player,
-        &["metadata", "--format", PLAYERCTL_FORMAT],
-    ))?;
+    let output = playerctl(&[
+        "-i",
+        PHONES_SONG,
+        "-a",
+        "metadata",
+        "--format",
+        PLAYERCTL_FORMAT,
+    ])?;
     // With no player it fails, saying "No players found".
     if !output.status.success() {
         return Ok(None);
     }
-    Ok(parse_playerctl(&String::from_utf8_lossy(&output.stdout)))
+    let all = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(parse_playerctl)
+        .collect();
+    let mut last = LAST_PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    let picked = pick(all, player, last.as_deref());
+    if player.is_none()
+        && let Some(playing) = picked.as_ref().filter(|p| p.is_playing)
+    {
+        *last = Some(playing.player.clone());
+    }
+    Ok(picked)
+}
+
+/// `args` for the player [`now_playing`] would show, so a press reaches the
+/// song the phone was shown; `None` when no player is running.
+fn for_player(player: Option<&str>, args: &[&str]) -> Result<Option<Vec<String>>, String> {
+    Ok(now_playing(player)?.map(|shown| {
+        let mut all = vec!["-p".to_string(), shown.player];
+        all.extend(args.iter().map(|a| a.to_string()));
+        all
+    }))
 }
 
 /// The track's cover, where the player names a local file (`mpris:artUrl`).
 pub fn cover(player: Option<&str>) -> Option<Vec<u8>> {
-    let output = playerctl(&for_player(player, &["metadata", "mpris:artUrl"])).ok()?;
+    let output = playerctl(&for_player(player, &["metadata", "mpris:artUrl"]).ok()??).ok()?;
     let url = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let path = url.strip_prefix("file://")?;
     // Its percent-escapes, as a file URI has them.
@@ -122,10 +153,11 @@ pub fn command(command: Command, player: Option<&str>) -> Result<(), String> {
         Command::Next => "next",
         Command::Previous => "previous",
     };
-    let output = playerctl(&for_player(player, &[verb]))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err("no player took it".to_string())
-    }
+    let taken = match for_player(player, &[verb])? {
+        Some(args) => playerctl(&args)?.status.success(),
+        None => false,
+    };
+    taken
+        .then_some(())
+        .ok_or_else(|| "no player took it".to_string())
 }
