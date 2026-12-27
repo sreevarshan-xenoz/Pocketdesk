@@ -705,7 +705,7 @@ impl MessagesView {
 mod tests {
     use super::*;
 
-    /// P10: a contact is found by its name's words or its number's digits.
+    /// A conversation's row shows its last text's start, marked where cut.
     #[test]
     fn a_long_text_is_previewed_on_one_line_with_a_mark_where_it_is_cut() {
         assert_eq!(preview("The slides\nare ready"), "The slides are ready");
@@ -721,6 +721,7 @@ mod tests {
         );
     }
 
+    /// P10: a contact is found by its name's words or its number's digits.
     #[test]
     fn contacts_are_found_by_name_or_number() {
         use pocketdesk_core::protocol::phone_action::PhoneContact;

@@ -1038,8 +1038,6 @@ mod tests {
         found.into_iter().map(|a| a.name.as_str()).collect()
     }
 
-    /// Apps part 2 review: a phone's icon is decoded and written again before
-    /// it reaches a shortcut's icon file, so anything riding in the file goes.
     /// A name stands in the middle of its cell, and a long one inside it.
     #[test]
     fn a_name_stands_under_its_icon() {
@@ -1065,6 +1063,8 @@ mod tests {
         }
     }
 
+    /// Apps part 2 review: a phone's icon is decoded and written again before
+    /// it reaches a shortcut's icon file, so anything riding in the file goes.
     #[test]
     fn a_phone_s_icon_is_written_again_before_it_is_kept() {
         let own = own_icon_png().unwrap();
