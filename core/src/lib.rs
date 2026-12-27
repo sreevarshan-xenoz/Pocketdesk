@@ -16,6 +16,9 @@ pub mod protocol;
 pub mod secure_fs;
 pub mod streaming;
 pub mod tailscale;
+/// A private session bus for tests, here and in the other crates.
+#[cfg(all(target_os = "linux", feature = "test-harness"))]
+pub mod test_bus;
 pub mod version;
 
 /// Protocol version for compatibility checking.

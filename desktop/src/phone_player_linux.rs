@@ -483,8 +483,8 @@ mod tests {
     /// of a change, and leaves the bus with the song.
     #[test]
     fn the_desktop_sees_the_song_and_its_change() {
-        use crate::bus_test::{on_private_bus, runtime, until};
         use futures_lite::StreamExt as _;
+        use pocketdesk_core::test_bus::{on_private_bus, runtime, until};
         on_private_bus(
             "phone_player::mpris_player::tests::the_desktop_sees_the_song_and_its_change",
             || {
