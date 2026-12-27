@@ -32,7 +32,7 @@ def users(metadata):
 
 def main():
     metadata = json.loads(
-        subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"])
+        subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked", "--all-features"])
     )
     found = users(metadata)
     print("zbus before 6.9 is used by:", ", ".join(sorted(found)) or "nothing")
