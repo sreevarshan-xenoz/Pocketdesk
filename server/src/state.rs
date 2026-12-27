@@ -194,6 +194,15 @@ pub fn trust_store_path() -> Result<PathBuf> {
     Ok(state_dir()?.join("trusted_devices.json"))
 }
 
+/// The phone's name as the owner sees it, else a short form of its id.
+pub fn phone_name(device: &str) -> String {
+    let named = trust_store_path()
+        .ok()
+        .and_then(|path| pocketdesk_core::protocol::kdeconnect::TrustStore::read(path).ok())
+        .and_then(|store| store.name(device).map(str::to_string));
+    named.unwrap_or_else(|| format!("phone {}", device.chars().take(6).collect::<String>()))
+}
+
 /// Write the current process ID to the given file, creating parent dirs as needed.
 pub fn write_pid_file(path: &PathBuf) -> Result<()> {
     if let Some(parent) = path.parent() {

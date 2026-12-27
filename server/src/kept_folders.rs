@@ -103,15 +103,6 @@ fn is_owner_phone(device: &str) -> bool {
         .is_some_and(|store| store.is_owner_phone(device))
 }
 
-/// The phone's name as the owner sees it, else a short form of its id.
-fn phone_name(device: &str) -> String {
-    let named = crate::state::trust_store_path()
-        .ok()
-        .and_then(|path| pocketdesk_core::protocol::kdeconnect::TrustStore::read(path).ok())
-        .and_then(|store| store.name(device).map(str::to_string));
-    named.unwrap_or_else(|| format!("phone {}", device.chars().take(6).collect::<String>()))
-}
-
 /// Why `device` may not keep folders here now, or `None` when it may.
 fn not_allowed(device: &str, config: &Config) -> Option<&'static str> {
     if !config.kept_folders {
@@ -224,7 +215,7 @@ pub(crate) fn accept(
 /// The registry's entry for a folder seen for the first time: the names
 /// for the phone and the folder, free under the root and the phone.
 fn new_entry(list: &[KeptFolder], root: &Path, device: &str, file: &KeptFile) -> KeptFolder {
-    let phone = phone_name(device);
+    let phone = crate::state::phone_name(device);
     // The phone's own folder, if it has one: its name stays whatever the
     // phone is called later.
     let phone_dir = list
