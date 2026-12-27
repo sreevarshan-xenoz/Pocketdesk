@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **A long reply keeps "Send reply" in sight** (PR #689 review). The box grew with its lines and pushed the button under the window's edge. It takes from the texts above down to their least, 140 px at most, and scrolls with the cursor from there. **Checked:** `a_reply_stays_in_sight_in_the_smallest_window` with a draft of twelve lines at 640×440 and 1000×800, failing without it; drawn while typed.
 - 2026-12-27: **Diagnostics says the last session in words.** It showed the record's own ("312 s, lan direct"); it reads as Sessions does now: "1 h ago · for 5m 12s · on this network" (`model::session_how`, for both pages). **Checked:** `the_last_session_reads_as_sessions_says_it` and the app's tests.
 - 2026-12-27: **Diagnostics on cards.** What the checks found on one with a light line between, the last session, the keyboard and mouse's latency and the debug report each on their own. **Checked:** the app's tests; drawn with one finding of each kind, light, dark and at 640×440.
 - 2026-12-27: **Phone files on cards.** The folders on one, a row each: a folder's or a file's icon and its name, and its size with Download at the right; the recent photos on another, and the drive's address on its own. **Checked:** the app's tests; drawn with a folder open and seven photos, at 980×680 and at 640×440 with names over several lines. **Not done:** the drive's card was not drawn.

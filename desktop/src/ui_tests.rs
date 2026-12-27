@@ -2695,6 +2695,18 @@ fn a_reply_stays_in_sight_in_the_smallest_window() {
     app.run_steps(4);
     let send = app.get_by_label("Send reply").rect();
     assert!(send.bottom() <= smallest.y, "{send:?} inside {smallest:?}");
+    // With a draft of many lines too, here and in a taller window.
+    let reply = || egui::accesskit::Role::MultilineTextInput;
+    app.get_by_role(reply()).focus();
+    app.run_steps(2);
+    app.get_by_role(reply())
+        .type_text(&"a line of the draft\n".repeat(12));
+    for size in [smallest, egui::vec2(1000.0, 800.0)] {
+        app.set_size(size);
+        app.run_steps(4);
+        let send = app.get_by_label("Send reply").rect();
+        assert!(send.bottom() <= size.y, "{send:?} inside {size:?}");
+    }
 }
 
 /// A conversation reads as a chat: a text that came at the left, one sent
