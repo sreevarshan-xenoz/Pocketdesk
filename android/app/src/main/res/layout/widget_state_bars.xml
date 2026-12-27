@@ -82,7 +82,7 @@
 
         <TextView
             android:id="@+id/widget_state_label_cpu"
-            android:layout_width="68dp"
+            android:layout_width="84dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:includeFontPadding="false"
@@ -121,7 +121,7 @@
 
         <TextView
             android:id="@+id/widget_state_label_memory"
-            android:layout_width="68dp"
+            android:layout_width="84dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:includeFontPadding="false"
@@ -160,7 +160,7 @@
 
         <TextView
             android:id="@+id/widget_state_label_disk"
-            android:layout_width="68dp"
+            android:layout_width="84dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:includeFontPadding="false"
@@ -199,7 +199,7 @@
 
         <TextView
             android:id="@+id/widget_state_label_battery"
-            android:layout_width="68dp"
+            android:layout_width="84dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:includeFontPadding="false"

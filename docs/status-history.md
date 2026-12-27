@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **Long words fit the state and music widgets better**: the bars' names have 84 dp, and the music widget's time leaves room for the computer's name. **Checked:** drawn, Tamil at 1.3×. **Not done:** a launcher (§141).
 - 2026-12-27: **The deck widget's labels are never cut through.** What it says of a press sits under the computer's name, so it takes no room from the buttons; a label is one line, ending in "…", until the widget is tall enough for two (`DeckWidgetPlan.twoLinesFromDp`). **Checked:** `aLabelIsTwoLinesOnlyWithRoomForThem`; drawn at 180 and 230 dp tall. **Not done:** a launcher, and Android 11 or older (§141).
 - 2026-12-27: **With no computer saved the widgets say "Open Pocketdesk"**, which is what a tap does: the state widget said "Asking the computer…" for good, and the music one said "No computer saved" twice. **Checked:** `withNoComputerItNeverSaysItAsks`; drawn. **Not done:** a launcher (§141).
 - 2026-12-27: **The one-line state widget shows when it was read.** Its numbers wrapped and pushed the time out; they are one line now, smaller where they must be. **Checked:** drawn at 300×84 dp, English and Tamil at 1.3×. **Not done:** a launcher (§141).
