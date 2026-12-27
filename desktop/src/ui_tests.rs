@@ -2740,10 +2740,12 @@ fn a_text_sent_stands_at_the_right_and_is_read_as_yours() {
     app.run_steps(4);
     let came = app.get_by_label("Coming home?").rect();
     let sent = app.get_by_label("You: At eight").rect();
-    let reply = app.get_by_label("Send reply").rect();
+    let reply = app
+        .get_by_role(egui::accesskit::Role::MultilineTextInput)
+        .rect();
     assert!(came.left() < reply.left() + 20.0, "{came:?} at the left");
     assert!(
-        sent.right() > reply.right() - 20.0,
+        (reply.right() - sent.right()).abs() < 20.0,
         "{sent:?} at the right of {reply:?}"
     );
 }
