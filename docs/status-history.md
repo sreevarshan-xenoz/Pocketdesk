@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **The Connect widget shows the computer's whole name.** At one cell its second line was cut through; the padding over and under is 4 dp. **Checked:** drawn at 200×60 dp, light, dark and Tamil at 1.3×. **Not done:** a launcher (§141).
 - 2026-12-27: **The bars of a computer's and a phone's screen window look like the app's.** They were egui's plain dark: square buttons with no edge, dull words, and a bright line under them in the light theme. They take the app's own dark (`theme::dark`), whatever the theme. **Checked:** the app's tests, `a_dark_bar_is_the_apps_dark_in_a_light_window`; both windows drawn, light and dark, at 640×440 and 1280×800. **Not done:** over a real stream (§310).
 - 2026-12-27: **Pair a watch's box is as wide as the words over it**, as Rename's. **Checked:** drawn. **Not done:** a real phone and watch.
 - 2026-12-27: **Warnings in the typing window can be read in the light theme.** It drew them in egui's own bright orange; the theme sets egui's warning and error to the app's (`theme::install`), so no window falls back to those. **Checked:** `eguis_warning_and_error_are_the_apps`, 4.5:1 or more on both panels, failing without it; the typing window drawn.

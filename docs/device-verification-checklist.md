@@ -2237,6 +2237,7 @@ Built 2026-10-20 on the owner's word; checked on the A71 as it was built (agains
 - [x] The picker's previews on Android 16 for all four, at four cells wide (two tall for the state, three for the music and deck).
 - [ ] The music widget with a track: title, artist, the buttons at 56 dp and "Read at <time>" in its header; nothing playing. (where: by hand)
 - [ ] The state widget made one cell tall: the line, no "%" left alone; on its side at two cells: the line where bars do not fit. (where: by hand)
+- [ ] The four widgets at their smallest and with the phone's text at its largest: no line cut through; the deck's labels stay whole while it says how a press went, and take two lines once the widget is taller; with no computer saved each says "Open Pocketdesk". (where: by hand)
 - [ ] Android 11 or older: the pine theme in both modes, no previews, the state widget's layout by its height.
 - [ ] Spanish and Tamil (the bar labels at 68 dp); font scale 2.0. (where: by hand)
 

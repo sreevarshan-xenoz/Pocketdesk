@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1609 open items.
+1610 open items.
 
 | Where | Items |
 |---|---|
@@ -15,7 +15,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
-| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 406 |
+| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 407 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
 
@@ -3211,6 +3211,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - The music widget with a track: title, artist, the buttons at 56 dp and "Read at <time>" in its header; nothing playing. (where: by hand)
 - The state widget made one cell tall: the line, no "%" left alone; on its side at two cells: the line where bars do not fit. (where: by hand)
+- The four widgets at their smallest and with the phone's text at its largest: no line cut through; the deck's labels stay whole while it says how a press went, and take two lines once the widget is taller; with no computer saved each says "Open Pocketdesk". (where: by hand)
 - Spanish and Tamil (the bar labels at 68 dp); font scale 2.0. (where: by hand)
 
 **142. The desktop app, upgrades and UI tweaks (I3)**
