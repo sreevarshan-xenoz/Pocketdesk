@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **The desktop's bus tests fail in CI without a `dbus-daemon`** (review of #691) instead of passing without having run; on a computer without one they still do nothing. **Checked:** with and without it, with `CI` set and not.
 - 2026-12-27: **A tray that registers just as the app stops waiting leaves no icon behind** (review of #691): the thread that registers it sends the tray itself, so however late it comes, dropping it takes the icon away. **Checked:** the tray's test on a private bus.
 - 2026-12-27: **The watch app's words are easier to read**: white, and the tile's light grey for the quiet lines, where the watch's own grey was dimmed again on black. **Checked:** drawn at 227 dp round. **Not done:** a real watch.
 - 2026-12-27: **Long words fit the state and music widgets better**: the bars' names have 84 dp, and the music widget's time leaves room for the computer's name. **Checked:** drawn, Tamil at 1.3×. **Not done:** a launcher (§141).
