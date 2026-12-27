@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1599 open items.
+1600 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 207 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 208 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 213 |
 | A phone with a SIM | 42 |
@@ -410,6 +410,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - "ring" typed in the search finds rows of several topics under their names; Back empties it. (where: here)
 - "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
 - TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
+- With the phone on its side, Settings' rows stand in the middle, a swipe at either side of them scrolls too, and the search box keeps its width as something is typed. (where: here)
 
 **309. Home's cards with shortcuts**
 

@@ -4201,6 +4201,7 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] "Turn this off" on the Bluetooth notice opens Settings at that switch. (where: here)
 - [ ] TalkBack reads a topic's name and line as one button, and the page's name as a heading. (where: here)
 - [ ] On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
+- [ ] With the phone on its side, Settings' rows stand in the middle, a swipe at either side of them scrolls too, and the search box keeps its width as something is typed. (where: here)
 
 ## 309. Home's cards with shortcuts
 

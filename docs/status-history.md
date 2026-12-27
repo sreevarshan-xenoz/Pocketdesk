@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-27: **Settings on the phone stops at a readable width.** On a tablet, a phone on its side or a TV a switch stood at the far edge of the screen from its words. The rows and the search box are at most 640 dp wide, in the middle; the whole width still scrolls. **Checked:** unit tests and lint; drawn at 411 and 900 dp wide and looked at. **Not done:** a phone (checklist §308).
 - 2026-12-27: **Home's cards side by side where there is room.** On a tablet, a phone on its side or a TV each computer's card, and its Connect, ran the whole width of the screen, and a phone on its side showed one computer. Cards stand two or more in a row there, each at least 320 dp wide; a phone upright shows them as before. **Checked:** unit tests and lint; drawn at 411, 891 and 900 dp wide and looked at. **Not done:** a phone, a tablet and a TV's remote (checklist §309).
 - 2026-12-27: **The empty clipboard history's words stand in the middle.** On the phone they ran from one edge of the sheet to the other under a centred icon; they have room at both sides and are centred with it. **Checked:** unit tests and lint; drawn and looked at.
 - 2026-12-27: **No stray "Off" in a Settings explanation.** "Approve my computer's requests" ended with the lone word "Off", left from when a row's words said how it starts; its switch says it. In all three languages. **Checked:** unit tests and lint.

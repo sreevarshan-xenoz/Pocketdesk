@@ -145,13 +145,14 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 ),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .readable()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(scroll)
+                    .readable()
                     .padding(bottom = 24.dp),
             ) {
             if (filter.nothingFound()) {
