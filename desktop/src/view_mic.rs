@@ -376,7 +376,9 @@ pub fn samples_le(bytes: &[u8], carry: &mut Option<u8>) -> Vec<i16> {
 }
 
 /// The recorders tried on Linux, in order, each with its arguments: raw
-/// 16-bit little-endian, 48 kHz mono on its standard output.
+/// 16-bit little-endian, 48 kHz mono on its standard output. `pw-record`
+/// is there twice: PipeWire 1.4 and newer write a file's header without
+/// `--raw`, and older ones refuse the option and need none.
 #[cfg(any(test, target_os = "linux"))]
 pub fn recorders(device: Option<&str>) -> Vec<(&'static str, Vec<String>)> {
     let rate = MIC_SAMPLE_RATE.to_string();
@@ -391,7 +393,6 @@ pub fn recorders(device: Option<&str>) -> Vec<(&'static str, Vec<String>)> {
         // A frame's worth (PR #569 review M5): its default buffers more.
         "--latency".to_string(),
         format!("{FRAME_MS}ms"),
-        "--raw".to_string(),
     ];
     let mut pa = vec![
         "--raw".to_string(),
@@ -405,7 +406,9 @@ pub fn recorders(device: Option<&str>) -> Vec<(&'static str, Vec<String>)> {
         pa.push(format!("--device={device}"));
     }
     pw.push("-".to_string());
-    vec![("pw-record", pw), ("parec", pa)]
+    let mut pw_raw = vec!["--raw".to_string()];
+    pw_raw.extend(pw.iter().cloned());
+    vec![("pw-record", pw_raw), ("pw-record", pw), ("parec", pa)]
 }
 
 #[cfg(target_os = "linux")]
@@ -1082,6 +1085,7 @@ mod tests {
         assert_eq!(
             tried[0].1,
             [
+                "--raw",
                 "--rate",
                 "48000",
                 "--channels",
@@ -1090,13 +1094,15 @@ mod tests {
                 "s16",
                 "--latency",
                 "20ms",
-                "--raw",
                 "-"
             ]
         );
-        assert_eq!(tried[1].0, "parec");
+        // The same for a PipeWire older than 1.4, which has no `--raw`.
+        assert_eq!(tried[1].0, "pw-record");
+        assert_eq!(tried[1].1, tried[0].1[1..]);
+        assert_eq!(tried[2].0, "parec");
         assert_eq!(
-            tried[1].1,
+            tried[2].1,
             [
                 "--raw",
                 "--format=s16le",
@@ -1112,7 +1118,7 @@ mod tests {
             "-".into()
         ]));
         assert_eq!(
-            named[1].1.last().map(String::as_str),
+            named[2].1.last().map(String::as_str),
             Some("--device=alsa_input.usb-headset")
         );
     }
