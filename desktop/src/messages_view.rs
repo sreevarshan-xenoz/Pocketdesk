@@ -163,6 +163,50 @@ fn ragged(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Respons
     .inner
 }
 
+/// One text as a chat shows it: what came at the left, what was sent from
+/// here at the right and in the accent's fill, neither across the whole
+/// width. A screen reader hears "You:" before one sent.
+fn bubble(ui: &mut egui::Ui, row: &Row) {
+    let pad = egui::vec2(10.0, 6.0);
+    let room = ui.available_width();
+    let galley = egui::WidgetText::from(&row.body).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Wrap),
+        room * BUBBLE_SHARE - 2.0 * pad.x,
+        egui::TextStyle::Body,
+    );
+    let free = room - galley.size().x - 2.0 * pad.x;
+    let fill = if row.outgoing {
+        crate::theme::pick(ui, crate::theme::ACCENT_FILL)
+    } else {
+        ui.visuals().widgets.inactive.weak_bg_fill
+    };
+    ui.horizontal(|ui| {
+        if row.outgoing {
+            ui.add_space(free.max(0.0));
+        }
+        egui::Frame::new()
+            .fill(fill)
+            .corner_radius(10)
+            .inner_margin(pad)
+            .show(ui, |ui| {
+                let text = ui.label(galley);
+                if row.outgoing {
+                    text.widget_info(|| {
+                        egui::WidgetInfo::labeled(
+                            egui::WidgetType::Label,
+                            true,
+                            format!("You: {}", row.body),
+                        )
+                    });
+                }
+            });
+    });
+}
+
+/// The most of the conversation's width one text takes.
+const BUBBLE_SHARE: f32 = 0.85;
+
 /// Whether `phone` may do `capability` by the trust store, yes when it
 /// cannot be read (the server holds it to it anyway).
 fn phone_allows(
@@ -339,14 +383,12 @@ impl MessagesView {
                         .stick_to_bottom(true)
                         .show(pane, |ui| {
                             for row in thread(&self.messages, &self.pending, &device, &address) {
-                                let text = if row.outgoing {
-                                    RichText::new(format!("You: {}", row.body)).strong()
-                                } else {
-                                    RichText::new(&row.body)
-                                };
-                                ragged(ui, text);
+                                bubble(ui, &row);
                                 if let Some(status) = row.status {
-                                    ragged(ui, RichText::new(status).small().color(muted));
+                                    // Under the bubble it is of: at the right.
+                                    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                                        ui.label(RichText::new(status).small().color(muted));
+                                    });
                                 }
                                 ui.add_space(4.0);
                             }

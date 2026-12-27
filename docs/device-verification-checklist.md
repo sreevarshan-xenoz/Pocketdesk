@@ -4220,6 +4220,7 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] A screen reader says each page's name in the menu as before, with its count, and not the icon. (where: owner)
 - [ ] In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
 - [ ] With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
+- [ ] Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
 
 ## 311. The phone's sheets and menus, tidied
 

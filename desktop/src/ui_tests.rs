@@ -2697,6 +2697,45 @@ fn a_reply_stays_in_sight_in_the_smallest_window() {
     assert!(send.bottom() <= smallest.y, "{send:?} inside {smallest:?}");
 }
 
+/// A conversation reads as a chat: a text that came at the left, one sent
+/// from here at the right, which a screen reader hears as "You:".
+#[test]
+fn a_text_sent_stands_at_the_right_and_is_read_as_yours() {
+    use pocketdesk_core::local::sms::Direction;
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    for (at_unix, body, direction) in [
+        (1, "Coming home?", Direction::Received),
+        (2, "At eight", Direction::Reply),
+    ] {
+        pocketdesk_core::local::sms::record(
+            fixture.state(),
+            pocketdesk_core::local::sms::Message {
+                device_id: PHONE.to_string(),
+                address: "+15550100100".to_string(),
+                body: body.to_string(),
+                at_unix,
+                direction,
+                reply: None,
+                name: None,
+            },
+            100,
+        )
+        .expect("text");
+    }
+    let mut app = fixture.open(Some(Tab::Messages));
+    app.get_by_label_contains("+15550100100").click();
+    app.run_steps(4);
+    let came = app.get_by_label("Coming home?").rect();
+    let sent = app.get_by_label("You: At eight").rect();
+    let reply = app.get_by_label("Send reply").rect();
+    assert!(came.left() < reply.left() + 20.0, "{came:?} at the left");
+    assert!(
+        sent.right() > reply.right() - 20.0,
+        "{sent:?} at the right of {reply:?}"
+    );
+}
+
 /// At the smallest window what a file goes to stays on its card: a device
 /// of a long name held the whole page past the right edge.
 #[test]
