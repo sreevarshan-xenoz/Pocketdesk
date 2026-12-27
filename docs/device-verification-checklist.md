@@ -2740,9 +2740,9 @@ Owed:
 Built 2026-10-22. Owed (where: linux):
 - [x] No ufw: "no firewall found". (where: linux)
       (2026-10-30 on the Linux laptop, no ufw or firewalld, the Diagnostics checks against a throwaway server: "[ok] Firewall: no firewall found (ufw or firewalld)".)
-- [ ] ufw on with the default deny: the row is red, naming 1716/tcp and 4716/udp with `sudo ufw allow …`; after allowing them, green. (where: linux)
-- [ ] The app run without root: ufw's rules "need root to read", with `sudo ufw status`. (where: linux)
-- [ ] firewalld with KDE Connect's service: 1716/tcp in, 4716/udp named. (where: linux)
+- [x] ufw on with the default deny: the row is red, naming 1716/tcp and 4716/udp with `sudo ufw allow …`; after allowing them, green. (where: linux) (2026-12-27, a network namespace on a test machine, ufw 0.36.2: as root red with those lines and the Pair page says it, green after them; a probe from the other side agreed each time.)
+- [x] The app run without root: ufw's rules "need root to read", with `sudo ufw status`. (where: linux) (2026-12-27, a network namespace on a test machine, as another user: a warning with `sudo ufw status`.)
+- [x] firewalld with KDE Connect's service: 1716/tcp in, 4716/udp named. (where: linux) (2026-12-27, a network namespace on a test machine, firewalld 2.1.1, once its zone's name was read right: 1716/tcp in, 4716/udp and mDNS named.)
 
 ## 193. The computer's announcement follows its network (P1)
 
@@ -3357,8 +3357,8 @@ Built 2026-10-31. Diagnostics' Firewall row reads plain nftables and iptables ru
       (2026-10-31 on the Linux laptop, the ignored live test `this_computers_firewall_is_read`, read-only: `nftables.service` enabled but inactive (a oneshot), the owner's own rules file. The same verdict from its `nft list ruleset` read with root.)
 - [ ] The desktop app on the laptop: the Pair page (Phone and Computer) and Settings → Other computers show the firewall line, and it goes within 30 s of the ports being opened. (where: linux) Half checked 2026-10-31: the desktop app for a throwaway in a headless sway on the laptop, its Pair page's Phone tab: "This computer's firewall (nftables) does not let other devices in on 1736/tcp and 4736/udp, so pairing will time out…" (its own ports). Not seen: the Computer tab and Settings (no clicks in the headless rig), and the line going (the laptop's firewall is never changed).
 - [x] Arch's stock `/etc/nftables.conf` loaded: the row names "Arch's stock rules, which let in ssh only". (where: linux) Checked 2026-10-31 without touching the laptop's firewall: the stock file from the cached nftables 1.1.7 package loaded into a throwaway network namespace, its `nft list ruleset` judged by the ignored live test (`POCKETDESK_NFT_RULESET`): "nftables (Arch's stock rules, which let in ssh only) does not let phones in…", the Pair page's line naming them too. The laptop's own `/etc/nftables.conf` is modified (pacman says so) and is rightly not called stock.
-- [ ] The hint's `nft insert` lines run by hand: the row turns green and a phone pairs. (where: linux)
-- [ ] iptables (`iptables.service` with a DROP policy): the row is red with the `iptables -I INPUT` lines. (where: linux)
+- [x] The hint's `nft insert` lines run by hand: the row turns green and a phone pairs. (where: linux) (2026-12-27, a network namespace on a test machine, default drop: a stand-in phone's pairing timed out, and paired and connected after the two lines; the row turned green.)
+- [x] iptables (`iptables.service` with a DROP policy): the row is red with the `iptables -I INPUT` lines. (where: linux) (2026-12-27, a network namespace on a test machine, without root: red with those lines, read from the rules file, and the lines opened both ports.)
 ## 247. Shared input A: the receiving end, measured end to end
 
 Built 2026-10-31. `share-test` stamps each key and move as the script captures it and prints each stage end to end at p50, p95, p99 and the most (captured to the link, the network one way, off the link to injected), with how many moves were injected. The computer driven no longer waits on a file read before injecting (the settings, each computer's standing and the status are read and written in the background), injects only the newest of moves queued behind each other, writes each uinput frame in one `write(2)` with one SYN_REPORT, keeps the X11 display size, and takes a click's last move on the stream ahead of the click.

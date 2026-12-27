@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1609 open items.
+1604 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 282 |
+| A Linux desktop (the Azure VM serves for some) | 277 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -2112,12 +2112,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - Linux: two MPRIS players under `playerctl`. (where: linux)
 
-**192. Diagnostics' firewall row on Linux (O9)**
-
-- ufw on with the default deny: the row is red, naming 1716/tcp and 4716/udp with `sudo ufw allow …`; after allowing them, green. (where: linux)
-- The app run without root: ufw's rules "need root to read", with `sudo ufw status`. (where: linux)
-- firewalld with KDE Connect's service: 1716/tcp in, 4716/udp named. (where: linux)
-
 **193. The computer's announcement follows its network (P1)**
 
 - Linux. (where: linux)
@@ -2208,8 +2202,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **246. Linux firewall: nftables and iptables, said at pairing**
 
 - The desktop app on the laptop: the Pair page (Phone and Computer) and Settings → Other computers show the firewall line, and it goes within 30 s of the ports being opened. (where: linux) Half checked 2026-10-31: the desktop app for a throwaway in a headless sway on the laptop, its Pair page's Phone tab: "This computer's firewall (nftables) does not let other devices in on 1736/tcp and 4736/udp, so pairing will time out…" (its own ports). Not seen: the Computer tab and Settings (no clicks in the headless rig), and the line going (the laptop's firewall is never changed).
-- The hint's `nft insert` lines run by hand: the row turns green and a phone pairs. (where: linux)
-- iptables (`iptables.service` with a DROP policy): the row is red with the `iptables -I INPUT` lines. (where: linux)
 
 **247. Shared input A: the receiving end, measured end to end**
 

@@ -586,15 +586,9 @@ fn linux_firewalld(control_port: u16, stream_port: u16) -> diagnostics::LinuxFir
     if state.trim() != "running" {
         return diagnostics::parse_firewalld(&state, None, control_port, stream_port);
     }
-    // Zone names start their line; the lines under them are indented.
-    let zones: Vec<String> = output_within(cmd, &["--get-active-zones"], FIREWALL_WAIT)
-        .map(text)
-        .unwrap_or_default()
-        .lines()
-        .filter(|l| !l.is_empty() && !l.starts_with(char::is_whitespace))
-        .map(|l| l.trim().to_string())
-        .take(4)
-        .collect();
+    let zones = output_within(cmd, &["--get-active-zones"], FIREWALL_WAIT)
+        .map(|out| diagnostics::firewalld_zones(&text(out)))
+        .unwrap_or_default();
     let lists: Vec<String> = if zones.is_empty() {
         output_within(cmd, &["--list-all"], FIREWALL_WAIT)
             .map(text)

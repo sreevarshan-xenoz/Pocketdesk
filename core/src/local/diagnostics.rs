@@ -837,6 +837,19 @@ pub fn parse_ufw(status: &str, control_port: u16, stream_port: u16) -> LinuxFire
     }
 }
 
+/// The zones in use (at most four), from `firewall-cmd --get-active-zones`:
+/// each starts its line, "public" or, from firewalld 2 on, "public
+/// (default)"; the lines under it are indented.
+pub fn firewalld_zones(answer: &str) -> Vec<String> {
+    answer
+        .lines()
+        .filter(|l| !l.starts_with(char::is_whitespace))
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .take(4)
+        .collect()
+}
+
 /// O9: firewalld read for the two ports, from `firewall-cmd --state` and
 /// `--list-all` of each active zone (their lists one after another; a port
 /// let in by any of them counts): its `ports:`, rich rules that accept a
@@ -1841,6 +1854,14 @@ mod tests {
     }
 
     /// O9: firewalld's zone read for the two ports.
+    #[test]
+    fn a_firewalld_zone_is_its_name_alone() {
+        let new = "public (default)\n  interfaces: wlan0\nhome\n  sources: 192.168.1.0/24\n";
+        assert_eq!(firewalld_zones(new), ["public", "home"]);
+        assert_eq!(firewalld_zones("public\n  interfaces: wlan0\n"), ["public"]);
+        assert!(firewalld_zones("").is_empty());
+    }
+
     #[test]
     fn firewalld_says_which_ports_it_lets_in() {
         let zone = |ports: &str, services: &str| {
