@@ -162,21 +162,22 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_server_whose_program_was_replaced_is_still_running() {
-        use std::os::unix::process::CommandExt;
         let dir = temp_dir("replaced");
         let program = dir.join("pocketdesk");
-        // A program that waits, under the server's name; copied by another
-        // process, so none of ours holds it open for writing as it starts.
+        // A program that waits, under the server's name: the shell, since
+        // Ubuntu 26.04's `sleep` refuses to run under another. Copied by
+        // another process, so none of ours holds it open for writing as it
+        // starts.
         let put = || {
             let done = std::process::Command::new("cp")
-                .args(["/bin/sleep".as_ref(), program.as_os_str()])
+                .args(["/bin/sh".as_ref(), program.as_os_str()])
                 .status();
             assert!(done.unwrap().success());
         };
         put();
         let mut child = std::process::Command::new(&program)
-            .arg0("sleep")
-            .arg("60")
+            .args(["-c", "read line"])
+            .stdin(std::process::Stdio::piped())
             .spawn()
             .unwrap();
         std::fs::write(dir.join(PID_FILE), child.id().to_string()).unwrap();
