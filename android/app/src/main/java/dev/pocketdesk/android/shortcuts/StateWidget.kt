@@ -181,7 +181,7 @@ class StateWidget : AppWidgetProvider() {
             val kept = Kept.read(context, host?.address)
             val state = kept.json?.let { runCatching { ComputerState.parse(it) }.getOrNull() }
             val readAt = if (state == null) null else kept.readAt
-            val time = StateWidgetPlan.timeLine(readAt, kept.failed, host != null && askingFor == host.address)
+            val time = StateWidgetPlan.timeLine(host != null, readAt, kept.failed, askingFor == host?.address)
             fun views(layout: StateWidgetPlan.Layout) = RemoteViews(
                 context.packageName,
                 if (layout == StateWidgetPlan.Layout.Bars) R.layout.widget_state_bars else R.layout.widget_state,
@@ -258,7 +258,9 @@ class StateWidget : AppWidgetProvider() {
                     setViewVisibility(R.id.widget_state_numbers, if (note == null) View.GONE else View.VISIBLE)
                     setTextViewText(R.id.widget_state_numbers, note.orEmpty())
                 } else {
-                    setTextViewText(R.id.widget_state_numbers, numbers(context, state))
+                    val numbers = numbers(context, state)
+                    setViewVisibility(R.id.widget_state_numbers, if (numbers.isEmpty()) View.GONE else View.VISIBLE)
+                    setTextViewText(R.id.widget_state_numbers, numbers)
                 }
                 // Not answering in the warning colour: the twin view, whose
                 // colour follows dark mode as one set from here would not.
@@ -311,6 +313,7 @@ class StateWidget : AppWidgetProvider() {
                 StateWidgetPlan.When.Updated -> context.getString(R.string.state_widget_updated, time)
                 StateWidgetPlan.When.StaleSince -> context.getString(R.string.state_widget_stale, time)
                 StateWidgetPlan.When.NotAnswering -> context.getString(R.string.state_widget_not_answering)
+                StateWidgetPlan.When.NoComputer -> context.getString(R.string.widget_open)
                 StateWidgetPlan.When.Asking -> context.getString(R.string.state_loading)
             }
         }

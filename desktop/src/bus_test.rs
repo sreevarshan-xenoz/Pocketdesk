@@ -8,7 +8,8 @@ const INSIDE: &str = "POCKETDESK_TEST_PRIVATE_BUS";
 /// Run `body` in a copy of this test program whose session bus is a new
 /// `dbus-daemon` and whose home is an empty folder. The environment is a
 /// process's, so the copy runs `test` (its full path) and nothing else.
-/// Does nothing where there is no `dbus-daemon`.
+/// Does nothing where there is no `dbus-daemon`, except in CI, where that
+/// fails: a test that never ran must not read as passed.
 pub fn on_private_bus(test: &str, body: impl FnOnce()) {
     use std::io::BufRead as _;
     if std::env::var_os(INSIDE).is_some() {
@@ -20,6 +21,10 @@ pub fn on_private_bus(test: &str, body: impl FnOnce()) {
         .stderr(Stdio::null())
         .spawn()
     else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no dbus-daemon: install the package dbus-daemon"
+        );
         return;
     };
     let mut address = String::new();

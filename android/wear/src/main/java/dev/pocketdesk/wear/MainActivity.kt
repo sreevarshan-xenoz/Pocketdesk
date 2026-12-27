@@ -234,7 +234,8 @@ class MainActivity : Activity() {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
                 gravity = Gravity.CENTER_HORIZONTAL
                 if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                if (dim) alpha = 0.7f
+                // The tile's colours: a watch theme's own grey is hard to read on black.
+                setTextColor(if (dim) TileView.DIM else TileView.TEXT)
                 setPadding(0, dp(4), 0, dp(4))
             },
         )

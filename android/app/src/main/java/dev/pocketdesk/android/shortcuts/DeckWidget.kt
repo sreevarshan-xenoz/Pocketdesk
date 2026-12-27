@@ -6,6 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
@@ -25,6 +29,11 @@ import java.util.concurrent.atomic.AtomicLong
 class DeckWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         list(context, DeckWidgetPlan.Why.Period)
+    }
+
+    // Resized: its labels' lines by the new height, from what is kept, asking nothing.
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        redraw(context, manager, intArrayOf(id))
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -303,13 +312,48 @@ class DeckWidget : AppWidgetProvider() {
             val key = host?.let { keyOf(context, it) }
             val kept = Kept.read(context, key)
             val buttons = kept.json?.let { runCatching { Deck.parse(it) }.getOrNull() }
+            fun views(lines: Int) = draw(context, lines, host, key, kept, buttons)
+            val scale = context.resources.configuration.fontScale
+            // Two lines to a label where they fit: by the widget's real size
+            // on Android 12+, else by the height the launcher gives.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val both = RemoteViews(
+                    mapOf(
+                        SizeF(1f, 1f) to views(1),
+                        SizeF(1f, DeckWidgetPlan.twoLinesFromDp(scale).toFloat()) to views(2),
+                    ),
+                )
+                manager.updateAppWidget(ids, both)
+                return
+            }
+            val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            for (id in ids) {
+                val options = manager.getAppWidgetOptions(id)
+                val height = StateWidgetPlan.heightDp(
+                    portrait,
+                    minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0,
+                    maxHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0,
+                )
+                manager.updateAppWidget(id, views(DeckWidgetPlan.labelLines(height, scale)))
+            }
+        }
+
+        private fun draw(
+            context: Context,
+            lines: Int,
+            host: HostStore.Host?,
+            key: String?,
+            kept: Kept,
+            buttons: List<Deck.Button>?,
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_deck)
+            LABEL_IDS.forEach { views.setInt(it, "setMaxLines", lines) }
             views.setTextViewText(
                 R.id.widget_deck_host,
                 host?.let { HostStore.shownName(context, it.address) } ?: context.getString(R.string.tile_no_computer),
             )
             val line = asking?.takeIf { host != null } ?: kept.line ?: when {
-                host == null -> null
+                host == null -> context.getString(R.string.widget_open)
                 buttons == null -> context.getString(R.string.deck_loading)
                 buttons.isEmpty() -> context.getString(R.string.deck_none)
                 else -> null
@@ -353,7 +397,7 @@ class DeckWidget : AppWidgetProvider() {
                     ),
                 )
             }
-            manager.updateAppWidget(ids, views)
+            return views
         }
     }
 }

@@ -45,22 +45,20 @@ impl Tray {
         // A tray host that never answers must not hold up the window (N6
         // review): registration gets a few seconds, on a thread of its own.
         let shown = crate::tray_menu::menu(&[], &[], 0);
-        let entries = shown.clone();
         let (sent, got) = std::sync::mpsc::channel();
         let _ = std::thread::Builder::new()
             .name("tray-dbus".into())
             .spawn(move || {
-                let tray = Item { icon, entries }.spawn().map_err(|e| e.to_string());
-                // Too late: nobody holds this one, so it does not stay.
-                if let Err(std::sync::mpsc::SendError(Ok(late))) = sent.send(tray) {
-                    let _ = late.shutdown();
-                }
+                let entries = shown.clone();
+                // Sent as the tray itself: one that comes too late is
+                // dropped, and its icon goes with it.
+                let _ = sent.send(match (Item { icon, entries }).spawn() {
+                    Ok(handle) => Ok(Self { handle, shown }),
+                    Err(e) => Err(e.to_string()),
+                });
             });
         match got.recv_timeout(REGISTER_WAIT) {
-            Ok(handle) => Ok(Self {
-                handle: handle?,
-                shown,
-            }),
+            Ok(tray) => tray,
             Err(_) => Err(format!(
                 "the tray host did not answer within {} s",
                 REGISTER_WAIT.as_secs()

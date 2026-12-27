@@ -77,8 +77,8 @@ class PocketdeskTile : TileService() {
 internal object TileView {
     private const val CHIP = 0xFF2C2C2E.toInt()
     private const val CHIP_DENY = 0xFF5A2A2A.toInt()
-    private const val TEXT = 0xFFFFFFFF.toInt()
-    private const val DIM = 0xFFB0B0B8.toInt()
+    const val TEXT = 0xFFFFFFFF.toInt()
+    const val DIM = 0xFFB0B0B8.toInt()
 
     fun layout(ctx: Context, run: Run, nonce: String): LayoutElementBuilders.LayoutElement {
         val look = run.look.getOrNull()

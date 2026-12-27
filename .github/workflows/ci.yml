@@ -63,7 +63,7 @@ jobs:
       # own is zbus 6, on Tokio.
       - name: AccessKit's zbus stays on async-io
         run: |
-          tree=$(cargo tree --workspace -e features -i zbus@5)
+          tree=$(cargo tree --workspace --all-features -e features -i zbus@5)
           if echo "$tree" | grep -q 'zbus feature "tokio"'; then
             echo "zbus 5 is built with tokio"; exit 1
           fi

@@ -1,6 +1,7 @@
 package dev.pocketdesk.android.shortcuts
 
 import dev.pocketdesk.android.ui.Deck
+import kotlin.math.ceil
 
 /**
  * The deck widget's choices (G3), kept apart from Android so they are
@@ -14,6 +15,15 @@ object DeckWidgetPlan {
     /** The first [SLOTS] buttons in the computer's order; an empty slot is null. */
     fun slots(buttons: List<Deck.Button>): List<Deck.Button?> =
         List(SLOTS) { buttons.getOrNull(it) }
+
+    /**
+     * From this height a button's label has room for two lines under its
+     * icon, with the phone's text at [fontScale]; below it, one line that
+     * ends in "…" rather than two cut through.
+     */
+    fun twoLinesFromDp(fontScale: Float): Int = 136 + ceil(70 * fontScale).toInt()
+
+    fun labelLines(heightDp: Int, fontScale: Float): Int = if (heightDp >= twoLinesFromDp(fontScale)) 2 else 1
 
     /** Why the widget is being drawn. */
     enum class Why { Refresh, Follow, Period }

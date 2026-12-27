@@ -2237,6 +2237,7 @@ Built 2026-10-20 on the owner's word; checked on the A71 as it was built (agains
 - [x] The picker's previews on Android 16 for all four, at four cells wide (two tall for the state, three for the music and deck).
 - [ ] The music widget with a track: title, artist, the buttons at 56 dp and "Read at <time>" in its header; nothing playing. (where: by hand)
 - [ ] The state widget made one cell tall: the line, no "%" left alone; on its side at two cells: the line where bars do not fit. (where: by hand)
+- [ ] The four widgets at their smallest and with the phone's text at its largest: no line cut through; the deck's labels stay whole while it says how a press went, and take two lines once the widget is taller; with no computer saved each says "Open Pocketdesk". (where: by hand)
 - [ ] Android 11 or older: the pine theme in both modes, no previews, the state widget's layout by its height.
 - [ ] Spanish and Tamil (the bar labels at 68 dp); font scale 2.0. (where: by hand)
 
@@ -4222,6 +4223,7 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
 - [ ] Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
 - [ ] Phone files with a phone linked and "Recent photos on the computer" on: every photo of the page can be seen and saved, in the window as it first opens and in the smallest. (where: owner)
+- [ ] A computer's and a phone's screen windows in the light theme: the bar over the picture is dark with edged buttons that can be read, and every one of them still works. (where: owner)
 
 ## 311. The phone's sheets and menus, tidied
 
@@ -4234,9 +4236,9 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 
 The Linux computer's D-Bus and PipeWire libraries went up a major version for RUSTSEC-2026-0724. The tests cover them on a private bus; these want a real desktop.
 
-- [ ] The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: by hand)
-- [ ] A phone as a camera: the picture shows in a program on the computer. (where: by hand)
-- [ ] A phone's notification shows, and Reply on it answers on the phone. (where: by hand)
-- [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: by hand)
-- [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: by hand)
-- [ ] Orca reads the app's window. (where: by hand)
+- [ ] The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: linux)
+- [ ] A phone as a camera: the picture shows in a program on the computer. (where: linux)
+- [ ] A phone's notification shows, and Reply on it answers on the phone. (where: linux)
+- [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux)
+- [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
+- [ ] Orca reads the app's window. (where: linux)

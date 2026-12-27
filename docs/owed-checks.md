@@ -2,20 +2,20 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1608 open items.
+1610 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 208 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 215 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 216 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 277 |
+| A Linux desktop (the Azure VM serves for some) | 283 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
-| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 406 |
+| By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
 
@@ -954,6 +954,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
 - Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
 - Phone files with a phone linked and "Recent photos on the computer" on: every photo of the page can be seen and saved, in the window as it first opens and in the smallest. (where: owner)
+- A computer's and a phone's screen windows in the light theme: the bar over the picture is dark with edged buttons that can be read, and every one of them still works. (where: owner)
 
 ## A phone with a SIM
 
@@ -2404,6 +2405,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - On Linux: `htop` and `vim` draw right and take the keys; the phone's Back closes it and `htop` is gone. (where: linux)
 
+**312. zbus 6, pipewire-rs 0.10 (Linux)**
+
+- The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: linux)
+- A phone as a camera: the picture shows in a program on the computer. (where: linux)
+- A phone's notification shows, and Reply on it answers on the phone. (where: linux)
+- The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux)
+- The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
+- Orca reads the app's window. (where: linux)
+
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 
 **13. PiP + multitask (Tier-3 #14, DeX)**
@@ -3210,6 +3220,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - The music widget with a track: title, artist, the buttons at 56 dp and "Read at <time>" in its header; nothing playing. (where: by hand)
 - The state widget made one cell tall: the line, no "%" left alone; on its side at two cells: the line where bars do not fit. (where: by hand)
+- The four widgets at their smallest and with the phone's text at its largest: no line cut through; the deck's labels stay whole while it says how a press went, and take two lines once the widget is taller; with no computer saved each says "Open Pocketdesk". (where: by hand)
 - Spanish and Tamil (the bar labels at 68 dp); font scale 2.0. (where: by hand)
 
 **142. The desktop app, upgrades and UI tweaks (I3)**
@@ -3624,12 +3635,3 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Home over the real Wi-Fi, not the reverse: the phone saved the throwaway at this PC's address on the home network, Wi-Fi off then on by the phone's own quick settings: over Bluetooth within the target, back at home within about 30 s. (where: by hand)
 - Earbuds on the laptop while `bt2-clipboard` and `bt3-notification` run (and while a file crosses): music in them does not stutter or drop. If it does, a server-side throttle comes in before phase 1 ships (the design's call 2); say how bad. (where: by hand)
 - Earbuds on the phone: music playing to them, or a call, while over Bluetooth: a share says "Waits until the call or music stops" and goes once it stops (or gives up after 8 minutes); the clipboard and notifications still go; the music does not stutter. (where: by hand)
-
-**312. zbus 6, pipewire-rs 0.10 (Linux)**
-
-- The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: by hand)
-- A phone as a camera: the picture shows in a program on the computer. (where: by hand)
-- A phone's notification shows, and Reply on it answers on the phone. (where: by hand)
-- The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: by hand)
-- The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: by hand)
-- Orca reads the app's window. (where: by hand)

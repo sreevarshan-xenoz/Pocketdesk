@@ -64,6 +64,16 @@ class DeckWidgetPlanTest {
         assertFalse(DeckWidgetPlan.keeps("192.0.2.1", DeckWidgetPlan.computerKey("192.0.2.1", "pc-a")))
     }
 
+    /** A label is two lines only where both fit under the icon. */
+    @Test
+    fun aLabelIsTwoLinesOnlyWithRoomForThem() {
+        assertEquals(1, DeckWidgetPlan.labelLines(heightDp = 0, fontScale = 1f))
+        assertEquals(1, DeckWidgetPlan.labelLines(heightDp = 180, fontScale = 1f))
+        assertEquals(2, DeckWidgetPlan.labelLines(heightDp = 206, fontScale = 1f))
+        assertEquals(1, DeckWidgetPlan.labelLines(heightDp = 206, fontScale = 1.3f))
+        assertEquals(2, DeckWidgetPlan.labelLines(heightDp = 227, fontScale = 1.3f))
+    }
+
     /** AZ2: another computer's list goes, and so does one with no computer left. */
     @Test
     fun aListNoLongerShownIsForgotten() {
