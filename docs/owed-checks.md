@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1598 open items.
+1588 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 271 |
+| A Linux desktop (the Azure VM serves for some) | 261 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -1763,7 +1763,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - "Whole desktop" clears the crop. (where: linux)
 - R4 B2 (Hyprland): pick a window → server log shows "Streaming compositor-cropped window frames"; partly-occluded window streams correctly (occluder NOT in the video), and only the window's pixels are encoded. (where: linux)
 - R4 B2: close the streamed window mid-session → stream keeps running on full-output frames with software crop (warn log "did not stage"; no session drop). (where: linux)
-- R4 B2 (non-Hyprland wlroots, no export global): window pick still works via software crop exactly as pre-B2. (where: linux)
 - Monitor picker lists monitors via xcap; selecting index N streams that monitor's region; reconnect persists the choice per host.
 
 **6. Workspace HUD + battery (R3#8, Tier-2 #11a)**
@@ -1799,10 +1798,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **10a. Phone mic share (R4 E2)**
 
-- Granting it → button reads "Mic: on" (amber) and the desktop gains a source: `pactl list short sources | grep pocketdesk_mic` (or pavucontrol → Recording). (where: linux)
-- "Mic: on" tap → source disappears immediately, and is back at the next "Mic: off" tap, however often. (where: linux)
+- Granting it → button reads "Mic: on" (amber) and the desktop gains a source: `pactl list short sources | grep pocketdesk_mic` (or pavucontrol → Recording). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the source is listed and two programs record its tone at once; the button is left).
+- "Mic: on" tap → source disappears immediately, and is back at the next "Mic: off" tap, however often. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: off and on again, twice, and back within 5 s of a PipeWire restart; the button is left).
 - View-only latched → mic keeps flowing (it is session media, not injected input); input is still dropped. (where: linux)
-- Exit the session while mic is on → source disappears (release-on-dispose); force-killing the phone app → source gone within the QUIC idle timeout (~45 s). (where: linux)
+- Exit the session while mic is on → source disappears (release-on-dispose); force-killing the phone app → source gone within the QUIC idle timeout (~45 s). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: gone as the session ends; the killed app is left).
 - Screen off / PiP while mic is on (Android 14+): audio keeps flowing — the FGS carries the microphone type (logcat: no SecurityException, no silent AudioRecord). (where: linux)
 - WAN (relayed or direct) session: the same checks pass over the iroh path. (where: linux)
 
@@ -2069,10 +2068,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - Linux (GNOME): closing a notification clears it; pressing its button does not.
 
-**168. Image copies without a session (M3)**
-
-- GNOME (no `wl-paste --watch`): an image on the clipboard is read at most every 30 s.
-
 **173. tel: links and Call back (M8)**
 
 - Linux: the desktop file and `xdg-open tel:5550100`; removed, `mimeapps.list` no longer names it.
@@ -2103,10 +2098,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - GNOME's and KDE's media controls by eye, and the media keys.
 - A press on the cast window's picture (the VM has no pointer). (where: linux)
 - Orca with the window (AccessKit's Linux backend, fixed here: it had panicked at start).
-
-**191. Choose the computer's player (O6)**
-
-- Linux: two MPRIS players under `playerctl`. (where: linux)
 
 **193. The computer's announcement follows its network (P1)**
 
@@ -2216,14 +2207,12 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - "Offer phones as a camera" turned off and "Stop camera" on the Overview each end a running camera, and the "in use" notification shows plainly (default importance, silent) on the phone. (where: linux) Partly checked 2026-11-01 (the OPPO, a laptop throwaway on a private PipeWire, counts only): with the setting turned off the running camera ended and the node was gone in 0.7 s, the phone's "in use" notification with it; the Overview's Stop camera, as its seam (a device kick, what `end_sessions_of` writes), took the node away in 0.6 s and the notification too; the notification's channel is of default importance (3) with no sound and no vibration. The desktop button itself was not clicked.
 - A real video call on the owner's desk: Firefox (and Zoom or Meet in the browser) picks "Pocketdesk camera (<phone>)" in its camera list, the other side sees the phone's picture, and it stops when the phone's notification's Stop is pressed. (where: linux)
-- OBS 30+ and GNOME Snapshot list and show the camera; `pw-v4l2` lets a V4L2-only app (e.g. `pw-v4l2 ffplay /dev/video0` or Cheese) open it. (where: linux) 2026-11-01: `pw-v4l2` is not installed on the laptop (and nothing was installed for it); not run.
+- OBS 30+ and GNOME Snapshot list and show the camera; `pw-v4l2` lets a V4L2-only app (e.g. `pw-v4l2 ffplay /dev/video0` or Cheese) open it. (where: linux) 2026-11-01: `pw-v4l2` is not installed on the laptop (and nothing was installed for it); not run. Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: GStreamer lists and shows it, two programs at once, and `pw-v4l2 ffmpeg` opens it; OBS and Snapshot are left).
 - The ask refused: Webcam off in Devices (the button is greyed and says why), the phone's switch off (no notification), and the setting off (a camera cast from an older ask is closed with "does not offer phones as a camera"). (where: linux) Partly checked 2026-11-01 (the OPPO): the phone's switch off left no notification on the phone; the setting off dropped the ask ("does not offer phones as a camera", no notification) and ended a running camera ("phones are no longer offered as a camera", 0.7 s); Webcam off for the phone dropped the ask ("its permission is off", no notification). The Devices button's greying and its reason are desktop UI, not looked at.
 
 **254. Unattended on GNOME (mutter's own D-Bus, no dialog)**
 
-- The first-input race on a real session: a pointer move sent before an app has bound the seat's pointer is lost to that app until the next time the pointer enters it (seen with `wev` started before the session); check a click right after a session starts lands in a window the pointer was already over. (where: linux)
-- A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux)
-- The same with two monitors: `monitor_index` 1 records the second one (the logical monitor at its corner), and an absolute click lands on it. (where: linux)
+- A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: no dialog, the picture, taps and typed words arrive; a real desk is left).
 - With the switch off, or on KDE or Sway with it on, the capture goes through the portal as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (where: linux)
 - An older GNOME whose mutter has the ScreenCast API but no `org.gnome.Mutter.RemoteDesktop` (or refuses it): the same single log line and the portal's dialog. (where: linux)
 - The desktop app's Settings → Connection shows "Unattended on GNOME" on Linux only, off by default, and a session started after turning it on takes the new path with no server restart. (where: linux)
@@ -2274,7 +2263,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A window closed while lent has its empty screen removed within a couple of seconds, and the window list no longer shows the window. (where: linux)
 - A tiled window lent from a workspace with others comes back to that workspace; it may not come back to its old slot among them (the limit the guide names). (where: linux)
 - A window that will not go back stays lent and is retried: on a throwaway Sway or Hyprland make the compositor refuse the move back (a workspace name the record cannot use, or the compositor socket briefly unreachable), then ask `return`: the answer is an error, the window and its screen are still there, and once the compositor works again the next `return`, or the sweep after the borrower is gone, puts it back and takes the screen away. (where: linux)
-- An X11 (Xwayland) program's window on Sway lent and returned: its title and class are in the window list, and it moves and returns like a Wayland one. (where: linux)
 
 **271. VA-API converts BGRA to NV12 on the card (phase 1c of the window handoff: `scale_vaapi`, no processor conversion)**
 
@@ -2359,26 +2347,21 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - The same on Hyprland, by window class. (where: linux)
 
-**291. Notifications after the notification server restarts**
-
-- On a Linux desktop, restart its notification server (`systemctl --user restart dunst`, or the shell's own) while the phone is sending notifications with buttons: one shown just after the restart still has working buttons, and dismissing it on the phone closes it here. (where: linux)
-
 **293. Power and Run a command, from the phone**
 
 - The same on Linux under systemd, from the session menu; Hibernate on a computer with no swap for it says the computer cannot. (where: linux)
 
 **296. Text and codes from a peek**
 
-- The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux)
+- The same on Linux: with `tesseract` installed its words come; without it the phone says what to install. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: its words in 2.5 s with it, and the answer that says none is installed without; the app is left).
 
 **298. A window shown on the phone**
 
-- On Hyprland or Sway, `pocketdesk window <phone>` from a key of the compositor's. (where: linux)
 - On GNOME or KDE Plasma (Wayland), the key itself: the portal registers it and a press offers the window, or says none is known. (where: linux)
 
 **299. Recent files from the computer**
 
-- On Linux (GNOME or KDE Plasma): the same. (where: linux)
+- On Linux (GNOME or KDE Plasma): the same. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: a file opened in a GTK program is listed; the app is left).
 
 **300. A terminal on the phone**
 
@@ -2386,10 +2369,8 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **312. zbus 6, pipewire-rs 0.10 (Linux)**
 
-- The screen and its sound reach a phone through the portal (KDE or GNOME), and the pointer and keys work back. (where: linux)
-- A phone as a camera: the picture shows in a program on the computer. (where: linux)
-- A phone's notification shows, and Reply on it answers on the phone. (where: linux)
-- The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux)
+- A phone's notification shows, and Reply on it answers on the phone. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone and dunst: it shows and its buttons answer; Reply needs KDE).
+- The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the phone's song with its buttons in GNOME's panel; the rest is left).
 - The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
 - Orca reads the app's window. (where: linux) Half checked 2026-12-27 (GNOME 46, AT-SPI, what Orca reads from): every button, switch, box and list of the window is there with its name and state, and a press through it opens a page. Orca itself was not run.
 
