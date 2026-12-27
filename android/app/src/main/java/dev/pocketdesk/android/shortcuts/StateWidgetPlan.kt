@@ -37,9 +37,11 @@ object StateWidgetPlan {
     private fun percent(space: ComputerState.Space): Int = (space.fraction * 100).roundToInt()
 
     /** What the time line says. */
-    enum class When { Updated, StaleSince, NotAnswering, Asking }
+    enum class When { Updated, StaleSince, NotAnswering, Asking, NoComputer }
 
-    fun timeLine(readAt: Long?, failed: Boolean, asking: Boolean): When = when {
+    /** With no computer saved nothing is asked: a tap opens the app. */
+    fun timeLine(hasComputer: Boolean, readAt: Long?, failed: Boolean, asking: Boolean): When = when {
+        !hasComputer -> When.NoComputer
         asking -> When.Asking
         readAt != null && !failed -> When.Updated
         readAt != null -> When.StaleSince

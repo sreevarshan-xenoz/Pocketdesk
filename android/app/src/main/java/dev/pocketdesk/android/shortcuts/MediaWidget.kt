@@ -300,7 +300,7 @@ class MediaWidget : AppWidgetProvider() {
                         // A refusal with no words of its own says it was refused (I2 review).
                         R.drawable.ic_ll_warning to
                             (kept.line?.takeUnless { it.isBlank() } ?: context.getString(R.string.media_widget_refused))
-                    MediaWidgetPlan.Body.NoComputer -> R.drawable.ic_ll_desktop to context.getString(R.string.tile_no_computer)
+                    MediaWidgetPlan.Body.NoComputer -> R.drawable.ic_ll_desktop to context.getString(R.string.widget_open)
                     else -> R.drawable.ic_ll_refresh to context.getString(R.string.deck_loading)
                 }
                 views.setImageViewResource(R.id.widget_media_message_icon, icon)

@@ -46,12 +46,20 @@ class StateWidgetPlanTest {
 
     @Test
     fun theTimeLineSaysWhetherTheLastTryAnswered() {
-        assertEquals(StateWidgetPlan.When.Updated, StateWidgetPlan.timeLine(readAt = 5L, failed = false, asking = false))
-        assertEquals(StateWidgetPlan.When.StaleSince, StateWidgetPlan.timeLine(readAt = 5L, failed = true, asking = false))
-        assertEquals(StateWidgetPlan.When.NotAnswering, StateWidgetPlan.timeLine(readAt = null, failed = true, asking = false))
-        assertEquals(StateWidgetPlan.When.Asking, StateWidgetPlan.timeLine(readAt = null, failed = false, asking = false))
+        assertEquals(StateWidgetPlan.When.Updated, StateWidgetPlan.timeLine(true, readAt = 5L, failed = false, asking = false))
+        assertEquals(StateWidgetPlan.When.StaleSince, StateWidgetPlan.timeLine(true, readAt = 5L, failed = true, asking = false))
+        assertEquals(StateWidgetPlan.When.NotAnswering, StateWidgetPlan.timeLine(true, readAt = null, failed = true, asking = false))
+        assertEquals(StateWidgetPlan.When.Asking, StateWidgetPlan.timeLine(true, readAt = null, failed = false, asking = false))
         // While an ask runs the widget says so, over whatever it shows (G1 review).
-        assertEquals(StateWidgetPlan.When.Asking, StateWidgetPlan.timeLine(readAt = 5L, failed = true, asking = true))
+        assertEquals(StateWidgetPlan.When.Asking, StateWidgetPlan.timeLine(true, readAt = 5L, failed = true, asking = true))
+    }
+
+    /** With no computer saved it said "Asking the computer…" for good. */
+    @Test
+    fun withNoComputerItNeverSaysItAsks() {
+        for (readAt in listOf(null, 5L)) for (failed in listOf(false, true)) for (asking in listOf(false, true)) {
+            assertEquals(StateWidgetPlan.When.NoComputer, StateWidgetPlan.timeLine(false, readAt, failed, asking))
+        }
     }
 
     /** I2: bars once there is room for them, the one line below that. */

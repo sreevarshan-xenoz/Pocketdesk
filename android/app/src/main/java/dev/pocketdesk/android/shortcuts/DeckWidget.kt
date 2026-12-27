@@ -309,7 +309,7 @@ class DeckWidget : AppWidgetProvider() {
                 host?.let { HostStore.shownName(context, it.address) } ?: context.getString(R.string.tile_no_computer),
             )
             val line = asking?.takeIf { host != null } ?: kept.line ?: when {
-                host == null -> null
+                host == null -> context.getString(R.string.widget_open)
                 buttons == null -> context.getString(R.string.deck_loading)
                 buttons.isEmpty() -> context.getString(R.string.deck_none)
                 else -> null
