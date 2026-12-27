@@ -2,11 +2,11 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1597 open items.
+1599 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 206 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 207 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
 | Needs the owner's OK on this box: input reaching Windows, or its display settings | 213 |
 | A phone with a SIM | 42 |
@@ -14,7 +14,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
 | A Linux desktop (the Azure VM serves for some) | 277 |
-| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 114 |
+| Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 400 |
 
 ## Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input
@@ -418,6 +418,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
 - Show screen from the card's menu puts the phone's screen on the computer. (where: here)
 - TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
+- With two computers saved, the phone on its side shows their cards side by side; upright, one under the other. A computer added, renamed or removed leaves the list at its place. (where: here)
 
 **311. The phone's sheets and menus, tidied**
 
@@ -2719,6 +2720,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **308. The phone's Settings in pages**
 
 - On a TV the remote's arrows go down the topics and into a page. (where: other hardware)
+
+**309. Home's cards with shortcuts**
+
+- On a TV the remote's arrows reach every card and shortcut with two cards in a row. (where: other hardware)
 
 ## By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app
 

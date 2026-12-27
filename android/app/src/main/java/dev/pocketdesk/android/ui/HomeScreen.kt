@@ -28,8 +28,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
@@ -175,6 +178,9 @@ private fun tryPorts(change: FoundComputers.Moved, context: android.content.Cont
 
 /** Where the empty Home sends a phone with no computer yet: the newest release's downloads. */
 private const val DESKTOP_APP_URL = "https://github.com/sreevarshan-xenoz/Pocketdesk/releases/latest"
+
+/** The least a card is wide with another beside it: a small phone's whole width. */
+private val CARD_WIDTH = 320.dp
 
 /**
  * Landing screen: the saved-desktop card list. Tapping a card connects;
@@ -542,8 +548,13 @@ fun HomeScreen(
                 GetDesktopAppButton()
             }
         } else {
-            LazyColumn(
+            // Cards side by side where there is room (a tablet, a phone on its
+            // side, a TV); everything else takes the whole line.
+            val line: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(CARD_WIDTH),
                 modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 // The cards and the computers found on the network arrive once
@@ -552,13 +563,13 @@ fun HomeScreen(
                 // edge (S2, on the OPPO). This empty first item is that anchor
                 // while the list is at its start, so they show below it; a list
                 // scrolled down keeps its place.
-                item(key = "#top") {}
+                item(key = "#top", span = line) {}
                 // Only with a computer saved: the background features need
                 // one to send to (HomeCards).
                 // One system card at a time, Health first (UX1).
                 val card = HomeCards.shown(hosts.isNotEmpty(), showHealth, remindBackground)
                 if (card == HomeCards.Card.HEALTH) {
-                    item(key = "#health") {
+                    item(key = "#health", span = line) {
                         HealthCard(
                             problems = healthProblems.orEmpty(),
                             onFix = { HealthCheck.openFix(context, it) },
@@ -580,7 +591,7 @@ fun HomeScreen(
                     }
                 }
                 if (card == HomeCards.Card.BACKGROUND) {
-                    item(key = "#background") {
+                    item(key = "#background", span = line) {
                         BackgroundCard(
                             limit = backgroundLimit,
                             onAllow = { BackgroundRunning.openSettings(context, backgroundLimit) },
@@ -591,7 +602,7 @@ fun HomeScreen(
                 // UX1: a computer found on the network had hidden the first-run
                 // explainer, and with it where the computer's half comes from.
                 if (hosts.isEmpty()) {
-                    item(key = "#first-run") {
+                    item(key = "#first-run", span = line) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             FirstRunExplainer(centered = false)
                             GetDesktopAppButton()
@@ -599,12 +610,12 @@ fun HomeScreen(
                     }
                 }
                 if (network.unsaved.isNotEmpty()) {
-                    item { SectionLabel(stringResource(R.string.found_on_network)) }
+                    item(span = line) { SectionLabel(stringResource(R.string.found_on_network)) }
                     items(network.unsaved, key = { "found:${it.address}" }) { computer ->
                         FoundCard(computer, onConnect = { confirming = computer })
                     }
                     if (hosts.isNotEmpty()) {
-                        item { SectionLabel(stringResource(R.string.saved_computers)) }
+                        item(span = line) { SectionLabel(stringResource(R.string.saved_computers)) }
                     }
                 }
                 items(hosts, key = { it.address }) { host ->
@@ -668,7 +679,7 @@ fun HomeScreen(
                         onPairAgain = { pairingFor = host },
                     )
                 }
-                item {
+                item(span = line) {
                     // Wraps: a long label (Tamil's) takes a line of its own
                     // rather than breaking a word per line (U6).
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
