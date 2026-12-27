@@ -69,6 +69,10 @@ ksni = { version = "0.4", features = ["blocking"] }
 zbus = { version = "6.9", features = ["tokio"] }
 futures-lite = "2"
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time"] }
+# GNOME leaves a window's title bar to its app. eframe turns winit's defaults
+# off, and with them the drawn one: what is left has no title and bare
+# squares for buttons.
+winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
 
 [features]
 snapshots = ["dep:egui_kittest"]
