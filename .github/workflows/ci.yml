@@ -68,6 +68,11 @@ jobs:
             echo "zbus 5 is built with tokio"; exit 1
           fi
 
+      # .cargo/audit.toml ignores RUSTSEC-2026-0724 (zbus < 6.9) for
+      # AccessKit alone, so nothing else may bring an old zbus in.
+      - name: Only AccessKit uses an old zbus
+        run: python3 scripts/old_zbus.py
+
       # The test-harness feature turns a test binary's state and config to
       # throwaway folders; only test builds ([dev-dependencies]) may have it,
       # never what a release, a package or the Android bridge builds.
