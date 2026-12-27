@@ -1246,22 +1246,29 @@ fn open_hint(tool: &str, chains: &[String], open: &[Need], needs: &FirewallNeeds
             format!("Run {}.", quote(cmds))
         }
         "firewalld" => {
-            let mut args: Vec<String> = Vec::new();
+            // Ports and services each in a command of their own: firewalld 2
+            // refuses both in one.
+            let (mut ports, mut services) = (Vec::new(), Vec::new());
             if has(Need::Control) && !in_kde(needs.control_port) {
-                args.push(format!("--add-port={}/tcp", needs.control_port));
+                ports.push(format!("--add-port={}/tcp", needs.control_port));
             }
             if has(Need::Stream) && !in_kde(needs.stream_port) {
-                args.push(format!("--add-port={}/udp", needs.stream_port));
+                ports.push(format!("--add-port={}/udp", needs.stream_port));
             }
             if has(Need::Kde) {
-                args.push("--add-service=kdeconnect".into());
+                services.push("--add-service=kdeconnect".to_string());
             }
             if has(Need::Mdns) {
-                args.push("--add-service=mdns".into());
+                services.push("--add-service=mdns".to_string());
             }
+            let adds = [ports, services]
+                .into_iter()
+                .filter(|args| !args.is_empty())
+                .map(|args| format!("`sudo firewall-cmd --permanent {}`", args.join(" ")))
+                .collect::<Vec<_>>();
             format!(
-                "Run `sudo firewall-cmd --permanent {}` and then `sudo firewall-cmd --reload`.",
-                args.join(" ")
+                "Run {} and then `sudo firewall-cmd --reload`.",
+                adds.join(" and ")
             )
         }
         "iptables" => {
@@ -2226,6 +2233,15 @@ mod tests {
             f.hint.as_deref(),
             Some(
                 "Run `sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns` and then `sudo firewall-cmd --reload`."
+            )
+        );
+        // firewalld refuses ports and services in one command.
+        let shut = zone.replace("1716/tcp 4716/udp", "");
+        let fw = parse_firewalld("running", Some(&shut), 1716, 4716);
+        assert_eq!(
+            check_linux_firewall(&fw, &all).hint.as_deref(),
+            Some(
+                "Run `sudo firewall-cmd --permanent --add-port=4716/udp` and `sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns` and then `sudo firewall-cmd --reload`."
             )
         );
         let zone = zone.replace("services: ssh", "services: ssh kdeconnect mdns");

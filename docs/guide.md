@@ -472,7 +472,8 @@ The row's hint gives the exact command for the tool in use, for the ports it fou
 sudo ufw allow 1716/tcp && sudo ufw allow 4716/udp
 sudo ufw allow 1714:1764/tcp && sudo ufw allow 1714:1764/udp && sudo ufw allow 5353/udp
 # firewalld
-sudo firewall-cmd --permanent --add-port=1716/tcp --add-port=4716/udp --add-service=kdeconnect --add-service=mdns
+sudo firewall-cmd --permanent --add-port=1716/tcp --add-port=4716/udp
+sudo firewall-cmd --permanent --add-service=kdeconnect --add-service=mdns
 sudo firewall-cmd --reload
 # nftables (insert: above the stock rules' reject line); these last until a restart
 sudo nft 'insert rule inet filter input tcp dport 1714-1764 accept'
