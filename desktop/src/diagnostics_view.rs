@@ -6,7 +6,7 @@ use std::thread::JoinHandle;
 
 use eframe::egui;
 use pocketdesk_core::local::config::Config;
-use pocketdesk_core::local::diagnostics::{self, Finding, Report, Status};
+use pocketdesk_core::local::diagnostics::{self, Finding, LastSession, Report, Status};
 use pocketdesk_core::local::shared_input::LatencyReport;
 
 #[derive(Default)]
@@ -114,24 +114,25 @@ impl DiagnosticsView {
         };
         ui.add_space(8.0);
         // A block per finding, wrapping at a narrow width (I3).
-        for finding in &report.findings {
-            finding_row(ui, finding);
-            ui.add_space(6.0);
-        }
+        crate::theme::card(ui, |ui| {
+            for (i, finding) in report.findings.iter().enumerate() {
+                if i > 0 {
+                    crate::widgets::thin_line(ui);
+                }
+                finding_row(ui, finding);
+            }
+        });
         ui.add_space(10.0);
         crate::theme::section(ui, "Last session");
-        match &report.last_session {
+        crate::theme::card(ui, |ui| match &report.last_session {
             None => {
                 ui.label("None recorded yet.");
             }
             Some(s) => {
+                ui.label(session_line(s, now_unix()));
                 ui.label(format!(
-                    "{}, {} s, {}{}; encoder: {}",
-                    crate::words::ago(now_unix(), s.unix_secs),
-                    s.duration_secs,
-                    s.outcome.replace('_', " "),
-                    if s.ever_relayed { " (relayed)" } else { "" },
-                    s.encoder.as_deref().unwrap_or("not recorded"),
+                    "Encoder: {}",
+                    s.encoder.as_deref().unwrap_or("not recorded")
                 ));
                 for (name, tail) in [
                     ("End to end", s.e2e),
@@ -146,35 +147,40 @@ impl DiagnosticsView {
                     }
                 }
             }
-        }
+        });
         // Only once one was measured: most owners never run the test.
         if let Some(latency) = &self.latency {
             ui.add_space(10.0);
             crate::theme::section(ui, "Keyboard and mouse to another computer");
-            for line in latency_lines(latency, now_unix()) {
-                ui.label(line);
-            }
+            crate::theme::card(ui, |ui| {
+                for line in latency_lines(latency, now_unix()) {
+                    ui.label(line);
+                }
+            });
         }
         ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if ui.button("Copy debug report").clicked() {
-                let text = diagnostics::report_text(
-                    report,
-                    env!("CARGO_PKG_VERSION"),
-                    std::env::consts::OS,
-                    self.ran_at,
-                );
-                ui.ctx().copy_text(text);
-                self.copied = Some(std::time::Instant::now());
-            }
-            crate::notice::copied(ui, &mut self.copied);
-        });
-        ui.label(
+        crate::theme::section(ui, "Debug report");
+        crate::theme::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                if ui.button("Copy debug report").clicked() {
+                    let text = diagnostics::report_text(
+                        report,
+                        env!("CARGO_PKG_VERSION"),
+                        std::env::consts::OS,
+                        self.ran_at,
+                    );
+                    ui.ctx().copy_text(text);
+                    self.copied = Some(std::time::Instant::now());
+                }
+                crate::notice::copied(ui, &mut self.copied);
+            });
+            ui.label(
             egui::RichText::new(
                 "For an issue. It includes this computer's addresses (local, and any public or Tailscale ones), but no PINs, keys or file names.",
             )
             .color(crate::theme::muted(ui)),
         );
+        });
     }
 }
 
@@ -182,6 +188,23 @@ impl DiagnosticsView {
 pub const NOT_RUN: &str = "No checks run yet";
 pub const DID_NOT_FINISH: &str = "The checks did not finish";
 pub const CHECKING: &str = "Running the checks";
+
+/// The last session, in the words Sessions has for it: when, how long and
+/// which way; and that a relay carried part of one that is not said to.
+fn session_line(s: &LastSession, now: u64) -> String {
+    let mut line = vec![crate::words::ago(now, s.unix_secs)];
+    if s.duration_secs > 0 {
+        line.push(format!(
+            "for {}",
+            crate::app::human_duration(s.duration_secs)
+        ));
+    }
+    line.push(crate::model::session_how(&s.outcome).to_string());
+    if s.ever_relayed && s.outcome != "wan_relayed" {
+        line.push("a relay carried part of it".to_string());
+    }
+    line.join(" · ")
+}
 
 /// The last measured latency, in words: when, then each share, in
 /// milliseconds.
@@ -695,5 +718,36 @@ mod tests {
                 super::now_unix()
             )
         );
+    }
+
+    #[test]
+    fn the_last_session_reads_as_sessions_says_it() {
+        let session = |outcome: &str, duration_secs, ever_relayed| super::LastSession {
+            unix_secs: 1_000,
+            outcome: outcome.into(),
+            duration_secs,
+            ever_relayed,
+            encoder: None,
+            device: None,
+            e2e: None,
+            encode: None,
+            rtt: None,
+        };
+        for (session, line) in [
+            (
+                session("lan_direct", 312, false),
+                "1 h ago · for 5m 12s · on this network",
+            ),
+            (
+                session("failed", 0, true),
+                "1 h ago · failed · a relay carried part of it",
+            ),
+            (
+                session("wan_relayed", 0, true),
+                "1 h ago · over the internet, through a relay",
+            ),
+        ] {
+            assert_eq!(super::session_line(&session, 4_600), line);
+        }
     }
 }

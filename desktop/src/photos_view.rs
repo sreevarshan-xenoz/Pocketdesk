@@ -225,9 +225,14 @@ impl PhotosView {
 
     /// The photos part of the Phone page, for `phone`.
     pub fn show(&mut self, ui: &mut egui::Ui, state_dir: &Path, phone: &str, now_unix: u64) {
-        self.refresh(state_dir);
         ui.add_space(12.0);
-        ui.strong("Recent photos");
+        crate::theme::section(ui, "Recent photos");
+        crate::theme::card(ui, |ui| self.photos(ui, state_dir, phone, now_unix));
+    }
+
+    /// The card's content: its buttons, and the photos the phone last named.
+    fn photos(&mut self, ui: &mut egui::Ui, state_dir: &Path, phone: &str, now_unix: u64) {
+        self.refresh(state_dir);
         let kept = self.kept.get(phone).cloned();
         if let Some((asking, asked)) = self.waiting.clone()
             && asking == phone
@@ -318,90 +323,107 @@ impl PhotosView {
             });
         }
         let mut action = None;
-        ui.horizontal_wrapped(|ui| {
-            for photo in &kept.photos {
-                ui.vertical(|ui| {
-                    ui.set_width(TILE);
-                    let key = (phone.to_string(), photo.id);
-                    let texture = self
-                        .textures
-                        .entry(key)
-                        .or_insert_with(|| {
-                            thumbnail(ui.ctx(), state_dir, phone, photo.id, photo.thumb)
-                        })
-                        .clone();
-                    match texture {
-                        Some(texture) => {
-                            ui.add(
-                                egui::Image::new(&texture)
-                                    .fit_to_exact_size(egui::vec2(TILE, TILE))
-                                    // Its name for a screen reader (E5).
-                                    .alt_text(&photo.name),
-                            )
-                            .on_hover_text(&photo.name);
-                        }
-                        None => {
-                            ui.add_sized(
-                                [TILE, TILE],
-                                egui::Label::new(
-                                    RichText::new("No preview").color(crate::theme::muted(ui)),
-                                ),
-                            );
-                        }
-                    }
-                    ui.horizontal(|ui| {
-                        // T4: chosen to save with others.
-                        let mark = (phone.to_string(), photo.id);
-                        let mut on = self.chosen.contains(&mark);
-                        let room =
-                            self.chosen.iter().filter(|(p, _)| p == phone).count() < MAX_CHOSEN;
-                        let choose = ui
-                            .add_enabled(on || room, egui::Checkbox::new(&mut on, ""))
-                            .on_disabled_hover_text(format!(
-                                "At most {MAX_CHOSEN} at once: save these first."
-                            ));
-                        let label = format!("Choose {}", photo.name);
-                        choose.widget_info(|| {
-                            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &label)
-                        });
-                        if choose.changed() {
-                            if on {
-                                self.chosen.insert(mark);
-                            } else {
-                                self.chosen.remove(&mark);
+        for row in kept.photos.chunks(columns(ui)) {
+            ui.horizontal_top(|ui| {
+                for photo in row {
+                    ui.vertical(|ui| {
+                        ui.set_width(CELL);
+                        let key = (phone.to_string(), photo.id);
+                        let texture = self
+                            .textures
+                            .entry(key)
+                            .or_insert_with(|| {
+                                thumbnail(ui.ctx(), state_dir, phone, photo.id, photo.thumb)
+                            })
+                            .clone();
+                        match texture {
+                            Some(texture) => {
+                                ui.add_sized(
+                                    [CELL, TILE],
+                                    egui::Image::new(&texture)
+                                        .fit_to_exact_size(egui::vec2(CELL, TILE))
+                                        // Its name for a screen reader (E5).
+                                        .alt_text(&photo.name),
+                                )
+                                .on_hover_text(&photo.name);
+                            }
+                            None => {
+                                ui.add_sized(
+                                    [CELL, TILE],
+                                    egui::Label::new(
+                                        RichText::new("No preview").color(crate::theme::muted(ui)),
+                                    ),
+                                );
                             }
                         }
-                        let text = caption(photo.video, &taken_text(photo.taken, now_unix));
-                        ui.label(RichText::new(text).small().color(crate::theme::muted(ui)))
-                            .on_hover_text(&photo.name);
-                    });
-                    ui.horizontal(|ui| {
-                        // Each says which photo to a screen reader (E5):
-                        // a page of "Save" said nothing of which.
-                        let named = |response: egui::Response, what: &str| {
-                            let label = format!("{what} {}", photo.name);
-                            response.widget_info(|| {
-                                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label)
+                        ui.horizontal(|ui| {
+                            // T4: chosen to save with others.
+                            let mark = (phone.to_string(), photo.id);
+                            let mut on = self.chosen.contains(&mark);
+                            let room =
+                                self.chosen.iter().filter(|(p, _)| p == phone).count() < MAX_CHOSEN;
+                            let choose = ui
+                                .add_enabled(on || room, egui::Checkbox::new(&mut on, ""))
+                                .on_disabled_hover_text(format!(
+                                    "At most {MAX_CHOSEN} at once: save these first."
+                                ));
+                            let label = format!("Choose {}", photo.name);
+                            choose.widget_info(|| {
+                                egui::WidgetInfo::selected(
+                                    egui::WidgetType::Checkbox,
+                                    true,
+                                    on,
+                                    &label,
+                                )
                             });
-                            response
-                        };
-                        if named(ui.small_button("Save"), "Save").clicked() {
-                            action = Some((photo.id, photo.name.clone(), photo.size, Then::Save));
-                        }
-                        if openable(&photo.name) && named(ui.small_button("Open"), "Open").clicked()
-                        {
-                            action = Some((photo.id, photo.name.clone(), photo.size, Then::Open));
-                        }
-                        if (copyable(&photo.name) || copied_by_phone(&photo.name))
-                            && !photo.video
-                            && named(ui.small_button("Copy"), "Copy").clicked()
-                        {
-                            action = Some((photo.id, photo.name.clone(), photo.size, Then::Copy));
-                        }
+                            if choose.changed() {
+                                if on {
+                                    self.chosen.insert(mark);
+                                } else {
+                                    self.chosen.remove(&mark);
+                                }
+                            }
+                            let text = caption(photo.video, &taken_text(photo.taken, now_unix));
+                            ui.label(RichText::new(text).small().color(crate::theme::muted(ui)))
+                                .on_hover_text(&photo.name);
+                        });
+                        ui.horizontal(|ui| {
+                            // Each says which photo to a screen reader (E5):
+                            // a page of "Save" said nothing of which.
+                            let named = |response: egui::Response, what: &str| {
+                                let label = format!("{what} {}", photo.name);
+                                response.widget_info(|| {
+                                    egui::WidgetInfo::labeled(
+                                        egui::WidgetType::Button,
+                                        true,
+                                        &label,
+                                    )
+                                });
+                                response
+                            };
+                            if named(ui.small_button("Save"), "Save").clicked() {
+                                action =
+                                    Some((photo.id, photo.name.clone(), photo.size, Then::Save));
+                            }
+                            if openable(&photo.name)
+                                && named(ui.small_button("Open"), "Open").clicked()
+                            {
+                                action =
+                                    Some((photo.id, photo.name.clone(), photo.size, Then::Open));
+                            }
+                            if (copyable(&photo.name) || copied_by_phone(&photo.name))
+                                && !photo.video
+                                && named(ui.small_button("Copy"), "Copy").clicked()
+                            {
+                                action =
+                                    Some((photo.id, photo.name.clone(), photo.size, Then::Copy));
+                            }
+                        });
                     });
-                });
-            }
-        });
+                }
+            });
+            ui.add_space(6.0);
+        }
         // T4: the next page, older than the last one shown.
         if let Some(before) = kept.next_before() {
             ui.horizontal(|ui| {
@@ -535,6 +557,15 @@ impl PhotosView {
             }
         }
     }
+}
+
+/// A photo's place in the grid: as wide as its three buttons.
+const CELL: f32 = 168.0;
+
+/// How many photos stand beside each other in the width there is.
+fn columns(ui: &egui::Ui) -> usize {
+    let gap = ui.spacing().item_spacing.x;
+    (((ui.available_width() + gap) / (CELL + gap)) as usize).max(1)
 }
 
 /// A photo's thumbnail as a texture, if it was kept and reads as a picture.
@@ -742,6 +773,46 @@ mod tests {
             asked.contains(&Ask::ListBefore(2)),
             "older than the last shown: {asked:?}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Every photo is inside the page, on as many lines as that takes.
+    #[test]
+    fn the_grid_keeps_every_photo_inside_the_page() {
+        use egui_kittest::kittest::Queryable;
+        use pocketdesk_core::protocol::phone_photos::{Photo, Photos};
+        let dir = std::env::temp_dir().join(format!("pd-photos-grid-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let photos = (1..=7)
+            .map(|id| Photo {
+                id,
+                name: format!("IMG_{id}.jpg"),
+                taken: 0,
+                size: 10,
+                thumb: String::new(),
+                video: false,
+            })
+            .collect();
+        let answer = Photos {
+            photos,
+            ..Default::default()
+        };
+        store::keep(&dir, "phone-a", answer, 100, &|_| true).unwrap();
+        for width in [200.0, 420.0, 760.0] {
+            let state = dir.clone();
+            let mut harness = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(width, 2000.0))
+                .build_ui_state(
+                    move |ui, view: &mut PhotosView| view.show(ui, &state, "phone-a", 100),
+                    PhotosView::default(),
+                );
+            harness.run_steps(3);
+            for id in 1..=7 {
+                let copy = harness.get_by_label(&format!("Copy IMG_{id}.jpg")).rect();
+                assert!(copy.right() <= width, "photo {id} at {width}: {copy:?}");
+            }
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

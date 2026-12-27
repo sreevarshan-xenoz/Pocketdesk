@@ -77,6 +77,10 @@ pub fn title(address: &str, name: Option<&str>) -> String {
 /// The height kept under an open conversation's texts for the reply's box,
 /// its button and the card's edge.
 const REPLY_ROOM: f32 = 110.0;
+/// The height of the reply's box with its two lines, within [`REPLY_ROOM`];
+/// and the most it takes for a longer draft.
+const REPLY_BOX: f32 = 46.0;
+const REPLY_BOX_MOST: f32 = 140.0;
 /// The least height the texts have.
 const LEAST_TEXTS: f32 = 60.0;
 
@@ -376,7 +380,13 @@ impl MessagesView {
                     );
                     // The texts take what the window has left over the
                     // reply, which stays in sight.
-                    let texts = (pane.available_height() - REPLY_ROOM).max(LEAST_TEXTS);
+                    // A long draft takes from them down to their least, and
+                    // scrolls in its box from there.
+                    let room = pane.available_height() - REPLY_ROOM;
+                    let most = (REPLY_BOX + room - LEAST_TEXTS).clamp(REPLY_BOX, REPLY_BOX_MOST);
+                    let tall = egui::Id::new("reply-height");
+                    let was: f32 = pane.data(|d| d.get_temp(tall)).unwrap_or(REPLY_BOX);
+                    let texts = (room - (was.min(most) - REPLY_BOX).max(0.0)).max(LEAST_TEXTS);
                     egui::ScrollArea::vertical()
                         .id_salt("thread")
                         .max_height(texts)
@@ -394,12 +404,24 @@ impl MessagesView {
                             }
                         });
                     pane.add_space(6.0);
-                    let reply_box = pane.add(
-                        crate::widgets::lines(self.drafts.of(&key))
-                            .desired_rows(2)
-                            .return_key(Some(crate::keys::NEW_LINE))
-                            .hint_text("Reply (Enter sends, Shift+Enter starts a new line)"),
-                    );
+                    let reply = egui::ScrollArea::vertical()
+                        .id_salt("reply")
+                        .max_height(most)
+                        .min_scrolled_height(0.0)
+                        .show(pane, |ui| {
+                            ui.add(
+                                crate::widgets::lines(self.drafts.of(&key))
+                                    .desired_rows(2)
+                                    .return_key(Some(crate::keys::NEW_LINE))
+                                    .hint_text("Reply (Enter sends, Shift+Enter starts a new line)"),
+                            )
+                        });
+                    let reply_box = reply.inner;
+                    let now = reply.inner_rect.height();
+                    if (now - was).abs() > 0.5 {
+                        pane.data_mut(|d| d.insert_temp(tall, now));
+                        pane.ctx().request_discard("the reply's box has a new height");
+                    }
                     // Enter sends, as in a chat; Shift+Enter is a new line (I3).
                     let sent_by_key = crate::keys::enter_in(pane, &reply_box)
                         && !self.drafts.of(&key).trim().is_empty();

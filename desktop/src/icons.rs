@@ -241,6 +241,12 @@ pub fn page_row(
     row.response
 }
 
+/// An icon in the muted colour, before a name in a list.
+pub fn small(ui: &mut egui::Ui, icon: Icon) {
+    let (rect, _) = ui.allocate_exact_size(vec2(SIZE, SIZE), egui::Sense::hover());
+    paint(ui.painter(), icon, rect, crate::theme::muted(ui));
+}
+
 /// An icon on a round plate, at the head of a device's card.
 pub fn plate(ui: &mut egui::Ui, icon: Icon, side: f32) {
     let (rect, _) = ui.allocate_exact_size(vec2(side, side), egui::Sense::hover());

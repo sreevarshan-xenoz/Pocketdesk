@@ -4211,7 +4211,7 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] Files from Home: a folder opens, a file downloads whole to Downloads, and there is no "Download this folder"; in a session there is. (where: here)
 - [ ] Show screen from the card's menu puts the phone's screen on the computer. (where: here)
 - [ ] TalkBack reads each shortcut as a button by its name, and the largest text leaves every name readable. (where: here)
-- [ ] With two computers saved, the phone on its side shows their cards side by side; upright, one under the other. A computer added, renamed or removed leaves the list at its place. (where: here)
+- [ ] With two computers saved, a phone on its side with 680 dp or more across shows their cards side by side; narrower, or upright, one under the other. A computer added, renamed or removed leaves the list at its place. (where: here)
 - [ ] On a TV the remote's arrows reach every card and shortcut with two cards in a row. (where: other hardware)
 
 ## 310. The computer app's new look
@@ -4221,6 +4221,7 @@ An Android TV or Google TV device whose Android is 64-bit (`adb shell getprop ro
 - [ ] In Settings, a switch turns over by a click on its name, on its words and by Space, and a screen reader says its words with on or off. (where: owner)
 - [ ] With a phone linked, its card on the Overview has Send file… and Ring at the right, and each still works; a permission switched off on Devices reaches the phone. (where: owner)
 - [ ] Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
+- [ ] Phone files with a phone linked and "Recent photos on the computer" on: every photo of the page can be seen and saved, in the window as it first opens and in the smallest. (where: owner)
 
 ## 311. The phone's sheets and menus, tidied
 

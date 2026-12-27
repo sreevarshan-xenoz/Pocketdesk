@@ -1095,6 +1095,18 @@ pub fn recent_who(recent: &RecentSession, devices: &[Device]) -> String {
     }
 }
 
+/// How a session went, in the words of the pages, from its record's outcome.
+pub fn session_how(outcome: &str) -> &'static str {
+    match outcome {
+        "lan_direct" => "on this network",
+        "wan_punched" => "over the internet, direct",
+        "wan_relayed" => "over the internet, through a relay",
+        "rejected" => "refused",
+        "failed" => "failed",
+        _ => "connected",
+    }
+}
+
 /// The newest `n` sessions in the session log's `lines`, newest first
 /// (J3). Lines that are not records, a cut first line among them, are
 /// skipped.
@@ -1111,14 +1123,7 @@ pub fn recent_sessions(lines: &str, n: usize) -> Vec<RecentSession> {
                     .map(str::to_string),
                 ended_unix: record.get("unix_secs")?.as_u64()?,
                 duration_secs: record.get("duration_secs").and_then(|v| v.as_u64()),
-                how: match outcome {
-                    "lan_direct" => "on this network",
-                    "wan_punched" => "over the internet, direct",
-                    "wan_relayed" => "over the internet, through a relay",
-                    "rejected" => "refused",
-                    "failed" => "failed",
-                    _ => "connected",
-                },
+                how: session_how(outcome),
                 refused: outcome == "rejected",
                 times: 1,
                 e2e_ms: record
