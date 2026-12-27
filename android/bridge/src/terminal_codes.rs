@@ -17,7 +17,8 @@ enum At {
     Escape(Vec<u8>),
     /// In a `CSI`, with what came after the `[`.
     Csi(Vec<u8>),
-    /// In a title or another string, until its end; whether an ESC came.
+    /// In a title or another string, until its end; whether BEL ends it,
+    /// as it does a title only.
     Words(bool),
 }
 
@@ -30,8 +31,10 @@ pub(crate) struct Codes {
     /// Whether G0 and G1 are the line-drawing set, and whether G1 is in use.
     lines: [bool; 2],
     shifted: bool,
-    /// Both of those at the last `ESC 7`.
-    saved: ([bool; 2], bool),
+    /// Both of those at the last `ESC 7`, on the usual screen and on the
+    /// alternate one, and whether that one is shown.
+    saved: [([bool; 2], bool); 2],
+    alternate: bool,
 }
 
 /// The line-drawing set's character for `b`.
@@ -64,11 +67,17 @@ impl Codes {
                 At::Text => self.text(b, &mut out),
                 At::Escape(since) => self.escape(since, b, &mut out),
                 At::Csi(params) => self.csi(params, b, &mut out, parser),
-                At::Words(escaped) => {
+                // Any ESC ends one, `ESC \` or another code's; that code
+                // may not be passed on, so the end is said here.
+                At::Words(_) if b == 0x1b => {
+                    out.extend(b"\x1b\\");
+                    self.at = At::Escape(Vec::new());
+                }
+                At::Words(bell) => {
                     out.push(b);
-                    // BEL or `ESC \` ends one, CAN and SUB break it off.
-                    if !(matches!(b, 0x07 | 0x18 | 0x1a) || escaped && b == b'\\') {
-                        self.at = At::Words(b == 0x1b);
+                    // CAN and SUB break it off.
+                    if !(matches!(b, 0x18 | 0x1a) || bell && b == 0x07) {
+                        self.at = At::Words(bell);
                     }
                 }
             }
@@ -79,8 +88,6 @@ impl Codes {
     fn text(&mut self, b: u8, out: &mut Vec<u8>) {
         match b {
             0x1b => self.at = At::Escape(Vec::new()),
-            0x0e => self.shifted = true,
-            0x0f => self.shifted = false,
             0x20..=0x7e => {
                 self.last.clear();
                 match line(b).filter(|_| self.lines[usize::from(self.shifted)]) {
@@ -100,7 +107,42 @@ impl Codes {
                 self.last = vec![b];
                 out.push(b);
             }
+            _ => self.control(b, out),
+        }
+    }
+
+    fn control(&mut self, b: u8, out: &mut Vec<u8>) {
+        match b {
+            0x0e => self.shifted = true,
+            0x0f => self.shifted = false,
             _ => out.push(b),
+        }
+    }
+
+    fn save(&mut self) {
+        self.saved[usize::from(self.alternate)] = (self.lines, self.shifted);
+    }
+
+    fn restore(&mut self) {
+        (self.lines, self.shifted) = self.saved[usize::from(self.alternate)];
+    }
+
+    /// The modes `params` names, turned on or off: 47 shows the alternate
+    /// screen, and 1049 keeps the cursor with it.
+    fn modes(&mut self, params: &[u8], on: bool) {
+        for mode in params.split(|b| *b == b';') {
+            match mode {
+                b"47" => self.alternate = on,
+                b"1049" if on => {
+                    self.save();
+                    self.alternate = true;
+                }
+                b"1049" => {
+                    self.alternate = false;
+                    self.restore();
+                }
+                _ => {}
+            }
         }
     }
 
@@ -111,6 +153,12 @@ impl Codes {
                 return;
             }
             (_, 0x18 | 0x1a) => return,
+            // One in the middle of a code is done as if before it.
+            (_, 0x00..=0x1f) => {
+                self.control(b, out);
+                self.at = At::Escape(since);
+                return;
+            }
             (None, b'[') => {
                 self.at = At::Csi(Vec::new());
                 return;
@@ -125,9 +173,11 @@ impl Codes {
                 self.lines[usize::from(*set == b')')] = b == b'0';
                 return;
             }
-            (None, b']' | b'P' | b'X' | b'^' | b'_') => self.at = At::Words(false),
-            (None, b'7') => self.saved = (self.lines, self.shifted),
-            (None, b'8') => (self.lines, self.shifted) = self.saved,
+            // The end of a string, said when its ESC came.
+            (None, b'\\') => return,
+            (None, b']' | b'P' | b'X' | b'^' | b'_') => self.at = At::Words(b == b']'),
+            (None, b'7') => self.save(),
+            (None, b'8') => self.restore(),
             (None, b'c') => *self = Self::default(),
             _ => {}
         }
@@ -154,9 +204,8 @@ impl Codes {
                 self.at = At::Csi(params);
                 return;
             }
-            // One in the middle of a code is done as if before it.
             0x00..=0x1f => {
-                out.push(b);
+                self.control(b, out);
                 self.at = At::Csi(params);
                 return;
             }
@@ -191,6 +240,9 @@ impl Codes {
             (b's', Some(_)) if params.is_empty() => out.extend(b"\x1b7"),
             (b'u', Some(_)) if params.is_empty() => out.extend(b"\x1b8"),
             _ => {
+                if let (b'h' | b'l', Some(modes)) = (b, params.strip_prefix(b"?")) {
+                    self.modes(modes, b == b'h');
+                }
                 out.extend(b"\x1b[");
                 out.extend(params);
                 out.push(b);
@@ -246,6 +298,24 @@ mod tests {
         assert_eq!(line(b'^'), None);
     }
 
+    /// A program that leaves the alternate screen with the line-drawing set
+    /// on does not leave it to the shell.
+    #[test]
+    fn the_shells_letters_come_back_with_its_screen() {
+        assert_eq!(rows("a\x1b[?1049h\x1b(0q\x1b[?1049lq"), ["aq"]);
+        assert_eq!(rows("a\x1b[?25;1049h\x1b(0q\x1b[?1049;25lq"), ["aq"]);
+        // What is kept on the other screen is that screen's own.
+        assert_eq!(rows("a\x1b[?1049h\x1b(0\x1b7\x1b[?1049lq"), ["aq"]);
+        assert_eq!(rows("\x1b(0\x1b[?1049h\x1b(B\x1b7\x1b[?1049lq"), ["─"]);
+    }
+
+    #[test]
+    fn a_control_in_the_middle_of_a_code_is_done_first() {
+        assert_eq!(rows("abc\x1b(\r0q"), ["─bc"]);
+        assert_eq!(rows("\x1b)0\x1b[\x0e0mq"), ["─"]);
+        assert_eq!(rows("ab\x1b\r[1Cx"), ["ax"]);
+    }
+
     #[test]
     fn the_cursor_moves_by_tabs_and_columns() {
         assert_eq!(rows("0123456789\x1b[Zx"), ["01234567x9"]);
@@ -263,6 +333,11 @@ mod tests {
         assert_eq!(rows("\x1b[?25la\x1b[2 qb"), ["ab"]);
         assert_eq!(rows("\x1b]0;x\x1b[3b\x07a"), ["a"]);
         assert_eq!(rows("\x1b]0;x\x1b\\b"), ["b"]);
+        // A string that another code breaks off, passed on or not.
+        assert_eq!(rows("\x1b]0;x\x1b[31ma\x1b[3b"), ["aaaa"]);
+        assert_eq!(rows("\x1b]0;x\x1b(0q"), ["─"]);
+        // BEL ends a title, not a string of another kind.
+        assert_eq!(rows("\x1b)0\x1b_a\x07\x0e\x1b\\q"), ["q"]);
         assert_eq!(rows("\x1b[3\x18a"), ["a"]);
         assert_eq!(rows("\x1b[1;2Hnaïve"), [" naïve"]);
     }
