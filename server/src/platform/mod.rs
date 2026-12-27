@@ -168,17 +168,85 @@ pub fn force_stop(pid: u32) -> std::io::Result<bool> {
 
 /// Wait at most `within` for process `pid` to end; `true` once it has.
 /// A stopped server's PID file goes as its loop ends, a moment before the
-/// process does, and on Windows only then is its executable free to delete
-/// (the uninstaller does next). Elsewhere the PID file answers alone.
+/// process does, and only then are its ports and (on Windows) its
+/// executable free. Elsewhere than on the two the PID file answers
+/// alone.
 pub fn wait_for_exit(pid: u32, within: std::time::Duration) -> bool {
     #[cfg(windows)]
     {
         windows::wait_for_exit(pid, within)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        wait_for_exit_linux(pid, within)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (pid, within);
         true
+    }
+}
+
+/// Through a pidfd, which tells once every thread of the process has ended
+/// (a parent that has not read its end yet does not matter). A kernel
+/// without them (before 5.3) leaves the answer to the PID file, as before.
+#[cfg(target_os = "linux")]
+fn wait_for_exit_linux(pid: u32, within: std::time::Duration) -> bool {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return true;
+    };
+    // SAFETY: pidfd_open takes a pid and flags, and returns a new
+    // descriptor or -1.
+    let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+    let Ok(fd) = i32::try_from(fd) else {
+        return true;
+    };
+    if fd < 0 {
+        // No such process: gone already.
+        return true;
+    }
+    // SAFETY: `fd` was just made and nothing else holds it.
+    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    let deadline = std::time::Instant::now() + within;
+    loop {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        let mut asked = libc::pollfd {
+            fd: fd.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let millis = i32::try_from(left.as_millis()).unwrap_or(i32::MAX);
+        // SAFETY: one pollfd, alive for the call.
+        match unsafe { libc::poll(&mut asked, 1, millis) } {
+            0 => return false,
+            n if n > 0 => return true,
+            _ if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted => {}
+            _ => return true,
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod exit_tests {
+    use super::wait_for_exit;
+    use std::time::Duration;
+
+    #[test]
+    fn a_running_process_is_waited_for_and_an_ended_one_is_gone() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("60")
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let running = wait_for_exit(pid, Duration::from_millis(50));
+        child.kill().unwrap();
+        // Not waited on by its parent yet, and gone all the same.
+        let ended = wait_for_exit(pid, Duration::from_secs(10));
+        child.wait().unwrap();
+        assert!(!running, "a running process was said to be gone");
+        assert!(ended, "an ended process was not seen");
+        assert!(wait_for_exit(pid, Duration::ZERO), "no such process");
     }
 }
 
