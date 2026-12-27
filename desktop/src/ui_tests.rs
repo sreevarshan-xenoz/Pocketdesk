@@ -2659,6 +2659,44 @@ fn a_new_text_fits_the_smallest_window() {
     }
 }
 
+/// At the smallest window a long conversation leaves its reply in sight: the
+/// texts were up to 320 px tall whatever the window, over a page that does
+/// not scroll.
+#[test]
+fn a_reply_stays_in_sight_in_the_smallest_window() {
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    for i in 0..30 {
+        pocketdesk_core::local::sms::record(
+            fixture.state(),
+            pocketdesk_core::local::sms::Message {
+                device_id: PHONE.to_string(),
+                address: "+15550100100".to_string(),
+                body: format!("text {i} of a long conversation"),
+                at_unix: i,
+                direction: pocketdesk_core::local::sms::Direction::Received,
+                reply: None,
+                name: None,
+            },
+            100,
+        )
+        .expect("text");
+    }
+    let smallest = egui::vec2(640.0, 440.0);
+    let state = fixture.state().to_path_buf();
+    let mut app = Harness::builder()
+        .with_size(smallest)
+        .build_eframe(move |cc| {
+            crate::theme::install(&cc.egui_ctx);
+            PocketdeskApp::new(state, None, Some(Tab::Messages))
+        });
+    app.run_steps(3);
+    app.get_by_label_contains("+15550100100").click();
+    app.run_steps(4);
+    let send = app.get_by_label("Send reply").rect();
+    assert!(send.bottom() <= smallest.y, "{send:?} inside {smallest:?}");
+}
+
 /// At the smallest window what a file goes to stays on its card: a device
 /// of a long name held the whole page past the right edge.
 #[test]

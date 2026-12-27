@@ -74,6 +74,12 @@ pub fn title(address: &str, name: Option<&str>) -> String {
     }
 }
 
+/// The height kept under an open conversation's texts for the reply's box,
+/// its button and the card's edge.
+const REPLY_ROOM: f32 = 110.0;
+/// The least height the texts have.
+const LEAST_TEXTS: f32 = 60.0;
+
 /// The most of a conversation's last text its row shows.
 const PREVIEW_CHARS: usize = 40;
 
@@ -324,9 +330,12 @@ impl MessagesView {
                         ))
                         .color(muted),
                     );
+                    // The texts take what the window has left over the
+                    // reply, which stays in sight.
+                    let texts = (pane.available_height() - REPLY_ROOM).max(LEAST_TEXTS);
                     egui::ScrollArea::vertical()
                         .id_salt("thread")
-                        .max_height(320.0)
+                        .max_height(texts)
                         .stick_to_bottom(true)
                         .show(pane, |ui| {
                             for row in thread(&self.messages, &self.pending, &device, &address) {
