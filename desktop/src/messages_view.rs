@@ -74,6 +74,20 @@ pub fn title(address: &str, name: Option<&str>) -> String {
     }
 }
 
+/// The most of a conversation's last text its row shows.
+const PREVIEW_CHARS: usize = 40;
+
+/// A conversation's last text in its row: on one line, and with "…" where
+/// it is cut.
+fn preview(body: &str) -> String {
+    let line = body.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= PREVIEW_CHARS {
+        return line;
+    }
+    let cut: String = line.chars().take(PREVIEW_CHARS).collect();
+    format!("{}\u{2026}", cut.trim_end())
+}
+
 /// A reply's state, as the tab says it.
 pub fn status_text(state: &ReplyState) -> String {
     match state {
@@ -227,13 +241,15 @@ impl MessagesView {
                     );
                 }
             }
-            egui::ScrollArea::vertical()
-                .id_salt("conversations")
-                .show(list, |ui| {
+            let mut conversation_list = |ui: &mut egui::Ui| {
+                egui::ScrollArea::vertical().id_salt("conversations").show(ui, |ui| {
                     for c in &conversations {
                         let key = (c.device_id.clone(), c.address.clone());
-                        let preview: String = c.last_body.chars().take(40).collect();
-                        let label = format!("{}\n{preview}", title(&c.address, c.name.as_deref()));
+                        let label = format!(
+                            "{}\n{}",
+                            title(&c.address, c.name.as_deref()),
+                            preview(&c.last_body)
+                        );
                         if ui
                             .selectable_label(self.selected.as_ref() == Some(&key), label)
                             .clicked()
@@ -242,6 +258,10 @@ impl MessagesView {
                         }
                     }
                 });
+            };
+            if !conversations.is_empty() {
+                crate::theme::card(list, &mut conversation_list);
+            }
 
             let pane = &mut columns[1];
             match self.selected.clone() {
@@ -251,6 +271,7 @@ impl MessagesView {
                         .iter()
                         .find(|c| c.device_id == device && c.address == address)
                         .and_then(|c| c.name.clone());
+                    crate::theme::card(pane, |pane| {
                     pane.horizontal_wrapped(|ui| {
                         ui.strong(title(&address, name.as_deref()));
                         // L4: the phone's dialer opens with the number.
@@ -295,12 +316,13 @@ impl MessagesView {
                             self.selected = None;
                         }
                     });
-                    pane.label(
+                    ragged(
+                        pane,
                         RichText::new(format!(
                             "through {}",
                             crate::model::device_label(devices, &device)
                         ))
-                            .color(muted),
+                        .color(muted),
                     );
                     egui::ScrollArea::vertical()
                         .id_salt("thread")
@@ -337,8 +359,12 @@ impl MessagesView {
                     {
                         self.send(state_dir, &key, &device, &address, now_unix);
                     }
+                    });
                 }
                 None => {
+                    // Two cards, as the other pages' parts: the text, and
+                    // the numbers to find for it.
+                    let phone = crate::theme::card(pane, |pane| {
                     pane.strong("New text");
                     let phones = texting_phones(devices);
                     if phones.is_empty() {
@@ -346,6 +372,7 @@ impl MessagesView {
                             pane,
                             "No paired phone may send texts (Devices: Show its texts and send replies).",
                         );
+                        None
                     } else {
                         let chosen = self
                             .new_phone
@@ -381,8 +408,13 @@ impl MessagesView {
                                 self.new_number.clear();
                             }
                         }
-                        pane.add_space(10.0);
-                        self.contacts_pane(pane, state_dir, &chosen, now_unix);
+                        Some(chosen)
+                    }
+                    });
+                    if let Some(chosen) = phone {
+                        crate::theme::card(pane, |pane| {
+                            self.contacts_pane(pane, state_dir, &chosen, now_unix);
+                        });
                     }
                 }
             }
@@ -623,6 +655,21 @@ mod tests {
     use super::*;
 
     /// P10: a contact is found by its name's words or its number's digits.
+    #[test]
+    fn a_long_text_is_previewed_on_one_line_with_a_mark_where_it_is_cut() {
+        assert_eq!(preview("The slides\nare ready"), "The slides are ready");
+        let whole = "x".repeat(PREVIEW_CHARS);
+        assert_eq!(preview(&whole), whole);
+        assert_eq!(
+            preview("Curd and some coriander, please. And call when you leave"),
+            "Curd and some coriander, please. And cal\u{2026}"
+        );
+        assert_eq!(
+            preview("Your statement for December is ready to view"),
+            "Your statement for December is ready to\u{2026}"
+        );
+    }
+
     #[test]
     fn contacts_are_found_by_name_or_number() {
         use pocketdesk_core::protocol::phone_action::PhoneContact;
