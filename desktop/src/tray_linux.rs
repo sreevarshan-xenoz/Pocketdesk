@@ -10,14 +10,7 @@
 //! the session bus (a desktop with no tray host, such as GNOME without the
 //! AppIndicator extension) `Tray::new` fails, and closing the window quits.
 //!
-//! ksni runs zbus on async-io, but a build that also compiles the server
-//! (`cargo build --workspace`, or the server and the app in one `cargo
-//! build`) unifies zbus's `tokio` feature in, and zbus then asks for a Tokio
-//! runtime as it connects: on a plain thread that panicked ("there is no
-//! reactor running") and the tray came up without an icon. So ksni starts
-//! inside a small Tokio runtime of its own, with one worker thread that runs
-//! zbus's tasks while ksni waits on them, kept for as long as the tray lives;
-//! with zbus on async-io the runtime just idles.
+//! ksni keeps the Tokio runtime its connection runs on.
 
 use std::sync::Mutex;
 
@@ -29,8 +22,13 @@ pub struct Tray {
     handle: ksni::blocking::Handle<Item>,
     /// The menu shown, so it is replaced only when it changes.
     shown: Vec<Entry>,
-    /// Keeps the runtime ksni's D-Bus connection may run on.
-    _runtime: Keep,
+}
+
+/// The icon goes with the tray.
+impl Drop for Tray {
+    fn drop(&mut self) {
+        let _ = self.handle.shutdown();
+    }
 }
 
 impl Tray {
@@ -48,15 +46,21 @@ impl Tray {
         // review): registration gets a few seconds, on a thread of its own.
         let shown = crate::tray_menu::menu(&[], &[], 0);
         let entries = shown.clone();
-        let got =
-            on_runtime_thread(move || Item { icon, entries }.spawn().map_err(|e| e.to_string()));
+        let (sent, got) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("tray-dbus".into())
+            .spawn(move || {
+                let tray = Item { icon, entries }.spawn().map_err(|e| e.to_string());
+                // Too late: nobody holds this one, so it does not stay.
+                if let Err(std::sync::mpsc::SendError(Ok(late))) = sent.send(tray) {
+                    let _ = late.shutdown();
+                }
+            });
         match got.recv_timeout(REGISTER_WAIT) {
-            Ok(Ok((handle, keep))) => Ok(Self {
+            Ok(handle) => Ok(Self {
                 handle: handle?,
                 shown,
-                _runtime: keep,
             }),
-            Ok(Err(e)) => Err(e),
             Err(_) => Err(format!(
                 "the tray host did not answer within {} s",
                 REGISTER_WAIT.as_secs()
@@ -88,7 +92,7 @@ impl Tray {
     /// Whether the tray's service has ended (its D-Bus connection gone): the
     /// icon is not shown any more, so a tray program exits (E2 review).
     pub fn closed(&self) -> bool {
-        self.handle.is_closed()
+        self.handle.is_stopped()
     }
 
     /// The picks since the last call, oldest first.
@@ -100,51 +104,6 @@ impl Tray {
 /// How long registering with the tray host may take before the app goes on
 /// without a tray.
 const REGISTER_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// While held, the runtime of [`on_runtime_thread`] keeps running.
-struct Keep(#[allow(dead_code)] tokio::sync::oneshot::Sender<()>);
-
-/// Run `work` on a thread of its own with a Tokio runtime entered. The
-/// runtime has a worker thread of its own, so what `work` spawns there runs
-/// while `work` blocks waiting on it (zbus, built with `tokio`, reads its
-/// socket in such a task as ksni connects), and it keeps running until the
-/// [`Keep`] sent with the result is dropped. If the result is never taken
-/// (the receiver gave up waiting), the runtime ends.
-fn on_runtime_thread<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-) -> std::sync::mpsc::Receiver<Result<(T, Keep), String>> {
-    let (sent, got) = std::sync::mpsc::channel();
-    let spawned = std::thread::Builder::new()
-        .name("tray-dbus".into())
-        .spawn(move || {
-            let runtime = match tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(1)
-                .thread_name("tray-dbus-worker")
-                .enable_all()
-                .build()
-            {
-                Ok(runtime) => runtime,
-                Err(e) => {
-                    let _ = sent.send(Err(e.to_string()));
-                    return;
-                }
-            };
-            let out = {
-                let _entered = runtime.enter();
-                work()
-            };
-            let (keep, until) = tokio::sync::oneshot::channel::<()>();
-            if sent.send(Ok((out, Keep(keep)))).is_ok() {
-                runtime.block_on(async {
-                    let _ = until.await;
-                });
-            }
-        });
-    // A thread that could not start dropped its sender: the receiver then
-    // reports the tray host as not answering.
-    drop(spawned);
-    got
-}
 
 /// Picks waiting for the app, made on ksni's thread.
 static PENDING: Mutex<Vec<TrayAction>> = Mutex::new(Vec::new());
@@ -193,7 +152,7 @@ impl ksni::Tray for Item {
     }
 
     /// A click on the icon opens the window, as on Windows.
-    fn activate(&mut self, _x: i32, _y: i32) {
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         picked(TrayAction::Open);
     }
 
@@ -208,13 +167,13 @@ fn item(entry: &Entry) -> ksni::MenuItem<Item> {
             label: text(label),
             enabled: action.is_some(),
             activate: match action.clone() {
-                Some(action) => Box::new(move |_: &mut Item| picked(action.clone())),
-                None => Box::new(|_: &mut Item| {}),
+                Some(action) => Box::new(move |_: &mut Item, _| picked(action.clone())),
+                None => Box::new(|_: &mut Item, _| {}),
             },
             ..Default::default()
         }
         .into(),
-        Entry::Phone { label, items } => ksni::menu::SubMenu {
+        Entry::Phone { label, items } => ksni::menu::Submenu {
             label: text(label),
             submenu: items.iter().map(item).collect(),
             ..Default::default()
@@ -238,41 +197,82 @@ mod tests {
     /// The tests share the queue of picks.
     static QUEUE: Mutex<()> = Mutex::new(());
 
-    /// The panic of 2026-10-30: zbus built with `tokio` asks for the current
-    /// runtime as ksni connects, from a thread that had none; and then waits,
-    /// blocked, on a task it spawned there (its socket reader). The work runs
-    /// where a runtime is entered, a task it spawns runs while it blocks, and
-    /// one spawned later keeps running after it returns, until the tray lets
-    /// go.
+    /// A tray host: it takes any item, and says there is one to show it.
+    struct Watcher(std::sync::Arc<Mutex<Vec<String>>>);
+
+    #[zbus::interface(name = "org.kde.StatusNotifierWatcher")]
+    impl Watcher {
+        fn register_status_notifier_item(&self, service: String) {
+            self.0.lock().unwrap().push(service);
+        }
+
+        #[zbus(property)]
+        fn is_status_notifier_host_registered(&self) -> bool {
+            true
+        }
+    }
+
+    /// The tray registers from a thread with no runtime of its own (the
+    /// panic of 2026-10-30), a click arrives, its menu is read as it is
+    /// now, and it goes when it is dropped.
     #[test]
-    fn the_tray_starts_inside_a_runtime_that_keeps_running() {
-        let wait = std::time::Duration::from_secs(10);
-        let got = on_runtime_thread(move || {
-            let handle = tokio::runtime::Handle::current();
-            let (tell, told) = std::sync::mpsc::channel();
-            handle.spawn(async move {
-                tokio::task::yield_now().await;
-                let _ = tell.send(());
-            });
-            let during = told.recv_timeout(wait).is_ok();
-            let (tell, told) = std::sync::mpsc::channel();
-            handle.spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                let _ = tell.send(());
-            });
-            (during, told)
-        });
-        let ((during, told), keep) = got
-            .recv_timeout(wait)
-            .expect("the thread answered")
-            .expect("a runtime");
-        assert!(
-            during,
-            "a task spawned there ran while the work waited on it"
+    fn the_tray_registers_is_clicked_and_goes() {
+        use crate::bus_test::{on_private_bus, runtime, until};
+        on_private_bus(
+            "tray::tests::the_tray_registers_is_clicked_and_goes",
+            || {
+                let items = std::sync::Arc::<Mutex<Vec<String>>>::default();
+                let runtime = runtime();
+                let host = runtime
+                    .block_on(
+                        zbus::connection::Builder::session()
+                            .serve_at("/StatusNotifierWatcher", Watcher(items.clone()))
+                            .name("org.kde.StatusNotifierWatcher")
+                            .build(),
+                    )
+                    .unwrap();
+                let mut tray = Tray::new().expect("a tray");
+                until("the tray's item", || !items.lock().unwrap().is_empty());
+                let item = items.lock().unwrap()[0].clone();
+                tray.show(vec![Entry::Item {
+                    label: "A new entry".to_string(),
+                    action: Some(TrayAction::Pair),
+                }]);
+                runtime.block_on(async {
+                    let shown = zbus::Proxy::new(
+                        &host,
+                        item.as_str(),
+                        "/StatusNotifierItem",
+                        "org.kde.StatusNotifierItem",
+                    )
+                    .await
+                    .unwrap();
+                    let title: String = shown.get_property("Title").await.unwrap();
+                    assert_eq!(title, "Pocketdesk");
+                    shown.call_method("Activate", &(0i32, 0i32)).await.unwrap();
+                    let menu = host
+                        .call_method(
+                            Some(item.as_str()),
+                            "/MenuBar",
+                            Some("com.canonical.dbusmenu"),
+                            "GetLayout",
+                            &(0i32, -1i32, Vec::<String>::new()),
+                        )
+                        .await
+                        .unwrap();
+                    let layout = format!("{:?}", menu.body().deserialize::<zbus::Structure>());
+                    assert!(layout.contains("A new entry"), "{layout}");
+                });
+                until("the click", || tray.take_actions() == [TrayAction::Open]);
+                assert!(!tray.closed());
+                drop(tray);
+                let bus = runtime.block_on(zbus::fdo::DBusProxy::new(&host)).unwrap();
+                let name = zbus::names::BusName::try_from(item).unwrap();
+                until("the item's leaving", || {
+                    !runtime.block_on(bus.name_has_owner(name.clone())).unwrap()
+                });
+            },
         );
-        told.recv_timeout(wait)
-            .expect("a task spawned there ran after the work returned");
-        drop(keep);
     }
 
     #[test]
@@ -295,10 +295,10 @@ mod tests {
         let mut item = item;
         for entry in &menu {
             if let ksni::MenuItem::Standard(s) = entry {
-                (s.activate)(&mut item);
+                (s.activate)(&mut item, None);
             }
         }
-        item.activate(0, 0);
+        item.activate(0, 0, None);
         let tray_actions = std::mem::take(&mut *PENDING.lock().unwrap());
         assert_eq!(
             tray_actions,
@@ -333,7 +333,7 @@ mod tests {
             }],
         };
         let menu = item.menu();
-        let ksni::MenuItem::SubMenu(sub) = &menu[0] else {
+        let ksni::MenuItem::Submenu(sub) = &menu[0] else {
             panic!("not a submenu");
         };
         assert_eq!(sub.label, "my__phone");
@@ -344,7 +344,7 @@ mod tests {
         let mut item = item;
         for entry in &sub.submenu {
             if let ksni::MenuItem::Standard(s) = entry {
-                (s.activate)(&mut item);
+                (s.activate)(&mut item, None);
             }
         }
         assert_eq!(

@@ -67,7 +67,7 @@ mod linux {
                 .call("GetNetworkInterfaceIndexByName", &("lo",))
                 .await
                 .map_err(|_| "avahi-daemon is not running".to_string())?;
-            let path: zbus::zvariant::OwnedObjectPath = server
+            let path: zbus::OwnedObjectPath = server
                 .call("EntryGroupNew", &())
                 .await
                 .map_err(|_| "Avahi would not make an entry group".to_string())?;

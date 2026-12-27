@@ -384,19 +384,19 @@ fn connection_settings<'a>(
     uuid: &'a str,
 ) -> std::collections::HashMap<
     &'static str,
-    std::collections::HashMap<&'static str, zbus::zvariant::Value<'a>>,
+    std::collections::HashMap<&'static str, zbus::Variant<'a>>,
 > {
     use std::collections::HashMap;
-    use zbus::zvariant::Value;
-    let mut connection: HashMap<&'static str, Value<'a>> = HashMap::new();
-    connection.insert("id", Value::from(CONNECTION_ID));
-    connection.insert("uuid", Value::from(uuid));
-    connection.insert("type", Value::from("802-11-wireless"));
-    connection.insert("interface-name", Value::from(interface));
-    connection.insert("autoconnect", Value::from(false));
-    let mut wireless: HashMap<&'static str, Value<'a>> = HashMap::new();
-    wireless.insert("ssid", Value::from(join.ssid.as_bytes().to_vec()));
-    wireless.insert("mode", Value::from("ap"));
+    use zbus::Variant;
+    let mut connection: HashMap<&'static str, Variant<'a>> = HashMap::new();
+    connection.insert("id", Variant::from(CONNECTION_ID));
+    connection.insert("uuid", Variant::from(uuid));
+    connection.insert("type", Variant::from("802-11-wireless"));
+    connection.insert("interface-name", Variant::from(interface));
+    connection.insert("autoconnect", Variant::from(false));
+    let mut wireless: HashMap<&'static str, Variant<'a>> = HashMap::new();
+    wireless.insert("ssid", Variant::from(join.ssid.as_bytes().to_vec()));
+    wireless.insert("mode", Variant::from("ap"));
     // A card that keeps one channel for both connections decides the band
     // itself; otherwise the owner's choice, and 2.4 GHz for auto, which
     // every phone can join.
@@ -404,20 +404,20 @@ fn connection_settings<'a>(
         Some(c) => dl::band_of_channel(c),
         None => band,
     };
-    wireless.insert("band", Value::from(band.nm_band().unwrap_or("bg")));
+    wireless.insert("band", Variant::from(band.nm_band().unwrap_or("bg")));
     if let Some(channel) = channel {
-        wireless.insert("channel", Value::from(channel));
+        wireless.insert("channel", Variant::from(channel));
     }
-    let mut security: HashMap<&'static str, Value<'a>> = HashMap::new();
-    security.insert("key-mgmt", Value::from("wpa-psk"));
-    security.insert("psk", Value::from(join.passphrase.as_str()));
-    security.insert("proto", Value::from(vec!["rsn"]));
-    security.insert("pairwise", Value::from(vec!["ccmp"]));
-    security.insert("group", Value::from(vec!["ccmp"]));
-    let mut ipv4: HashMap<&'static str, Value<'a>> = HashMap::new();
-    ipv4.insert("method", Value::from("shared"));
-    let mut ipv6: HashMap<&'static str, Value<'a>> = HashMap::new();
-    ipv6.insert("method", Value::from("ignore"));
+    let mut security: HashMap<&'static str, Variant<'a>> = HashMap::new();
+    security.insert("key-mgmt", Variant::from("wpa-psk"));
+    security.insert("psk", Variant::from(join.passphrase.as_str()));
+    security.insert("proto", Variant::from(vec!["rsn"]));
+    security.insert("pairwise", Variant::from(vec!["ccmp"]));
+    security.insert("group", Variant::from(vec!["ccmp"]));
+    let mut ipv4: HashMap<&'static str, Variant<'a>> = HashMap::new();
+    ipv4.insert("method", Variant::from("shared"));
+    let mut ipv6: HashMap<&'static str, Variant<'a>> = HashMap::new();
+    ipv6.insert("method", Variant::from("ignore"));
     HashMap::from([
         ("connection", connection),
         ("802-11-wireless", wireless),
@@ -435,8 +435,8 @@ mod backend {
     use pocketdesk_core::local::direct_link::{Owned, Restore};
     use std::collections::HashMap;
     use std::path::Path;
-    use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
     use zbus::{Connection, Proxy};
+    use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 
     const NM: &str = "org.freedesktop.NetworkManager";
     const NM_PATH: &str = "/org/freedesktop/NetworkManager";
@@ -462,13 +462,12 @@ mod backend {
     /// A D-Bus error as a short phrase with no values in it: NetworkManager's
     /// own messages can quote what was asked.
     fn word(e: &zbus::Error) -> String {
-        match e {
-            zbus::Error::MethodError(name, _, _) => {
-                let name = name.as_str();
-                let short = name.rsplit('.').next().unwrap_or(name);
+        match pocketdesk_core::dbus_error::answered(e) {
+            Some(name) => {
+                let short = name.rsplit('.').next().unwrap_or(&name);
                 format!("NetworkManager refused ({short})")
             }
-            _ => "NetworkManager could not be reached".to_string(),
+            None => "NetworkManager could not be reached".to_string(),
         }
     }
 
@@ -612,12 +611,12 @@ mod backend {
         let root = ObjectPath::try_from("/").map_err(|_| "internal".to_string())?;
         // Volatile: kept in memory only, and deleted by NetworkManager when
         // it goes down, so the passphrase never reaches a file of its own.
-        let options: HashMap<&str, Value<'_>> =
-            HashMap::from([("persist", Value::from("volatile"))]);
+        let options: HashMap<&str, Variant<'_>> =
+            HashMap::from([("persist", Variant::from("volatile"))]);
         let (settings_path, active, _result): (
             OwnedObjectPath,
             OwnedObjectPath,
-            HashMap<String, OwnedValue>,
+            HashMap<String, OwnedVariant>,
         ) = nm
             .call(
                 "AddAndActivateConnection2",
@@ -668,7 +667,7 @@ mod backend {
                 let config = Proxy::new(conn, NM, path, "org.freedesktop.NetworkManager.IP4Config")
                     .await
                     .ok()?;
-                let data: Vec<HashMap<String, OwnedValue>> =
+                let data: Vec<HashMap<String, OwnedVariant>> =
                     config.get_property("AddressData").await.ok()?;
                 if let Some(first) = data.first()
                     && let Some(value) = first.get("address")
@@ -975,7 +974,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn the_access_point_is_asked_for_as_a_volatile_wpa2_hotspot() {
-        use zbus::zvariant::Value;
+        use zbus::Variant;
         let join = WifiJoin {
             ssid: "pocketdesk-ab12".into(),
             passphrase: "Abcdef123456".into(),
@@ -984,7 +983,7 @@ mod tests {
         let settings = connection_settings("wlan0", &join, Band::Auto, None, uuid);
         let text = |section: &str, key: &str| -> String {
             match &settings[section][key] {
-                Value::Str(s) => s.as_str().to_string(),
+                Variant::Str(s) => s.as_str().to_string(),
                 other => format!("{other:?}"),
             }
         };
@@ -998,14 +997,14 @@ mod tests {
         assert!(!settings["802-11-wireless"].contains_key("channel"));
         // The 5 GHz choice, and a card that keeps a channel.
         let five = connection_settings("wlan0", &join, Band::Ghz5, None, uuid);
-        assert_eq!(five["802-11-wireless"]["band"], Value::from("a"));
+        assert_eq!(five["802-11-wireless"]["band"], Variant::from("a"));
         let pinned = connection_settings("pdlink0", &join, Band::Ghz5, Some(9), uuid);
         assert_eq!(
             pinned["802-11-wireless"]["band"],
-            Value::from("bg"),
+            Variant::from("bg"),
             "the card's own channel decides the band"
         );
-        assert_eq!(pinned["802-11-wireless"]["channel"], Value::from(9u32));
+        assert_eq!(pinned["802-11-wireless"]["channel"], Variant::from(9u32));
     }
 
     /// Nothing about the link's passphrase or name reaches a file of its

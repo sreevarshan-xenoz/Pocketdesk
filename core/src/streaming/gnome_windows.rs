@@ -549,8 +549,8 @@ pub mod bus {
     use std::collections::HashMap;
     use std::time::Duration;
 
-    use ashpd::zbus::zvariant::{OwnedValue, Value};
     use ashpd::zbus::{self, Connection};
+    use ashpd::zbus::{OwnedVariant, Variant};
 
     use super::{BUS_NAME, Extension, INTERFACE, OBJECT_PATH, Unavailable, Window};
 
@@ -586,7 +586,7 @@ pub mod bus {
         Unavailable::Failed("the GNOME Shell extension did not answer a moment ago");
 
     /// `List`'s answer as it is on the wire: `aa{sv}`.
-    pub type RawList = Vec<HashMap<String, OwnedValue>>;
+    pub type RawList = Vec<HashMap<String, OwnedVariant>>;
 
     /// The extension on the session bus, asked from blocking code.
     pub struct Bus;
@@ -605,29 +605,29 @@ pub mod bus {
         }
     }
 
-    fn text(props: &HashMap<String, OwnedValue>, key: &str) -> String {
+    fn text(props: &HashMap<String, OwnedVariant>, key: &str) -> String {
         match props.get(key).map(|v| &**v) {
-            Some(Value::Str(s)) => s.as_str().to_string(),
+            Some(Variant::Str(s)) => s.as_str().to_string(),
             _ => String::new(),
         }
     }
 
-    fn flag(props: &HashMap<String, OwnedValue>, key: &str) -> bool {
-        matches!(props.get(key).map(|v| &**v), Some(Value::Bool(true)))
+    fn flag(props: &HashMap<String, OwnedVariant>, key: &str) -> bool {
+        matches!(props.get(key).map(|v| &**v), Some(Variant::Bool(true)))
     }
 
-    fn unsigned(props: &HashMap<String, OwnedValue>, key: &str) -> u32 {
+    fn unsigned(props: &HashMap<String, OwnedVariant>, key: &str) -> u32 {
         match props.get(key).map(|v| &**v) {
-            Some(Value::U32(n)) => *n,
-            Some(Value::I32(n)) => u32::try_from(*n).unwrap_or(0),
+            Some(Variant::U32(n)) => *n,
+            Some(Variant::I32(n)) => u32::try_from(*n).unwrap_or(0),
             _ => 0,
         }
     }
 
-    fn signed(props: &HashMap<String, OwnedValue>, key: &str) -> i32 {
+    fn signed(props: &HashMap<String, OwnedVariant>, key: &str) -> i32 {
         match props.get(key).map(|v| &**v) {
-            Some(Value::I32(n)) => *n,
-            Some(Value::U32(n)) => i32::try_from(*n).unwrap_or(0),
+            Some(Variant::I32(n)) => *n,
+            Some(Variant::U32(n)) => i32::try_from(*n).unwrap_or(0),
             _ => 0,
         }
     }
@@ -640,7 +640,7 @@ pub mod bus {
         raw.into_iter()
             .filter_map(|props| {
                 let id = match props.get("id").map(|v| &**v) {
-                    Some(Value::U64(id)) if *id != 0 => *id,
+                    Some(Variant::U64(id)) if *id != 0 => *id,
                     _ => return None,
                 };
                 Some(Window {
@@ -685,8 +685,8 @@ pub mod bus {
 
     async fn ask<T, B>(conn: &Connection, method: &str, body: &B) -> Result<T, Unavailable>
     where
-        B: serde::ser::Serialize + zbus::zvariant::DynamicType,
-        T: serde::de::DeserializeOwned + zbus::zvariant::Type,
+        B: serde::ser::Serialize + zbus::DynamicType,
+        T: serde::de::DeserializeOwned + zbus::Type,
     {
         if paused() {
             return Err(PAUSED);
@@ -704,15 +704,11 @@ pub mod bus {
             Ok(message) => message.body().deserialize::<T>().map_err(|_| {
                 Unavailable::Failed("the GNOME Shell extension's answer was unreadable")
             }),
-            Err(zbus::Error::MethodError(name, _, _)) if is_missing(name.as_str()) => {
-                Err(Unavailable::NotInstalled)
-            }
-            Err(zbus::Error::MethodError(_, _, _)) => {
-                Err(Unavailable::Failed("the GNOME Shell extension refused"))
-            }
-            Err(_) => Err(Unavailable::Failed(
-                "the GNOME Shell extension could not be asked",
-            )),
+            Err(e) => Err(match crate::dbus_error::answered(&e) {
+                Some(name) if is_missing(&name) => Unavailable::NotInstalled,
+                Some(_) => Unavailable::Failed("the GNOME Shell extension refused"),
+                None => Unavailable::Failed("the GNOME Shell extension could not be asked"),
+            }),
         }
     }
 
@@ -808,8 +804,8 @@ pub mod bus {
     mod tests {
         use super::*;
 
-        fn owned(value: Value<'_>) -> OwnedValue {
-            OwnedValue::try_from(value).unwrap()
+        fn owned(value: Variant<'_>) -> OwnedVariant {
+            OwnedVariant::try_from(value).unwrap()
         }
 
         #[allow(clippy::too_many_arguments)]
@@ -822,30 +818,30 @@ pub mod bus {
             minimized: bool,
             focus: bool,
             stack: u32,
-        ) -> HashMap<String, OwnedValue> {
+        ) -> HashMap<String, OwnedVariant> {
             HashMap::from([
-                ("id".to_string(), owned(Value::from(id))),
-                ("title".to_string(), owned(Value::from(title))),
-                ("app".to_string(), owned(Value::from(app))),
-                ("pid".to_string(), owned(Value::from(pid))),
-                ("x".to_string(), owned(Value::from(frame.0))),
-                ("y".to_string(), owned(Value::from(frame.1))),
-                ("width".to_string(), owned(Value::from(frame.2))),
-                ("height".to_string(), owned(Value::from(frame.3))),
-                ("minimized".to_string(), owned(Value::from(minimized))),
-                ("hidden".to_string(), owned(Value::from(minimized))),
-                ("focus".to_string(), owned(Value::from(focus))),
-                ("stack".to_string(), owned(Value::from(stack))),
+                ("id".to_string(), owned(Variant::from(id))),
+                ("title".to_string(), owned(Variant::from(title))),
+                ("app".to_string(), owned(Variant::from(app))),
+                ("pid".to_string(), owned(Variant::from(pid))),
+                ("x".to_string(), owned(Variant::from(frame.0))),
+                ("y".to_string(), owned(Variant::from(frame.1))),
+                ("width".to_string(), owned(Variant::from(frame.2))),
+                ("height".to_string(), owned(Variant::from(frame.3))),
+                ("minimized".to_string(), owned(Variant::from(minimized))),
+                ("hidden".to_string(), owned(Variant::from(minimized))),
+                ("focus".to_string(), owned(Variant::from(focus))),
+                ("stack".to_string(), owned(Variant::from(stack))),
             ])
         }
 
         #[test]
         fn a_windows_buffer_is_read_when_said_and_none_when_not() {
             let mut said = entry(4, "t", "app", 1, (319, 101, 640, 480), false, true, 0);
-            said.insert("buffer-x".into(), owned(Value::from(305i32)));
-            said.insert("buffer-y".into(), owned(Value::from(87i32)));
-            said.insert("buffer-width".into(), owned(Value::from(668u32)));
-            said.insert("buffer-height".into(), owned(Value::from(508u32)));
+            said.insert("buffer-x".into(), owned(Variant::from(305i32)));
+            said.insert("buffer-y".into(), owned(Variant::from(87i32)));
+            said.insert("buffer-width".into(), owned(Variant::from(668u32)));
+            said.insert("buffer-height".into(), owned(Variant::from(508u32)));
             let not_said = entry(5, "t", "app", 1, (0, 0, 640, 480), false, false, 1);
             let windows = parse_list(vec![said, not_said]);
             assert_eq!(windows[0].buffer, Some((305, 87, 668, 508)));
@@ -885,20 +881,20 @@ pub mod bus {
         #[test]
         fn what_is_missing_or_of_the_wrong_kind_reads_as_nothing_and_a_window_without_an_id_is_none()
          {
-            let odd: HashMap<String, OwnedValue> = HashMap::from([
-                ("id".to_string(), owned(Value::from(7u64))),
-                ("title".to_string(), owned(Value::from(5u32))),
-                ("focus".to_string(), owned(Value::from("true"))),
-                ("width".to_string(), owned(Value::from(-4i32))),
-                ("height".to_string(), owned(Value::from("tall"))),
-                ("pid".to_string(), owned(Value::from("x"))),
+            let odd: HashMap<String, OwnedVariant> = HashMap::from([
+                ("id".to_string(), owned(Variant::from(7u64))),
+                ("title".to_string(), owned(Variant::from(5u32))),
+                ("focus".to_string(), owned(Variant::from("true"))),
+                ("width".to_string(), owned(Variant::from(-4i32))),
+                ("height".to_string(), owned(Variant::from("tall"))),
+                ("pid".to_string(), owned(Variant::from("x"))),
             ]);
-            let no_id: HashMap<String, OwnedValue> =
-                HashMap::from([("title".to_string(), owned(Value::from("x")))]);
-            let zero_id: HashMap<String, OwnedValue> =
-                HashMap::from([("id".to_string(), owned(Value::from(0u64)))]);
-            let wrong_id: HashMap<String, OwnedValue> =
-                HashMap::from([("id".to_string(), owned(Value::from(7u32)))]);
+            let no_id: HashMap<String, OwnedVariant> =
+                HashMap::from([("title".to_string(), owned(Variant::from("x")))]);
+            let zero_id: HashMap<String, OwnedVariant> =
+                HashMap::from([("id".to_string(), owned(Variant::from(0u64)))]);
+            let wrong_id: HashMap<String, OwnedVariant> =
+                HashMap::from([("id".to_string(), owned(Variant::from(7u32)))]);
             let windows = parse_list(vec![odd, no_id, zero_id, wrong_id]);
             assert_eq!(
                 windows.len(),

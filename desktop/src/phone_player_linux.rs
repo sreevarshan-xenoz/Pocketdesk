@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use pocketdesk_core::local::phone_media::PhoneMediaState;
-use zbus::zvariant::{ObjectPath, OwnedValue, Value};
+use zbus::{ObjectPath, OwnedVariant, Variant};
 
 use super::{Button, Choice, command};
 
@@ -128,19 +128,19 @@ impl Player {
 }
 
 /// A string as an MPRIS value.
-fn value(text: &str) -> OwnedValue {
-    OwnedValue::try_from(Value::from(text)).unwrap_or_else(|_| OwnedValue::from(0u8))
+fn value(text: &str) -> OwnedVariant {
+    OwnedVariant::try_from(Variant::from(text)).unwrap_or_else(|_| OwnedVariant::from(0u8))
 }
 
 /// The metadata MPRIS has for `shown`: a track id, its title, artist, album
 /// (the phone's app) and cover.
-fn metadata(shown: Option<&Shown>) -> HashMap<String, OwnedValue> {
+fn metadata(shown: Option<&Shown>) -> HashMap<String, OwnedVariant> {
     let mut map = HashMap::new();
     let Some(shown) = shown else {
         return map;
     };
     if let Ok(path) = ObjectPath::try_from("/dev/pocketdesk/phone/track")
-        && let Ok(id) = OwnedValue::try_from(Value::from(path))
+        && let Ok(id) = OwnedVariant::try_from(Variant::from(path))
     {
         map.insert("mpris:trackid".to_string(), id);
     }
@@ -152,7 +152,7 @@ fn metadata(shown: Option<&Shown>) -> HashMap<String, OwnedValue> {
     };
     map.insert("xesam:title".to_string(), value(title));
     if !shown.artist.is_empty()
-        && let Ok(artists) = OwnedValue::try_from(Value::from(vec![shown.artist.clone()]))
+        && let Ok(artists) = OwnedVariant::try_from(Variant::from(vec![shown.artist.clone()]))
     {
         map.insert("xesam:artist".to_string(), artists);
     }
@@ -207,7 +207,7 @@ impl Player {
     }
 
     #[zbus(property)]
-    fn metadata(&self) -> HashMap<String, OwnedValue> {
+    fn metadata(&self) -> HashMap<String, OwnedVariant> {
         metadata(self.shown().as_ref())
     }
 
@@ -296,9 +296,9 @@ fn serve(
                 };
                 drop(said);
                 let connection = async {
-                    zbus::connection::Builder::session()?
-                        .serve_at(PATH, Root)?
-                        .serve_at(PATH, player)?
+                    zbus::connection::Builder::session()
+                        .serve_at(PATH, Root)
+                        .serve_at(PATH, player)
                         .build()
                         .await
                 }
@@ -478,6 +478,80 @@ fn file_url(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The player is on the bus while a song shows, says what it is, tells
+    /// of a change, and leaves the bus with the song.
+    #[test]
+    fn the_desktop_sees_the_song_and_its_change() {
+        use crate::bus_test::{on_private_bus, runtime, until};
+        use futures_lite::StreamExt as _;
+        on_private_bus(
+            "phone_player::mpris_player::tests::the_desktop_sees_the_song_and_its_change",
+            || {
+                let current = Current::default();
+                let tell = serve(std::env::temp_dir(), current.clone()).expect("served");
+                let runtime = runtime();
+                let desktop = runtime.block_on(zbus::Connection::session()).unwrap();
+                let bus = runtime
+                    .block_on(zbus::fdo::DBusProxy::new(&desktop))
+                    .unwrap();
+                let name = zbus::names::BusName::try_from(BUS_NAME).unwrap();
+                let here = || runtime.block_on(bus.name_has_owner(name.clone())).unwrap();
+                assert!(!here(), "no song, no player");
+                *current.lock().unwrap() = Some(Shown {
+                    title: "A song".to_string(),
+                    artist: "Someone".to_string(),
+                    playing: true,
+                    ..Shown::default()
+                });
+                tell.send(()).unwrap();
+                until("the player", here);
+                runtime.block_on(async {
+                    let player = zbus::proxy::Builder::<zbus::Proxy<'_>>::new(&desktop)
+                        .destination(BUS_NAME)
+                        .path(PATH)
+                        .interface("org.mpris.MediaPlayer2.Player")
+                        .cache_properties(zbus::proxy::CacheProperties::No)
+                        .build()
+                        .await
+                        .unwrap();
+                    let status: String = player.get_property("PlaybackStatus").await.unwrap();
+                    assert_eq!(status, "Playing");
+                    let song: HashMap<String, OwnedVariant> =
+                        player.get_property("Metadata").await.unwrap();
+                    assert_eq!(*song["xesam:title"], Variant::from("A song"));
+                    assert_eq!(*song["xesam:artist"], Variant::from(vec!["Someone"]));
+                    assert_eq!(
+                        song["mpris:trackid"].value_signature().to_string(),
+                        "o",
+                        "an object path, as MPRIS has it"
+                    );
+                    let changed = zbus::fdo::PropertiesProxy::new(&desktop, BUS_NAME, PATH)
+                        .await
+                        .unwrap();
+                    let mut changes = changed.receive_properties_changed().await.unwrap();
+                    current.lock().unwrap().as_mut().unwrap().playing = false;
+                    tell.send(()).unwrap();
+                    let paused = async {
+                        while let Some(change) = changes.next().await {
+                            let args = change.args().unwrap();
+                            if args.changed_properties.get("PlaybackStatus")
+                                == Some(&Variant::from("Paused"))
+                            {
+                                return;
+                            }
+                        }
+                    };
+                    tokio::time::timeout(std::time::Duration::from_secs(10), paused)
+                        .await
+                        .expect("the change is told");
+                });
+                *current.lock().unwrap() = None;
+                tell.send(()).unwrap();
+                until("the player's leaving", || !here());
+            },
+        );
+    }
 
     #[test]
     fn the_metadata_names_the_song_or_its_app_and_its_cover() {

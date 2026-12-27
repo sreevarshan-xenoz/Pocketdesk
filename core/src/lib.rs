@@ -4,6 +4,8 @@
 
 pub mod atomic_file;
 pub mod capabilities;
+#[cfg(all(feature = "capture", target_os = "linux"))]
+pub mod dbus_error;
 pub mod error;
 pub mod input;
 #[cfg(feature = "local")]

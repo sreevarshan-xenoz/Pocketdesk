@@ -28,7 +28,7 @@ use std::io;
 use std::time::Duration;
 
 use pocketdesk_core::streaming::gnome_windows::{self, Extension, Unavailable};
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::{OwnedVariant, Variant};
 
 use super::place::{Shell, ShellWindow};
 
@@ -40,7 +40,7 @@ const INTERFACE: &str = "org.gnome.Shell.Introspect";
 const CALL_WAIT: Duration = Duration::from_secs(5);
 
 /// `GetWindows`' answer, as it is on the wire: `a{ta{sv}}`.
-type Raw = HashMap<u64, HashMap<String, OwnedValue>>;
+type Raw = HashMap<u64, HashMap<String, OwnedVariant>>;
 
 /// GNOME Shell, as this computer's source of windows.
 pub struct Gnome;
@@ -158,21 +158,21 @@ pub fn parse_windows(raw: Raw) -> Vec<ShellWindow> {
     windows
 }
 
-fn text(props: &HashMap<String, OwnedValue>, key: &str) -> String {
+fn text(props: &HashMap<String, OwnedVariant>, key: &str) -> String {
     match props.get(key).map(|v| &**v) {
-        Some(Value::Str(s)) => s.as_str().to_string(),
+        Some(Variant::Str(s)) => s.as_str().to_string(),
         _ => String::new(),
     }
 }
 
-fn flag(props: &HashMap<String, OwnedValue>, key: &str) -> bool {
-    matches!(props.get(key).map(|v| &**v), Some(Value::Bool(true)))
+fn flag(props: &HashMap<String, OwnedVariant>, key: &str) -> bool {
+    matches!(props.get(key).map(|v| &**v), Some(Variant::Bool(true)))
 }
 
-fn number(props: &HashMap<String, OwnedValue>, key: &str) -> u32 {
+fn number(props: &HashMap<String, OwnedVariant>, key: &str) -> u32 {
     match props.get(key).map(|v| &**v) {
-        Some(Value::U32(n)) => *n,
-        Some(Value::I32(n)) => u32::try_from(*n).unwrap_or(0),
+        Some(Variant::U32(n)) => *n,
+        Some(Variant::I32(n)) => u32::try_from(*n).unwrap_or(0),
         _ => 0,
     }
 }
@@ -229,8 +229,10 @@ async fn ask(conn: &zbus::Connection) -> Result<Raw, Failure> {
             .body()
             .deserialize::<Raw>()
             .map_err(|_| Failure::Other("GNOME Shell's window list was unreadable")),
-        Err(zbus::Error::MethodError(name, _, _)) => Err(Failure::Named(name.as_str().to_string())),
-        Err(_) => Err(Failure::Other("GNOME Shell could not be asked")),
+        Err(e) => Err(match pocketdesk_core::dbus_error::answered(&e) {
+            Some(name) => Failure::Named(name),
+            None => Failure::Other("GNOME Shell could not be asked"),
+        }),
     }
 }
 
@@ -269,8 +271,8 @@ fn on_a_thread<T: Send + 'static>(
 mod tests {
     use super::*;
 
-    fn owned(value: Value<'_>) -> OwnedValue {
-        OwnedValue::try_from(value).unwrap()
+    fn owned(value: Variant<'_>) -> OwnedVariant {
+        OwnedVariant::try_from(value).unwrap()
     }
 
     fn props(
@@ -279,16 +281,16 @@ mod tests {
         class: &str,
         hidden: bool,
         size: (u32, u32),
-    ) -> HashMap<String, OwnedValue> {
+    ) -> HashMap<String, OwnedVariant> {
         HashMap::from([
-            ("title".to_string(), owned(Value::from(title))),
-            ("app-id".to_string(), owned(Value::from(app_id))),
-            ("wm-class".to_string(), owned(Value::from(class))),
-            ("client-type".to_string(), owned(Value::from(0u32))),
-            ("is-hidden".to_string(), owned(Value::from(hidden))),
-            ("has-focus".to_string(), owned(Value::from(false))),
-            ("width".to_string(), owned(Value::from(size.0))),
-            ("height".to_string(), owned(Value::from(size.1))),
+            ("title".to_string(), owned(Variant::from(title))),
+            ("app-id".to_string(), owned(Variant::from(app_id))),
+            ("wm-class".to_string(), owned(Variant::from(class))),
+            ("client-type".to_string(), owned(Variant::from(0u32))),
+            ("is-hidden".to_string(), owned(Variant::from(hidden))),
+            ("has-focus".to_string(), owned(Variant::from(false))),
+            ("width".to_string(), owned(Variant::from(size.0))),
+            ("height".to_string(), owned(Variant::from(size.1))),
         ])
     }
 
@@ -332,11 +334,11 @@ mod tests {
 
     #[test]
     fn a_property_of_the_wrong_kind_or_missing_reads_as_nothing_never_as_something_else() {
-        let odd: HashMap<String, OwnedValue> = HashMap::from([
-            ("title".to_string(), owned(Value::from(5u32))),
-            ("is-hidden".to_string(), owned(Value::from("true"))),
-            ("width".to_string(), owned(Value::from(-4i32))),
-            ("height".to_string(), owned(Value::from("tall"))),
+        let odd: HashMap<String, OwnedVariant> = HashMap::from([
+            ("title".to_string(), owned(Variant::from(5u32))),
+            ("is-hidden".to_string(), owned(Variant::from("true"))),
+            ("width".to_string(), owned(Variant::from(-4i32))),
+            ("height".to_string(), owned(Variant::from("tall"))),
         ]);
         let windows = parse_windows(HashMap::from([(7, odd), (8, HashMap::new())]));
         assert_eq!(windows.len(), 2);
