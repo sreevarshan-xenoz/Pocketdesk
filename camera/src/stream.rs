@@ -2,7 +2,7 @@
 //! that comes from the phone, or the last again when none does.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -306,33 +306,54 @@ impl Stream {
         self.descriptor.0.clone()
     }
 
-    /// Give pictures of the type `descriptor` holds from now, `time`.
-    pub(crate) fn start(&self, descriptor: &IMFStreamDescriptor, time: &PROPVARIANT) -> Result<()> {
+    /// Give pictures of the type `descriptor` holds from now, `time`. Once
+    /// it can, `said` says so of the source, then the stream does; after
+    /// that the first picture may come.
+    pub(crate) fn start(
+        &self,
+        descriptor: &IMFStreamDescriptor,
+        time: &PROPVARIANT,
+        said: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         // SAFETY: a live interface.
         let format =
             Format::of(&unsafe { descriptor.GetMediaTypeHandler()?.GetCurrentMediaType()? })?;
         let mut thread = self.thread.lock().unwrap_or_else(|e| e.into_inner());
         self.end(&mut thread);
         let link = Link::open(self.pipe).map_err(|_| E_FAIL)?;
-        {
-            let mut state = self.work.state();
-            if state.shut {
-                return Err(MF_E_SHUTDOWN.into());
-            }
-            state.running = true;
-        }
+        let (go, gone) = mpsc::channel::<()>();
         let work = self.work.clone();
-        // Said before the first picture.
-        let started = self.work.event(MEStreamStarted, S_OK, time).and_then(|()| {
+        *thread = Some(
             std::thread::Builder::new()
                 .name("camera-stream".into())
-                .spawn(move || work.give(&link, format))
-                .map_err(|_| E_FAIL.into())
-        });
-        if started.is_err() {
-            self.work.state().running = false;
+                .spawn(move || {
+                    // Nothing to give when the start failed after all.
+                    if gone.recv().is_ok() {
+                        work.give(&link, format);
+                    }
+                })
+                .map_err(|_| E_FAIL)?,
+        );
+        let started = self
+            .run()
+            .and_then(|()| said())
+            .and_then(|()| self.work.event(MEStreamStarted, S_OK, time));
+        if started.is_ok() {
+            let _ = go.send(());
+        } else {
+            drop(go);
+            self.end(&mut thread);
         }
-        *thread = Some(started?);
+        started
+    }
+
+    /// Take asks from now, unless shut down.
+    fn run(&self) -> Result<()> {
+        let mut state = self.work.state();
+        if state.shut {
+            return Err(MF_E_SHUTDOWN.into());
+        }
+        state.running = true;
         Ok(())
     }
 
@@ -418,7 +439,7 @@ impl IMFMediaStream2_Impl for Stream_Impl {
             MF_STREAM_STATE_RUNNING => {
                 // SAFETY: no arguments.
                 let now = unsafe { MFGetSystemTime() };
-                self.start(&self.descriptor.0, &PROPVARIANT::from(now))
+                self.start(&self.descriptor.0, &PROPVARIANT::from(now), || Ok(()))
             }
             MF_STREAM_STATE_STOPPED => self.stop_and_say(),
             _ => Err(MF_E_INVALID_STATE_TRANSITION.into()),

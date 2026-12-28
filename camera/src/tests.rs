@@ -327,6 +327,23 @@ fn its_events_come_as_media_foundation_asks() -> Result<()> {
             MF_E_MEDIA_SOURCE_WRONGSTATE
         );
 
+        // A type the camera has not: refused, and never said to have started.
+        let mut chosen = Default::default();
+        let mut descriptor = None;
+        presentation.GetStreamDescriptorByIndex(0, &mut chosen, &mut descriptor)?;
+        let types = descriptor.unwrap().GetMediaTypeHandler()?;
+        let (good, bad) = (types.GetCurrentMediaType()?, MFCreateMediaType()?);
+        good.CopyAllItems(&bad)?;
+        good.SetUINT64(&MF_MT_FRAME_SIZE, (640 << 32) | 480)?;
+        let refused = source.Start(&presentation, std::ptr::null(), &nothing);
+        assert_eq!(refused.unwrap_err().code(), MF_E_INVALIDMEDIATYPE);
+        bad.CopyAllItems(&good)?;
+        assert_eq!(kind(source.GetEvent(wait)?)?, MEUpdatedStream);
+        assert_eq!(
+            source.GetEvent(MF_EVENT_FLAG_NO_WAIT).unwrap_err().code(),
+            MF_E_NO_EVENTS_AVAILABLE
+        );
+
         source.Start(&presentation, std::ptr::null(), &nothing)?;
         assert_eq!(kind(source.GetEvent(wait)?)?, MEUpdatedStream);
         // Shut down with a picture asked for: nothing hangs.

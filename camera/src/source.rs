@@ -193,8 +193,10 @@ impl IMFMediaSource_Impl for Source_Impl {
                 .QueueEventParamUnk(said.0 as u32, &GUID::zeroed(), S_OK, &stream)?
         };
         state.announced = true;
-        self.event(MESourceStarted, &now)?;
-        self.stream.start(&descriptor.ok_or(E_INVALIDARG)?, &now)
+        self.stream
+            .start(&descriptor.ok_or(E_INVALIDARG)?, &now, || {
+                self.event(MESourceStarted, &now)
+            })
     }
 
     fn Stop(&self) -> Result<()> {
