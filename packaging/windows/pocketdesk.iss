@@ -59,6 +59,9 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 ChangesEnvironment=yes
 CloseApplications=yes
+; Programs only, not who holds a DLL: that of the camera is held by Windows'
+; own camera service, which an upgrade has no reason to stop.
+CloseApplicationsFilter=*.exe
 RestartApplications=no
 
 [Languages]
