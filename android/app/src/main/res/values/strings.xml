@@ -1229,7 +1229,7 @@
     <string name="cast_showing_camera">Showing the camera on %1$s</string>
     <string name="cast_camera_denied">Pocketdesk needs the camera permission to show the camera</string>
     <string name="settings_webcam">Let the computer use my camera</string>
-    <string name="settings_webcam_summary">Your computer may ask to use this phone as its camera (Linux). You are asked each time in a notification, and the camera opens only when you tap it, with its own notification showing while it is in use.</string>
+    <string name="settings_webcam_summary">Your computer may ask to use this phone as its camera (Linux or Windows 11). You are asked each time in a notification, and the camera opens only when you tap it, with its own notification showing while it is in use.</string>
     <string name="settings_webcam_needs_camera">Needs the camera permission: turn it on again to allow it</string>
     <string name="settings_webcam_needs_access">Needs notification access to hear the computer\'s ask</string>
     <string name="settings_location">Give my computer my location</string>

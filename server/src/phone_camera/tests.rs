@@ -307,9 +307,18 @@ fn the_decoder_gives_a_picture_for_each_frame() {
     }
     // The last may wait for the next unit's start.
     assert!(latest.count() >= 29, "decoded {}", latest.count());
-    let picture = latest.take().expect("a picture");
+    let picture = latest.take((64, 48)).expect("a picture");
     assert_eq!(picture.len(), PixelFormat::Nv12.layout(64, 48).1);
     drop(decoder);
+}
+
+/// Turned, a picture has as many bytes as before: it is told by its size.
+#[test]
+fn a_picture_of_the_size_before_a_turn_is_not_given() {
+    let latest = Latest::default();
+    latest.put((1280, 720), vec![7; PixelFormat::Nv12.layout(1280, 720).1]);
+    assert!(latest.take((720, 1280)).is_none());
+    assert!(latest.take((1280, 720)).is_some());
 }
 
 #[cfg(target_os = "linux")]

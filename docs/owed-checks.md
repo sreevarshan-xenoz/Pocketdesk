@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1588 open items.
+1595 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 208 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 216 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 223 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -955,6 +955,16 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Messages with real texts: those that came at the left, a reply at the right with "sent" under it once the phone sent it, the newest in sight as the conversation opens, and a screen reader says "You:" before a reply. (where: owner)
 - Phone files with a phone linked and "Recent photos on the computer" on: every photo of the page can be seen and saved, in the window as it first opens and in the smallest. (where: owner)
 - A computer's and a phone's screen windows in the light theme: the bar over the picture is dark with edged buttons that can be read, and every one of them still works. (where: owner)
+
+**313. The phone's camera as this computer's webcam (Windows 11)**
+
+- With the setting on and a phone's "Use its camera as a webcam" on, "Use as a camera" and a tap on the phone: the Windows Camera app lists "Pocketdesk camera (<phone>)" and shows the phone's picture, moving, with the right colours (skin and white paper look as on the phone). (where: owner)
+- A video call: Teams, Zoom or Meet in a browser picks the camera and the other side sees it; two programs at once both show it. (where: owner)
+- The phone turned upright shows whole with black beside it, and turned back fills the picture, the program open all the while or opened again. (where: owner)
+- Stop on the phone, and "Stop camera" on the Overview, take the camera out of the lists, and a call that had it goes on without a picture and without a hang; starting it again brings it back. (where: owner)
+- "Let desktop apps access your camera" off in Windows' Settings: "Use as a camera" ends with a notification that says so. (where: owner)
+- Setup run again over a Pocketdesk whose camera was just in use: no error, and the camera works afterwards (after a restart if setup asks for one). (where: owner)
+- A Windows 10 PC, and a copy from the zip: Settings shows the switch with why it cannot be used, and "Use as a camera" is greyed with the same words. (where: owner)
 
 ## A phone with a SIM
 

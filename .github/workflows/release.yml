@@ -253,6 +253,7 @@ jobs:
         run: |
           cargo build --release -p pocketdesk-server --bin pocketdesk --features inproc-windows
           cargo build --release -p pocketdesk-desktop --bin pocketdesk-app --bin pocketdesk-tray
+          cargo build --release -p pocketdesk-camera
 
       # FFmpeg is inside the program: a DLL of it would not be on a PC, and
       # the server would not start.
@@ -266,6 +267,17 @@ jobs:
           fi
           # And that it starts with nothing but Windows' own on the path.
           PATH=/c/Windows/System32:/c/Windows target/release/pocketdesk.exe --version
+
+      # Windows' camera service loads this one, where nothing is on the path.
+      - name: Check the camera needs only Windows' DLLs
+        shell: bash
+        run: |
+          objdump -p target/release/pocketdesk_camera.dll | tee /tmp/camera.txt | grep 'DLL Name'
+          grep -q DllGetClassObject /tmp/camera.txt
+          if grep 'DLL Name' /tmp/camera.txt | grep -qiE 'libgcc|libstdc|winpthread|(av|sw)[a-z]+-[0-9]+\.dll'; then
+            echo "pocketdesk_camera.dll needs a DLL that is not part of Windows" >&2
+            exit 1
+          fi
 
       - name: Run tests
         run: cargo test --workspace --exclude pocketdesk-android-bridge --exclude iroh-spike

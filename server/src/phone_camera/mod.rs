@@ -6,11 +6,12 @@
 //! `Video/Source` node with `media.role = Camera`, "Pocketdesk camera
 //! (<phone>)": apps that take cameras through PipeWire or the camera portal
 //! (Firefox, Chromium, OBS, GNOME Snapshot) open it, and V4L2-only apps
-//! through `pw-v4l2`. No kernel module.
+//! through `pw-v4l2`. No kernel module. On Windows 11 it is a virtual
+//! camera of Windows' own, made from the DLL setup.exe installs.
 //!
 //! The node is this process's: it goes when the cast ends (the camera is
-//! dropped), and PipeWire takes it away with the connection if the server
-//! dies, so none is ever left behind.
+//! dropped), and PipeWire or Windows takes it away if the server dies, so
+//! none is ever left behind.
 
 use std::io::{self, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -21,13 +22,15 @@ use std::time::{Duration, Instant};
 use pocketdesk_core::protocol::phone_camera::CameraAsk;
 use pocketdesk_core::streaming::cast::CastChain;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
+#[cfg_attr(windows, path = "windows.rs")]
 mod node;
 
 /// Whether this computer offers phones as a camera now: the owner's
-/// setting, and only where a camera can be published (Linux).
+/// setting, and only where a camera can be published (Linux, Windows 11).
 pub fn offered() -> bool {
-    cfg!(target_os = "linux") && crate::events::current_config().phone_camera
+    crate::events::current_config().phone_camera
+        && pocketdesk_core::local::windows_camera::can_be_here().is_ok()
 }
 
 /// What a camera ask sent now carries, from the owner's settings; `None`
@@ -134,35 +137,49 @@ pub fn picture_size(width: u16, height: u16) -> Option<(usize, usize)> {
     (short >= 16 && long <= MAX_SIDES.0 && short <= MAX_SIDES.1).then_some((w, h))
 }
 
+/// A picture's width and height.
+type Size = (usize, usize);
+
 /// The newest decoded picture, for the node to send when it next runs.
 #[derive(Default)]
 pub(crate) struct Latest {
-    picture: Mutex<Option<Arc<Vec<u8>>>>,
+    /// With its size: one of a phone held upright has as many bytes as one
+    /// held flat.
+    picture: Mutex<Option<(Size, Arc<Vec<u8>>)>>,
     /// Pictures decoded so far; the node sends one each time this moves.
-    count: AtomicU64,
-    /// Pictures the node has handed to PipeWire.
+    count: tokio::sync::watch::Sender<u64>,
+    /// Pictures the node has handed on.
     sent: AtomicU64,
 }
 
 impl Latest {
-    fn put(&self, picture: Vec<u8>) {
-        *self.picture.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(picture));
-        self.count.fetch_add(1, Ordering::Release);
+    fn put(&self, size: Size, picture: Vec<u8>) {
+        *self.picture.lock().unwrap_or_else(|e| e.into_inner()) = Some((size, Arc::new(picture)));
+        self.count.send_modify(|count| *count += 1);
     }
 
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    pub(crate) fn take(&self) -> Option<Arc<Vec<u8>>> {
-        self.picture
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+    /// The picture held, if it is of `size`: a decoder that ends may still
+    /// give one of the size before.
+    #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+    pub(crate) fn take(&self, size: Size) -> Option<Arc<Vec<u8>>> {
+        let picture = self.picture.lock().unwrap_or_else(|e| e.into_inner());
+        picture
+            .as_ref()
+            .filter(|(of, _)| *of == size)
+            .map(|(_, picture)| picture.clone())
     }
 
     pub(crate) fn count(&self) -> u64 {
-        self.count.load(Ordering::Acquire)
+        *self.count.borrow()
     }
 
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// Told each time a picture comes.
+    #[cfg(windows)]
+    pub(crate) fn news(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.count.subscribe()
+    }
+
+    #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
     pub(crate) fn note_sent(&self) {
         self.sent.fetch_add(1, Ordering::Relaxed);
     }
@@ -262,12 +279,22 @@ impl Decoder {
         height: usize,
         latest: Arc<Latest>,
     ) -> io::Result<Self> {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = command.spawn().map_err(|e| match e.kind() {
+            io::ErrorKind::NotFound => io::Error::new(e.kind(), format!("{program} is not here")),
+            _ => e,
+        })?;
         let (stdin, stdout) = match (child.stdin.take(), child.stdout.take()) {
             (Some(stdin), Some(stdout)) => (stdin, stdout),
             _ => {
@@ -345,7 +372,7 @@ fn read_pictures(mut stdout: impl Read, width: usize, height: usize, latest: &La
         if stdout.read_exact(&mut picture).is_err() {
             return;
         }
-        latest.put(picture);
+        latest.put((width, height), picture);
     }
 }
 
@@ -497,7 +524,7 @@ pub struct PhoneCamera {
     /// When its decoder was found stopped, while it waits to restart.
     died: Option<Instant>,
     restarts: Restarts,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     node: Option<node::Node>,
 }
 
@@ -514,7 +541,7 @@ impl PhoneCamera {
             start_decoder: Decoder::start,
             died: None,
             restarts: Restarts::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             node: None,
         }
     }
@@ -548,15 +575,11 @@ impl PhoneCamera {
         }
     }
 
-    /// The node at `width` by `height`: the one there if it is that size,
-    /// else a new one, the old gone first.
-    #[cfg(target_os = "linux")]
+    /// The node at `width` by `height`: the one there if it can be, else a
+    /// new one, the old gone first.
+    #[cfg(any(target_os = "linux", windows))]
     fn publish(&mut self, width: usize, height: usize) -> io::Result<()> {
-        if self
-            .node
-            .as_ref()
-            .is_some_and(|n| n.size() == (width, height))
-        {
+        if self.node.as_ref().is_some_and(|n| n.resize(width, height)) {
             return Ok(());
         }
         self.node = None;
@@ -570,11 +593,11 @@ impl PhoneCamera {
         Ok(())
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     fn publish(&mut self, _width: usize, _height: usize) -> io::Result<()> {
         let _ = (&self.name, self.fps);
         Err(io::Error::other(
-            "a phone can be a camera on Linux only (PipeWire)",
+            "a phone can be a camera on Linux and Windows 11 only",
         ))
     }
 
@@ -648,18 +671,18 @@ impl PhoneCamera {
         }
     }
 
-    /// Pictures decoded, and pictures handed to PipeWire, so far.
+    /// Pictures decoded, and pictures handed on, so far.
     pub fn counts(&self) -> (u64, u64) {
         (self.latest.count(), self.latest.sent())
     }
 
     /// The camera's PipeWire node id, once published.
     pub fn node_id(&self) -> Option<u32> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         {
             self.node.as_ref().and_then(node::Node::id)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         {
             None
         }
@@ -667,7 +690,7 @@ impl PhoneCamera {
 
     fn close(&mut self) {
         self.decoder = None;
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         {
             self.node = None;
         }

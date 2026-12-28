@@ -4,6 +4,7 @@ members = [
     "core",
     "server",
     "desktop",
+    "camera",
     "android/bridge",
     "spike/iroh",
 ]

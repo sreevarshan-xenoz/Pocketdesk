@@ -12,7 +12,7 @@ Guidance for AI agents working in this repository. Keep it short: it loads into 
 
 ## Build / test / lint
 
-- Workspace: `core`, `server`, `desktop` (egui app), `android/bridge` (cdylib for the Android app, builds core with `default-features = false, features = ["client"]`), `spike/iroh`.
+- Workspace: `core`, `server`, `desktop` (egui app), `camera` (cdylib: the media source Windows 11 loads for the phone's camera; nothing depends on it), `android/bridge` (cdylib for the Android app, builds core with `default-features = false, features = ["client"]`), `spike/iroh`.
 - Gates: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo clippy -p pocketdesk-core --no-default-features --features client -- -D warnings`; `cargo test --workspace`. On Windows add `--exclude pocketdesk-android-bridge --exclude iroh-spike`. WAN paths need `--features wan`.
 - Android: `cd android && ./gradlew assembleDebug lintDebug testDebugUnitTest`. The APK needs the bridge `.so` in `android/app/src/main/jniLibs/<abi>/` first; build it with `POCKETDESK_RUST_TOOLCHAIN=stable-x86_64-pc-windows-gnu sh android/bridge/build-android.sh` on the Windows box (docs/development-setup.md §5).
 - The Windows box builds with MinGW (`x86_64-pc-windows-gnu`; no Windows SDK). Linux gates can't run there: shared-code changes owe a Linux run (the Arch laptop or CI).

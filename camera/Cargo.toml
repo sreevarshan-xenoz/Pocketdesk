@@ -1,0 +1,25 @@
+[package]
+name = "pocketdesk-camera"
+description = "Pocketdesk's virtual camera on Windows 11: a phone's camera, for the programs of this computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# On Windows `pocketdesk_camera.dll`, which Windows' camera service loads;
+# nothing of it on other systems but its tests. No crate depends on it: one
+# that did would need Media Foundation to start, which some Windows lack.
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_MediaFoundation",
+] }
+windows-core = "0.62"
+
+# Tests alone: the pipe's other end, and a program that reads the camera.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_System_IO"] }

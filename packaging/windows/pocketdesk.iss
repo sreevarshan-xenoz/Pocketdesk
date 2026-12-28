@@ -90,6 +90,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\pocketdesk.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\pocketdesk-app.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\pocketdesk-tray.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Loaded by Windows' camera service, not by Pocketdesk: one it still holds is
+; replaced, or removed, at the next restart.
+Source: "{#SourceDir}\pocketdesk_camera.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#RepoRoot}\assets\brand\pocketdesk.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\config.toml.example"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -105,6 +108,12 @@ Name: "{autodesktop}\Pocketdesk"; Filename: "{app}\pocketdesk-app.exe"; IconFile
 ; The system PATH, so `pocketdesk` works in any terminal. The uninstaller
 ; takes it out again (RemoveFromPath).
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NotOnPath(ExpandConstant('{app}'))
+; The phone's camera on Windows 11: the class its camera service makes the
+; camera from (camera/src/wire.rs). For the whole computer, since that service
+; runs as another account.
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}"; ValueType: string; ValueData: "Pocketdesk camera"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}\InprocServer32"; ValueType: string; ValueData: "{app}\pocketdesk_camera.dll"
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}\InprocServer32"; ValueType: string; ValueName: "ThreadingModel"; ValueData: "Both"
 
 [Run]
 ; FFmpeg, the firewall and the logon task run from [Code] (ssPostInstall),

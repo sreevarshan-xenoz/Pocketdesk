@@ -4242,3 +4242,15 @@ The Linux computer's D-Bus and PipeWire libraries went up a major version for RU
 - [ ] The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the phone's song with its buttons in GNOME's panel; the rest is left).
 - [ ] The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
 - [ ] Orca reads the app's window. (where: linux) Half checked 2026-12-27 (GNOME 46, AT-SPI, what Orca reads from): every button, switch, box and list of the window is there with its name and state, and a press through it opens a page. Orca itself was not run.
+
+## 313. The phone's camera as this computer's webcam (Windows 11)
+
+Built 2026-12-28. "Offer phones as a camera" works on Windows 11 too: the server makes a virtual camera, whose DLL setup.exe registers, and Windows' camera service reads the phone's pictures from it. Needs an install by setup.exe and `ffmpeg.exe` on `PATH`.
+
+- [ ] With the setting on and a phone's "Use its camera as a webcam" on, "Use as a camera" and a tap on the phone: the Windows Camera app lists "Pocketdesk camera (<phone>)" and shows the phone's picture, moving, with the right colours (skin and white paper look as on the phone). (where: owner)
+- [ ] A video call: Teams, Zoom or Meet in a browser picks the camera and the other side sees it; two programs at once both show it. (where: owner)
+- [ ] The phone turned upright shows whole with black beside it, and turned back fills the picture, the program open all the while or opened again. (where: owner)
+- [ ] Stop on the phone, and "Stop camera" on the Overview, take the camera out of the lists, and a call that had it goes on without a picture and without a hang; starting it again brings it back. (where: owner)
+- [ ] "Let desktop apps access your camera" off in Windows' Settings: "Use as a camera" ends with a notification that says so. (where: owner)
+- [ ] Setup run again over a Pocketdesk whose camera was just in use: no error, and the camera works afterwards (after a restart if setup asks for one). (where: owner)
+- [ ] A Windows 10 PC, and a copy from the zip: Settings shows the switch with why it cannot be used, and "Use as a camera" is greyed with the same words. (where: owner)

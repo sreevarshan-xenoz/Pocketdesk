@@ -252,6 +252,41 @@ jobs:
       - name: Test
         run: cargo test --workspace --exclude pocketdesk-android-bridge --exclude iroh-spike
 
+  # The phone's camera through Windows' own camera service: registered, made
+  # by the server and opened by another program.
+  windows-camera:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # As in the windows job.
+      - name: Install Rust (x86_64-pc-windows-gnu)
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup default stable-x86_64-pc-windows-gnu
+
+      - name: Install MinGW (gcc, CMake, NASM)
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-nasm
+
+      - name: Put MinGW on PATH
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: The camera, for real
+        shell: pwsh
+        run: ./packaging/windows/camera-test.ps1
+
   # The bridge .so is gitignored, so the app build has to produce it first —
   # assembleDebug alone would link whatever stale binary was last copied in,
   # which is exactly the artifact that hid a broken video link on device.
