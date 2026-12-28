@@ -106,9 +106,12 @@ fn run(
         let portal: Proxy<'static> = Proxy::new(&conn, DESTINATION, PATH, INTERFACE).await?;
         // A portal without the interface answers no version.
         portal.get_property::<u32>("version").await?;
-        zbus::Result::Ok((conn, portal))
+        // Heard before any key is asked for: a press may come as soon as
+        // one is given, and keys nothing listens to are not there.
+        let signals = portal.receive_signal("Activated").await?;
+        zbus::Result::Ok((conn, portal, signals))
     });
-    let Ok((conn, portal)) = opened else {
+    let Ok((conn, portal, signals)) = opened else {
         set(unsupported);
         return;
     };
@@ -117,14 +120,13 @@ fn run(
     let session: Arc<Mutex<Option<OwnedObjectPath>>> = Arc::new(Mutex::new(None));
     // Presses, for whichever session is current.
     {
-        let conn = conn.clone();
         let session = session.clone();
         let bound = bound.clone();
         let handle = runtime.handle().clone();
         let _ = std::thread::Builder::new()
             .name("portal-keys-presses".into())
             .spawn(move || {
-                handle.block_on(presses(&conn, &session, &*pressed));
+                handle.block_on(presses(signals, &session, &*pressed));
                 // Gone: no key fires any more, and Settings says so (R4 review).
                 *bound.lock().unwrap_or_else(|e| e.into_inner()) = Bound {
                     unsupported: true,
@@ -177,16 +179,10 @@ fn run(
 
 /// The portal's presses for the current session, until its signals end.
 async fn presses(
-    conn: &Connection,
+    mut signals: zbus::proxy::SignalStream<'static>,
     session: &Arc<Mutex<Option<OwnedObjectPath>>>,
     pressed: &(dyn Fn(&'static str) + Send + Sync),
 ) {
-    let Ok(portal) = Proxy::new(conn, DESTINATION, PATH, INTERFACE).await else {
-        return;
-    };
-    let Ok(mut signals) = portal.receive_signal("Activated").await else {
-        return;
-    };
     while let Some(message) = signals.next().await {
         let Ok((handle, id, _, _)) =
             message
