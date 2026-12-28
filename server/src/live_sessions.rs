@@ -303,6 +303,16 @@ pub async fn run_watcher() {
                     );
                 }
             }
+            // One session of a phone's that may have others (Stop camera).
+            for id in shared::take_session_kicks(&dir, now) {
+                for s in pocketdesk_core::streaming::sessions::kick_session(id) {
+                    tracing::info!(
+                        device_id = s.device_id.as_deref().unwrap_or("<unannounced>"),
+                        peer = %s.peer,
+                        "Ended one streaming session (the desktop app)"
+                    );
+                }
+            }
             for target in shared::take_kicks(&dir, now) {
                 let kicked = pocketdesk_core::streaming::sessions::kick(&target);
                 if kicked.is_empty() {

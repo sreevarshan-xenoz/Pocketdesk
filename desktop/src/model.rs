@@ -1053,12 +1053,13 @@ pub fn session_kind(session: &pocketdesk_core::local::sessions::MirrorSession) -
 }
 
 /// The phones whose camera is this computer's camera now (F6 part 2), by
-/// device id: what the Overview's Stop camera ends.
-pub fn cameras(sessions: &[pocketdesk_core::local::sessions::MirrorSession]) -> Vec<String> {
+/// device id, each with the session it is: what the Overview's Stop camera
+/// ends, and not the same phone's other sessions.
+pub fn cameras(sessions: &[pocketdesk_core::local::sessions::MirrorSession]) -> Vec<(String, u64)> {
     sessions
         .iter()
         .filter(|s| s.webcam)
-        .filter_map(|s| s.device_id.clone())
+        .filter_map(|s| Some((s.device_id.clone()?, s.id)))
         .collect()
 }
 
@@ -2191,18 +2192,24 @@ mod tests {
         );
         assert_eq!(
             cameras(std::slice::from_ref(&camera)),
-            Vec::<String>::new(),
+            Vec::<(String, u64)>::new(),
             "no device said"
         );
         let named = pocketdesk_core::local::sessions::MirrorSession {
+            id: 7,
             device_id: Some("phone".into()),
             ..camera
         };
         let screen = pocketdesk_core::local::sessions::MirrorSession {
-            device_id: Some("other".into()),
+            id: 8,
+            device_id: Some("phone".into()),
             ..session(true, false, false)
         };
-        assert_eq!(cameras(&[named, screen]), vec!["phone".to_string()]);
+        assert_eq!(
+            cameras(&[screen, named]),
+            vec![("phone".to_string(), 7)],
+            "the camera's session, not its screen's"
+        );
     }
 
     /// J3: the Sessions page's recent sessions, newest first, in words.

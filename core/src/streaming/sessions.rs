@@ -233,6 +233,11 @@ pub fn kick_device(device_id: &str) -> Vec<LiveSession> {
     kick_where(|info| is_device(info, device_id))
 }
 
+/// Close the one session `id`, as [`kick`] does.
+pub fn kick_session(id: u64) -> Vec<LiveSession> {
+    kick_where(|info| info.id == id)
+}
+
 /// Whether `info` is a session of the device `device_id`, exactly.
 fn is_device(info: &LiveSession, device_id: &str) -> bool {
     info.device_id.as_deref() == Some(device_id)

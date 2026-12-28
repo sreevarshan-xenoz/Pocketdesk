@@ -138,12 +138,7 @@ pub fn request_kick(state_dir: &Path, target: &str, now_unix: u64) -> io::Result
             "kick target is empty",
         ));
     }
-    let dir = state_dir.join(KICKS_DIR);
-    std::fs::create_dir_all(&dir)?;
-    let name = uuid::Uuid::new_v4().to_string();
-    let tmp = dir.join(format!("{name}.tmp"));
-    std::fs::write(&tmp, format!("{target}\n{now_unix}\n"))?;
-    crate::atomic_file::replace(tmp, dir.join(format!("{name}.kick")))
+    leave_kick(state_dir, target, "kick", now_unix)
 }
 
 /// Ask the running server to end the sessions of the device `device_id`
@@ -156,12 +151,31 @@ pub fn request_kick_device(state_dir: &Path, device_id: &str, now_unix: u64) -> 
             "kick device is empty",
         ));
     }
+    leave_kick(state_dir, device_id, "device", now_unix)
+}
+
+/// Ask the running server to end the one session `session` of its mirror:
+/// one of a phone's, where the phone has others.
+pub fn request_kick_session(state_dir: &Path, session: u64, now_unix: u64) -> io::Result<()> {
+    leave_kick(state_dir, &session.to_string(), "session", now_unix)
+}
+
+/// The sessions of every fresh [`request_kick_session`], each taken once.
+pub fn take_session_kicks(state_dir: &Path, now_unix: u64) -> Vec<u64> {
+    take_kick_files(kick_files(state_dir, "session"), now_unix)
+        .iter()
+        .filter_map(|id| id.parse().ok())
+        .collect()
+}
+
+/// The request to end `target`, a file of its own in `kicks/`.
+fn leave_kick(state_dir: &Path, target: &str, extension: &str, now_unix: u64) -> io::Result<()> {
     let dir = state_dir.join(KICKS_DIR);
     std::fs::create_dir_all(&dir)?;
     let name = uuid::Uuid::new_v4().to_string();
     let tmp = dir.join(format!("{name}.tmp"));
-    std::fs::write(&tmp, format!("{device_id}\n{now_unix}\n"))?;
-    crate::atomic_file::replace(tmp, dir.join(format!("{name}.device")))
+    std::fs::write(&tmp, format!("{target}\n{now_unix}\n"))?;
+    crate::atomic_file::replace(tmp, dir.join(format!("{name}.{extension}")))
 }
 
 /// The devices of every fresh [`request_kick_device`], each taken once.
@@ -431,6 +445,17 @@ mod tests {
         );
         assert!(take_device_kicks(&dir, 1_010).is_empty(), "taken once");
         assert!(request_kick_device(&dir, " ", 1).is_err());
+    }
+
+    #[test]
+    fn a_session_s_kick_names_that_session_alone() {
+        let dir = temp_dir("kick-session");
+        request_kick_session(&dir, 7, 1_000).unwrap();
+        request_kick_session(&dir, 8, 900).unwrap();
+        assert!(take_kicks(&dir, 1_010).is_empty(), "each kind its own");
+        assert!(take_device_kicks(&dir, 1_010).is_empty());
+        assert_eq!(take_session_kicks(&dir, 1_010), vec![7], "8 is stale");
+        assert!(take_session_kicks(&dir, 1_010).is_empty(), "taken once");
     }
 
     #[test]
