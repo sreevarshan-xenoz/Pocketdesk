@@ -160,6 +160,13 @@ pub fn notify_choice(
     !cfg!(test) && windows::notify_choice(summary, body, button, pressed)
 }
 
+/// Whether [`notify_choice`] can show one: Pocketdesk's notifications are not
+/// turned off in Windows' settings.
+#[cfg(windows)]
+pub fn shows_choice() -> bool {
+    !cfg!(test) && windows::shows_choice()
+}
+
 /// Take back the toast [`notify_choice`] showed.
 #[cfg(windows)]
 pub fn remove_choice() {

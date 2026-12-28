@@ -120,11 +120,14 @@ pub struct Warned {
 
 impl Warned {
     /// It is on the screen at `now_unix`: its time counts from when it came.
-    pub fn came_up(&mut self, now_unix: u64) {
-        if !self.seen {
-            self.seen = true;
-            self.at_unix = now_unix;
+    /// Whether that is now.
+    pub fn came_up(&mut self, now_unix: u64) -> bool {
+        if self.seen {
+            return false;
         }
+        self.seen = true;
+        self.at_unix = now_unix;
+        true
     }
 }
 
@@ -275,8 +278,8 @@ mod tests {
             looked_unix: 9_969,
             slept: false,
         };
-        late.came_up(9_970);
-        late.came_up(9_971);
+        assert!(late.came_up(9_970));
+        assert!(!late.came_up(9_971));
         late.looked_unix = 9_999;
         assert_eq!(step(&plan, 10_000, Some(late)), Step::Wait(20));
         late.looked_unix = 10_019;

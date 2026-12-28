@@ -39,6 +39,9 @@ static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 /// let go, so whoever then finds none knows why.
 static BEGUN: AtomicBool = AtomicBool::new(false);
 
+const NO_CANCEL: &str =
+    "it could not warn whoever is at it: its notifications are off, or have no buttons";
+
 const TOO_LATE: &str = "it is too late: the computer is already doing it";
 
 /// What a phone asks: to see the plan, to set one, or to cancel it.
@@ -109,6 +112,9 @@ async fn obey(dir: &Path, ask: Ask, device_id: &str) -> std::result::Result<(), 
         Ask::Set(action, secs) => {
             // Refused now, not at its hour, when it can be known.
             power::may(action).await?;
+            if !can_warn().await {
+                return Err(NO_CANCEL.to_string());
+            }
             let plan = power_later::set(dir, action, secs, device_id, now_unix()).map_err(kept)?;
             BEGUN.store(false, Ordering::SeqCst);
             tracing::info!("Planned: {:?} in {secs} s", plan.action);
@@ -199,8 +205,9 @@ pub async fn run() {
         }
         let now = now_unix();
         if let Some((warning, at)) = &mut warned {
-            if warning.shown.seen() {
-                at.came_up(now);
+            if warning.shown.up() && at.came_up(now) {
+                let quiet = crate::overlay::Fallback::Quiet;
+                crate::overlay::flash(&warning.title, Duration::from_secs(8), quiet);
             }
             at.slept |= crate::platform::asleep() > warning.asleep + Duration::from_secs(1);
         }
@@ -233,7 +240,7 @@ pub async fn run() {
                     carry_out(&dir, &plan).await;
                 } else {
                     tracing::warn!(
-                        "The planned {:?} is dropped: this computer could show no warning",
+                        "The planned {:?} is dropped: this computer could show no warning with Cancel",
                         plan.action
                     );
                     let_go(&dir, &plan).await;
@@ -303,32 +310,42 @@ async fn carry_out(dir: &Path, plan: &Plan) {
     }
 }
 
-/// The warning's title and text, with Cancel in it or where else that is.
-fn words(action: PowerAction, phone: &str, button: bool) -> (String, String) {
-    let title = format!("This computer {} in about a minute", action.words());
-    let ends = matches!(action, PowerAction::Shutdown | PowerAction::Restart);
-    let way_out = match (ends, button) {
-        (true, true) => " Save your work, or press Cancel.",
-        (false, true) => "",
-        (true, false) => " Save your work, or cancel it in the Pocketdesk app.",
-        (false, false) => " Cancel it in the Pocketdesk app.",
-    };
-    (title, format!("Planned from {phone}.{way_out}"))
+/// Whether a warning can be shown here with its Cancel.
+async fn can_warn() -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::plugins::notification::shows_buttons().await;
+    #[cfg(windows)]
+    return tokio::task::spawn_blocking(crate::platform::shows_choice)
+        .await
+        .unwrap_or(false);
+    #[cfg(not(any(windows, target_os = "linux")))]
+    false
 }
 
-/// What of a warning is on the screen, or was.
+/// The warning's title and text.
+fn words(action: PowerAction, phone: &str) -> (String, String) {
+    let title = format!("This computer {} in about a minute", action.words());
+    let text = match action {
+        PowerAction::Shutdown | PowerAction::Restart => {
+            format!("Planned from {phone}. Save your work, or press Cancel.")
+        }
+        PowerAction::Sleep | PowerAction::Hibernate => format!("Planned from {phone}."),
+    };
+    (title, text)
+}
+
+/// The notification with the button, once it is up.
 #[derive(Default)]
 struct Shown {
-    /// The words, or a notification.
-    seen: Arc<AtomicBool>,
-    /// The notification with the button.
     #[cfg(target_os = "linux")]
     asked: crate::plugins::notification::Asked,
+    #[cfg(not(target_os = "linux"))]
+    up: AtomicBool,
 }
 
 impl Shown {
-    /// Whether the notification with the button is up.
-    fn asked(&self) -> bool {
+    /// Whether whoever is at the computer could have read it, and cancelled.
+    fn up(&self) -> bool {
         #[cfg(target_os = "linux")]
         return self
             .asked
@@ -336,20 +353,16 @@ impl Shown {
             .unwrap_or_else(|e| e.into_inner())
             .is_some();
         #[cfg(not(target_os = "linux"))]
-        false
-    }
-
-    /// Whether whoever is at the computer could have read it.
-    fn seen(&self) -> bool {
-        self.asked() || self.seen.load(Ordering::Relaxed)
+        self.up.load(Ordering::Relaxed)
     }
 }
 
 /// A warning on this computer's screen: a notification with Cancel, and for
-/// a moment the words themselves, over whatever fills the screen.
+/// a moment its title, over whatever fills the screen.
 struct Warning {
     /// The plan it is of.
     plan: String,
+    title: String,
     shown: Arc<Shown>,
     /// How long the computer had slept in all when it was given.
     asleep: Duration,
@@ -358,10 +371,8 @@ struct Warning {
 
 impl Warning {
     fn show(dir: &Path, plan: &Plan) -> Self {
-        let phone = crate::state::phone_name(&plan.by);
-        let (title, _) = words(plan.action, &phone, true);
+        let (title, text) = words(plan.action, &crate::state::phone_name(&plan.by));
         let shown = Arc::new(Shown::default());
-        crate::overlay::flash_seen(&title, Duration::from_secs(8), shown.seen.clone());
         let (dir, id) = (dir.to_path_buf(), plan.id.clone());
         let cancel = move || {
             if matches!(power_later::cancel(&dir, Some(&id)), Ok(true)) {
@@ -371,7 +382,8 @@ impl Warning {
         };
         Self {
             plan: plan.id.clone(),
-            task: tokio::spawn(notice(plan.action, phone, shown.clone(), cancel)),
+            task: tokio::spawn(notice(title.clone(), text, shown.clone(), cancel)),
+            title,
             shown,
             asleep: crate::platform::asleep(),
         }
@@ -381,7 +393,7 @@ impl Warning {
         // One on its way to the screen could not be taken back: until it is
         // there, or a moment. (On Windows the task ends as it shows.)
         for _ in 0..40 {
-            if self.task.is_finished() || self.shown.asked() {
+            if self.task.is_finished() || self.shown.up() {
                 break;
             }
             let _ = tokio::time::timeout(Duration::from_millis(50), &mut self.task).await;
@@ -395,61 +407,42 @@ impl Warning {
 }
 
 /// The button's name to the notification server and its label.
+#[cfg(any(windows, target_os = "linux"))]
 const CANCEL: (&str, &str) = ("cancel", "Cancel");
 
 /// Show the notification and run `cancel` when its button is pressed.
 #[cfg(target_os = "linux")]
 async fn notice(
-    action: PowerAction,
-    phone: String,
+    title: String,
+    text: String,
     shown: Arc<Shown>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
-    let (title, text) = words(action, &phone, true);
     match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown.asked).await {
         Ok(true) => cancel(),
         Ok(false) => {}
-        Err(e) => {
-            tracing::debug!("The warning's button cannot be shown: {e}");
-            let (title, text) = words(action, &phone, false);
-            let _ = tokio::task::spawn_blocking(move || {
-                if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
-                    shown.seen.store(true, Ordering::Relaxed);
-                }
-            })
-            .await;
-        }
+        Err(e) => tracing::debug!("The warning cannot be shown: {e}"),
     }
 }
 
 #[cfg(windows)]
 async fn notice(
-    action: PowerAction,
-    phone: String,
+    title: String,
+    text: String,
     shown: Arc<Shown>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
-    let (title, text) = words(action, &phone, true);
     let _ = tokio::task::spawn_blocking(move || {
         if crate::platform::notify_choice(&title, &text, CANCEL, cancel) {
-            shown.seen.store(true, Ordering::Relaxed);
+            shown.up.store(true, Ordering::Relaxed);
         }
     })
     .await;
 }
 
+/// No plan is taken here ([`can_warn`]).
 #[cfg(not(any(windows, target_os = "linux")))]
-async fn notice(
-    action: PowerAction,
-    phone: String,
-    shown: Arc<Shown>,
-    _cancel: impl FnOnce() + Send + 'static,
-) {
-    let (title, text) = words(action, &phone, false);
-    if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
-        shown.seen.store(true, Ordering::Relaxed);
-    }
-}
+async fn notice(_: String, _: String, _: Arc<Shown>, _: impl FnOnce() + Send + 'static) {}
 
 #[cfg(test)]
 mod tests {
@@ -596,20 +589,14 @@ mod tests {
 
     #[test]
     fn the_warning_says_what_who_and_the_way_out() {
-        let (title, text) = words(PowerAction::Shutdown, "Test Phone", true);
+        let (title, text) = words(PowerAction::Shutdown, "Test Phone");
         assert_eq!(title, "This computer shuts down in about a minute");
         assert_eq!(
             text,
             "Planned from Test Phone. Save your work, or press Cancel."
         );
-        let (title, text) = words(PowerAction::Sleep, "Test Phone", true);
+        let (title, text) = words(PowerAction::Sleep, "Test Phone");
         assert_eq!(title, "This computer goes to sleep in about a minute");
         assert_eq!(text, "Planned from Test Phone.");
-        // No button to press: where else.
-        let (_, text) = words(PowerAction::Sleep, "Test Phone", false);
-        assert_eq!(
-            text,
-            "Planned from Test Phone. Cancel it in the Pocketdesk app."
-        );
     }
 }

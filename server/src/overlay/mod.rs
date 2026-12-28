@@ -13,8 +13,6 @@
 //! One thread draws them and takes them down: a flash replaces the one
 //! showing, never stacks on it.
 
-use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 #[cfg(target_os = "linux")]
@@ -43,15 +41,6 @@ pub enum Fallback {
 /// notification says it. Returns at once: the drawing is another
 /// thread's.
 pub fn flash(text: &str, how_long: Duration, fallback: Fallback) {
-    show(text, how_long, fallback, None);
-}
-
-/// [`flash`] with no fallback; `seen` is set once it is on a screen.
-pub fn flash_seen(text: &str, how_long: Duration, seen: Arc<AtomicBool>) {
-    show(text, how_long, Fallback::Quiet, Some(seen));
-}
-
-fn show(text: &str, how_long: Duration, fallback: Fallback, seen: Option<Arc<AtomicBool>>) {
     let lines = lines(text);
     if lines.is_empty() {
         return;
@@ -59,12 +48,12 @@ fn show(text: &str, how_long: Duration, fallback: Fallback, seen: Option<Arc<Ato
     #[cfg(windows)]
     {
         let _ = fallback;
-        windows::flash(lines, how_long, seen);
+        windows::flash(lines, how_long);
     }
     #[cfg(target_os = "linux")]
-    wayland::flash(lines, how_long, fallback, seen);
+    wayland::flash(lines, how_long, fallback);
     #[cfg(not(any(windows, target_os = "linux")))]
-    let _ = (how_long, fallback, seen);
+    let _ = (how_long, fallback);
 }
 
 /// `text`'s lines as a badge shows them: each of its own lines wrapped at

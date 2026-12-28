@@ -5,6 +5,7 @@ use windows::Foundation::{IPropertyValue, TypedEventHandler};
 use windows::UI::Notifications::{
     NotificationData, NotificationSetting, NotificationUpdateResult, ToastActivatedEventArgs,
     ToastDismissalReason, ToastDismissedEventArgs, ToastNotification, ToastNotificationManager,
+    ToastNotifier,
 };
 use windows::Win32::Foundation::{
     CloseHandle, E_ACCESSDENIED, ERROR_ALREADY_EXISTS, ERROR_INVALID_PARAMETER, GetLastError,
@@ -709,6 +710,24 @@ static CHOICE: std::sync::Mutex<Option<ToastNotification>> = std::sync::Mutex::n
 /// Its tag, in the group of its own that [`remove_choice`] clears.
 const CHOICE_TAG: &str = "choice";
 
+/// See [`super::shows_choice`].
+pub(super) fn shows_choice() -> bool {
+    let read = || -> windows::core::Result<bool> {
+        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+        register_aumid()?;
+        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?;
+        Ok(!turned_off(&notifier))
+    };
+    read().unwrap_or(false)
+}
+
+/// Turned off in Windows' settings: showing one is no error then.
+fn turned_off(notifier: &ToastNotifier) -> bool {
+    notifier
+        .Setting()
+        .is_ok_and(|s| s != NotificationSetting::Enabled)
+}
+
 /// See [`super::notify_choice`].
 pub(super) fn notify_choice(
     summary: &str,
@@ -744,11 +763,7 @@ pub(super) fn notify_choice(
             },
         ))?;
         let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?;
-        // Turned off in Windows' settings, showing it is no error.
-        if notifier
-            .Setting()
-            .is_ok_and(|s| s != NotificationSetting::Enabled)
-        {
+        if turned_off(&notifier) {
             return Err(windows::core::Error::from(E_ACCESSDENIED));
         }
         notifier.Show(&toast)?;

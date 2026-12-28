@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1619 open items.
+1620 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 248 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 249 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1006,6 +1006,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Linux computer, Sleep "At a time" two minutes off: a warning with Cancel a minute before, then it sleeps. (where: owner)
 - On the Windows PC, Sleep (never the Shut down that is chosen at first) "At a time" two minutes off: the warning comes with Cancel, over a full-screen window too, and Cancel on it leaves the computer on. (where: owner)
 - A Sleep plan made, the computer put to sleep by hand and woken after its time: it stays on; also when put to sleep for a few seconds after the warning came. (where: owner)
+- On the Windows PC with Pocketdesk's notifications turned off in Windows' settings: a Sleep plan is refused, and the phone says why. (where: owner)
 - An older computer: the phone says that its Pocketdesk is too old to plan this. (where: owner)
 
 ## A phone with a SIM

@@ -13,9 +13,8 @@ use std::io::Write;
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use ab_glyph::{Font, FontVec, GlyphId, PxScale, ScaleFont, point};
@@ -69,8 +68,6 @@ struct Flash {
     lines: Vec<String>,
     until: Instant,
     fallback: Fallback,
-    /// Set once it shows.
-    seen: Option<Arc<AtomicBool>>,
 }
 
 static SENDER: OnceLock<Mutex<Option<Sender<Flash>>>> = OnceLock::new();
@@ -90,18 +87,12 @@ fn sender() -> Option<Sender<Flash>> {
 }
 
 /// Show `lines` on every output for `how_long`, in place of what shows.
-pub fn flash(
-    lines: Vec<String>,
-    how_long: Duration,
-    fallback: Fallback,
-    seen: Option<Arc<AtomicBool>>,
-) {
+pub fn flash(lines: Vec<String>, how_long: Duration, fallback: Fallback) {
     if let Some(tx) = sender() {
         let _ = tx.send(Flash {
             lines,
             until: Instant::now() + how_long,
             fallback,
-            seen,
         });
     }
 }
@@ -137,9 +128,6 @@ fn run(flashes: Receiver<Flash>) {
             Some(badge) => {
                 shown = Some(badge);
                 until = flash.until;
-                if let Some(seen) = &flash.seen {
-                    seen.store(true, Ordering::Relaxed);
-                }
             }
             None if flash.fallback == Fallback::Quiet => {
                 tracing::debug!("Badge: not drawn here, and not one to notify");

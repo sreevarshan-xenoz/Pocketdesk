@@ -1678,6 +1678,15 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
     })
 }
 
+/// Whether [`ask_with_button`] can show one here.
+#[cfg(target_os = "linux")]
+pub(crate) async fn shows_buttons() -> bool {
+    match notifications_proxy().await {
+        Ok(proxy) => server_caps(&proxy).await.actions,
+        Err(_) => false,
+    }
+}
+
 /// A notification [`ask_with_button`] showed: the bus name of the server
 /// that did, and the id it gave. Another server's same id is another's.
 #[cfg(target_os = "linux")]
