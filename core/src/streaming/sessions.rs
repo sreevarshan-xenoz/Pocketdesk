@@ -113,7 +113,17 @@ pub(crate) fn register(
             },
         );
     }
+    if streamed.input {
+        super::portal_input::driven();
+    }
     SessionHandle { id }
+}
+
+/// Whether a device now in a session may give input.
+pub(crate) fn one_may_drive() -> bool {
+    registry()
+        .lock()
+        .is_ok_and(|reg| reg.sessions.values().any(|e| e.info.streamed.input))
 }
 
 /// RAII deregistration — the session is live exactly as long as the

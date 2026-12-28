@@ -211,18 +211,67 @@ pub fn wanted() -> bool {
 
 type Sender = tokio::sync::mpsc::UnboundedSender<PortalEvent>;
 
+/// A session's worker while its capture holds it.
+struct Worker {
+    id: u64,
+    tx: Sender,
+    /// It has been told [`WARM_UP`].
+    warm: bool,
+}
+
+impl Worker {
+    fn warm_up(&mut self) {
+        if !std::mem::replace(&mut self.warm, true) {
+            for event in WARM_UP {
+                let _ = self.tx.send(event);
+            }
+        }
+    }
+}
+
 /// The sessions' workers while their captures hold them, oldest first.
 /// Input goes to the newest; an older one is kept until its capture ends,
 /// since dropping its sender would end its worker and close the portal
 /// session another phone still watches (N8 review).
-static SESSIONS: Mutex<Vec<(u64, Sender)>> = Mutex::new(Vec::new());
+struct Workers(Vec<Worker>);
+
+impl Workers {
+    fn add(&mut self, id: u64, tx: Sender) {
+        self.0.push(Worker {
+            id,
+            tx,
+            warm: false,
+        });
+    }
+
+    fn driven(&mut self) {
+        self.0.iter_mut().for_each(Worker::warm_up);
+    }
+
+    fn send(&mut self, event: PortalEvent) -> bool {
+        self.0.last_mut().is_some_and(|worker| {
+            worker.warm_up();
+            worker.tx.send(event).is_ok()
+        })
+    }
+}
+
+static SESSIONS: Mutex<Workers> = Mutex::new(Workers(Vec::new()));
+
+fn sessions() -> std::sync::MutexGuard<'static, Workers> {
+    SESSIONS.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Tell the newest session `event`; false when there is none.
 pub fn send(event: PortalEvent) -> bool {
-    match SESSIONS.lock().unwrap_or_else(|e| e.into_inner()).last() {
-        Some((_, tx)) => tx.send(event).is_ok(),
-        None => false,
-    }
+    sessions().send(event)
+}
+
+/// A device that may give input has started a session: have the desktop make
+/// the pointer and keyboard of each capture's session now, before the first
+/// tap.
+pub fn driven() {
+    sessions().driven();
 }
 
 /// A capture's session, registered while it lives; the newest wins, and
@@ -234,7 +283,8 @@ pub struct Registered(u64);
 /// own the desktop has a pointer and a keyboard only from the session's
 /// first event of each, and a program hears nothing until it has taken them:
 /// GNOME lost every session's first tap and first key. It also tells at once
-/// of a session that takes no input.
+/// of a session that takes no input. Only where a device that may give input
+/// is in a session: one that may only look must not wake the screen.
 const WARM_UP: [PortalEvent; 3] = [
     PortalEvent::Motion { dx: 0.0, dy: 0.0 },
     PortalEvent::Key {
@@ -247,26 +297,22 @@ const WARM_UP: [PortalEvent; 3] = [
     },
 ];
 
-/// Register `tx` as the live session's worker, with [`WARM_UP`] to do first.
+/// Register `tx` as the live session's worker, with [`WARM_UP`] to do first
+/// if a device now in a session may give input.
 pub fn register(tx: Sender) -> Registered {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-    for event in WARM_UP {
-        let _ = tx.send(event);
-    }
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    SESSIONS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push((id, tx));
+    sessions().add(id, tx);
+    // Asked after it is added: a device that joins later says so itself.
+    if super::sessions::one_may_drive() {
+        driven();
+    }
     Registered(id)
 }
 
 impl Drop for Registered {
     fn drop(&mut self) {
-        SESSIONS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .retain(|(id, _)| *id != self.0);
+        sessions().0.retain(|worker| worker.id != self.0);
     }
 }
 
@@ -333,44 +379,49 @@ mod tests {
         assert!((x - 959.5).abs() < 0.1);
     }
 
+    fn heard(rx: &mut tokio::sync::mpsc::UnboundedReceiver<PortalEvent>) -> Vec<PortalEvent> {
+        std::iter::from_fn(|| rx.try_recv().ok()).collect()
+    }
+
     #[test]
     fn events_reach_the_newest_session_and_stop_with_it() {
         let (old_tx, mut old_rx) = tokio::sync::mpsc::unbounded_channel();
         let (new_tx, mut new_rx) = tokio::sync::mpsc::unbounded_channel();
-        let old = register(old_tx);
-        let new = register(new_tx);
+        let mut workers = Workers(Vec::new());
+        workers.add(1, old_tx);
+        workers.add(2, new_tx);
+        workers.driven();
         // Each starts by having the desktop make its pointer and keyboard.
-        for rx in [&mut old_rx, &mut new_rx] {
-            let first: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
-            assert_eq!(first, WARM_UP);
-        }
+        assert_eq!(heard(&mut old_rx), WARM_UP);
+        assert_eq!(heard(&mut new_rx), WARM_UP);
         let key = PortalEvent::Key {
             code: 30,
             pressed: true,
         };
-        assert!(send(key));
-        assert_eq!(new_rx.try_recv(), Ok(key));
+        assert!(workers.send(key));
+        assert_eq!(heard(&mut new_rx), [key]);
         assert_eq!(
             old_rx.try_recv(),
             Err(tokio::sync::mpsc::error::TryRecvError::Empty),
             "the newest wins, and the older one's worker is not ended by it (N8 review)"
         );
-        drop(old);
-        assert!(
-            send(PortalEvent::Key {
-                code: 30,
-                pressed: false
-            }),
-            "an older one's end leaves it"
-        );
-        drop(new);
-        assert!(
-            !send(PortalEvent::Key {
-                code: 30,
-                pressed: true
-            }),
-            "none left"
-        );
+        workers.0.retain(|worker| worker.id != 1);
+        assert!(workers.send(key), "an older one's end leaves it");
+        workers.0.clear();
+        assert!(!workers.send(key), "none left");
+    }
+
+    /// A phone that may only look presses and moves nothing by starting.
+    #[test]
+    fn a_session_no_one_drives_is_told_nothing_until_someone_does() {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut workers = Workers(Vec::new());
+        workers.add(1, tx);
+        assert_eq!(heard(&mut rx), []);
+        workers.driven();
+        assert_eq!(heard(&mut rx), WARM_UP);
+        workers.driven();
+        assert_eq!(heard(&mut rx), [], "once");
     }
 
     #[test]
