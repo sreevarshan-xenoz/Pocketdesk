@@ -4254,3 +4254,13 @@ Built 2026-12-28. "Offer phones as a camera" works on Windows 11 too: the server
 - [ ] "Let desktop apps access your camera" off in Windows' Settings: "Use as a camera" ends with a notification that says so. (where: owner)
 - [ ] Setup run again over a Pocketdesk whose camera was just in use: no error, no restart asked for, and the camera works afterwards; `Pocketdesk\camera` in Program Files holds one DLL, or two until the next setup. (where: owner)
 - [ ] A Windows 10 PC, and a copy from the zip: Settings shows the switch with why it cannot be used, and "Use as a camera" is greyed with the same words. (where: owner)
+
+## 314. Each program's volume from the phone
+
+Built 2026-12-28. On the phone, a computer's Sound page (or Remote's sound button) lists the programs with sound open on it.
+
+- [ ] On Windows, with a browser playing and one more program open: both are listed by the names Windows' volume mixer gives them, "System sounds" too; a slider moves the mixer's, Mute mutes only that program, and a change made in the mixer shows on the phone within a few seconds. (where: owner)
+- [ ] A program playing to a second output (headphones chosen for it in Windows' settings) is listed and follows its slider. (where: owner)
+- [ ] The same on a Linux computer, against pavucontrol. (where: linux)
+- [ ] TalkBack reads each row as "Mute <program>", its state, and "Volume of <program>" with its value; on a small phone the list scrolls down to the outputs. (where: here)
+- [ ] "Each program's volume" off in the phone's Settings: the list is gone, the rest of the page as before. (where: here)

@@ -51,6 +51,8 @@
     <string name="settings_keep_file_dates_summary">Los archivos enviados al equipo conservan la fecha de su último cambio, y los que llegan de él la suya en Downloads/Pocketdesk. Una carpeta elegida en \"Los archivos de equipos van a\" no puede conservarlas</string>
     <string name="settings_volume_keys">Las teclas de volumen cambian el volumen del equipo</string>
     <string name="settings_volume_keys_summary">En Remoto, las teclas y el panel de volumen del teléfono suben y bajan el equipo. Necesita el permiso de Audio del equipo. Como altavoz del equipo, las teclas siguen siendo del teléfono</string>
+    <string name="settings_app_volumes">El volumen de cada programa</string>
+    <string name="settings_app_volumes_summary">La página de sonido del equipo muestra los programas que suenan en él, cada uno con su volumen y su silencio. Necesita el permiso de Audio del equipo</string>
     <string name="settings_retry_transfers_summary">Un archivo que se corta a mitad se vuelve a enviar hasta 3 veces, desde donde se detuvo; sin red, antes espera hasta 3 minutos a que vuelva</string>
     <string name="settings_internet_files">Archivos por internet</string>
     <string name="settings_internet_files_summary">Envía y recibe archivos con un equipo al que llegas desde fuera, por el mismo enlace. El equipo también puede desactivarlo</string>
@@ -361,6 +363,11 @@
     <string name="audio_muted">(silenciado)</string>
     <string name="mute">Silenciar</string>
     <string name="output_device">Dispositivo de salida</string>
+    <string name="app_volumes">Programas</string>
+    <string name="app_volumes_none">Ningún programa usa el sonido</string>
+    <string name="app_volume_of">Volumen de %1$s</string>
+    <string name="app_volume_mute">Silenciar %1$s</string>
+    <string name="app_volume_percent">%1$d%%</string>
     <string name="audio_rejected">El equipo rechazó la solicitud</string>
         <string name="audio_failed">Error de control de audio</string>
     <string name="err_host_unreachable">Nadie respondió en esa dirección. ¿Está Pocketdesk activo en el equipo?</string>

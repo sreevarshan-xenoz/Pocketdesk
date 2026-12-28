@@ -31,7 +31,7 @@ pub(crate) struct Endpoint {
     pub(crate) is_default: bool,
 }
 
-fn enumerator() -> Result<IMMDeviceEnumerator> {
+pub(super) fn enumerator() -> Result<IMMDeviceEnumerator> {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
         .context("opening the audio device enumerator")

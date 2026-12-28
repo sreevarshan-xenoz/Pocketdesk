@@ -25,6 +25,7 @@ object Prefs {
     private const val KEY_AUTO_RECONNECT = "auto_reconnect"
     private const val KEY_RETRY_TRANSFERS = "retry_transfers"
     private const val KEY_VOLUME_KEYS = "volume_keys"
+    private const val KEY_APP_VOLUMES = "app_volumes"
     private const val KEY_KEEP_FILE_DATES = "keep_file_dates"
     private const val KEY_DOWNLOAD_TREE = "download_tree"
     private const val KEY_CONTROL_FROM_COMPUTER = "control_from_computer"
@@ -829,6 +830,15 @@ object Prefs {
 
     fun setVolumeKeys(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_VOLUME_KEYS, enabled) }
+        bump()
+    }
+
+    /** The computer's sound sheet lists its programs, each with its volume. On by default. */
+    fun appVolumes(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_APP_VOLUMES, true)
+
+    fun setAppVolumes(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_APP_VOLUMES, enabled) }
         bump()
     }
 

@@ -236,6 +236,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     { Prefs.setVolumeKeys(context, it) },
                 )
                 SettingSwitch(
+                    stringResource(R.string.settings_app_volumes),
+                    stringResource(R.string.settings_app_volumes_summary),
+                    Prefs.appVolumes(context),
+                    { Prefs.setAppVolumes(context, it) },
+                )
+                SettingSwitch(
                     stringResource(R.string.settings_show_driving),
                     stringResource(R.string.settings_show_driving_summary),
                     Prefs.showDriving(context),

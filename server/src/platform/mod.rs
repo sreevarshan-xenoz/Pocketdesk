@@ -7,6 +7,8 @@
 use std::time::Duration;
 
 #[cfg(windows)]
+pub(crate) mod app_volume_windows;
+#[cfg(windows)]
 pub(crate) mod audio_windows;
 // Built everywhere so its conversions are tested on every OS; only Windows
 // reads and writes DIBs.

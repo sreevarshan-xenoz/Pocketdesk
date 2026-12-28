@@ -59,6 +59,7 @@ object LlIcons {
     val Snowflake = LlGlyph(R.drawable.ic_ll_snowflake)
     val Terminal = LlGlyph(R.drawable.ic_ll_terminal)
     val Volume = LlGlyph(R.drawable.ic_ll_volume)
+    val VolumeOff = LlGlyph(R.drawable.ic_ll_volume_off)
     val Mic = LlGlyph(R.drawable.ic_ll_mic)
     val Pin = LlGlyph(R.drawable.ic_ll_pin)
     val Notifications = LlGlyph(R.drawable.ic_ll_notifications)

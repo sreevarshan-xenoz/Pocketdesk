@@ -14,6 +14,10 @@ use crate::audio_control;
 /// - `{action: "setMuted", muted: bool}`
 /// - `{action: "sinks"}` → `{ok, sinks: [{index, name, description, isDefault}], default}`
 /// - `{action: "selectSink", name}` → routes the default output
+/// - `{action: "apps"}` → `{ok, apps: [{id, name, volume, muted, playing}]}`:
+///   each program that has sound open
+/// - `{action: "setAppVolume", app: id, volume: 0..100}`
+/// - `{action: "setAppMuted", app: id, muted: bool}`
 /// - `{action: "media"}` → `{ok, playing}`: what is playing (T8c, [`crate::media`])
 /// - `{action: "mediaControl", command: "playPause" | "next" | "previous"}`
 #[derive(Debug, Default)]
@@ -84,6 +88,8 @@ impl Plugin for AudioControlPlugin {
             .get("name")
             .and_then(|v| v.as_str())
             .map(str::to_string);
+        let app_change = matches!(action.as_str(), "setAppVolume" | "setAppMuted")
+            .then(|| audio_control::requested(&action, &packet.body));
         // O6: the player the phone chose, if it names one, and whether it
         // wants the players listed (the Sound sheet only: a list is a second
         // read, so the widget's and watch's asks go without, O6 review).
@@ -93,6 +99,12 @@ impl Plugin for AudioControlPlugin {
         // All helpers spawn blocking CLI processes.
         let action_owned = action.clone();
         let outcome = tokio::task::spawn_blocking(move || match action_owned.as_str() {
+            "apps" => audio_control::apps(),
+            "setAppVolume" | "setAppMuted" => {
+                let (app, change) = app_change.unwrap_or_else(|| Err("no change".to_string()))?;
+                audio_control::change_app(&app, change)?;
+                Ok(audio_control::changed(&app, change))
+            }
             "setVolume" => match volume {
                 Some(v) => audio_control::set_volume(v)
                     .map(|_| json!({ "ok": true, "volume": v.min(100) })),
@@ -145,7 +157,7 @@ fn reply(
         Err(e) => {
             // The Now playing card asks every 2 s: a computer with no
             // player tool would otherwise warn as often.
-            if action == "media" {
+            if matches!(action, "media" | "apps") {
                 tracing::debug!("audio-control: {action} failed: {e}");
             } else {
                 tracing::warn!("audio-control: {action} failed: {e}");

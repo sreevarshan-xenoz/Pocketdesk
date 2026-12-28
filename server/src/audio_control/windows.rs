@@ -4,6 +4,8 @@
 
 use serde_json::{Value, json};
 
+use super::apps::{self, Change, Stream};
+use crate::platform::app_volume_windows as mixer;
 use crate::platform::audio_windows as endpoints;
 
 fn reason(e: anyhow::Error) -> String {
@@ -53,4 +55,45 @@ pub fn sinks() -> Result<Value, String> {
 /// Route the default output to the endpoint whose ID is `name`.
 pub fn select_sink(name: String) -> Result<(), String> {
     endpoints::set_default(&name).map_err(reason)
+}
+
+/// The programs in Windows' volume mixer, with the volume of each.
+pub fn apps() -> Result<Value, String> {
+    let sessions = mixer::sessions().map_err(reason)?;
+    Ok(apps::answer(
+        sessions
+            .into_iter()
+            .filter_map(|session| {
+                let (volume, muted) = session.level().ok()?;
+                Some(Stream {
+                    playing: session.playing,
+                    id: session.id,
+                    name: session.name,
+                    volume,
+                    muted,
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// Change every session of the program `app`.
+pub fn change_app(app: &str, change: Change) -> Result<(), String> {
+    let mut outcome = Err(apps::GONE.to_string());
+    for session in mixer::sessions().map_err(reason)? {
+        if session.id != app {
+            continue;
+        }
+        let done = match change {
+            Change::Volume(percent) => session.set_volume(percent),
+            Change::Muted(muted) => session.set_muted(muted),
+        };
+        match done {
+            Ok(()) => outcome = Ok(()),
+            // A session may end between the list and the change.
+            Err(e) if outcome.is_err() => outcome = Err(e.message()),
+            Err(_) => {}
+        }
+    }
+    outcome
 }

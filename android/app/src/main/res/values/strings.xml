@@ -60,6 +60,8 @@
     <string name="settings_keep_file_dates_summary">Files sent to the computer keep the date they were last changed, and files from it keep theirs in Downloads/Pocketdesk. A folder picked under \"Files from computers go to\" cannot keep them</string>
     <string name="settings_volume_keys">Volume keys change the computer\'s volume</string>
     <string name="settings_volume_keys_summary">In Remote, the phone\'s volume keys and volume panel turn the computer up and down. Needs the computer\'s Audio permission. As the computer\'s speaker, the keys stay the phone\'s</string>
+    <string name="settings_app_volumes">Each program\'s volume</string>
+    <string name="settings_app_volumes_summary">The computer\'s sound page lists the programs that play there, each with its own volume and mute. Needs the computer\'s Audio permission</string>
     <string name="settings_retry_transfers_summary">A file that stops part way is sent again up to 3 times, continuing where it stopped; with no network it first waits up to 3 minutes for one</string>
     <string name="settings_internet_files">Files over the internet</string>
     <string name="settings_internet_files_summary">Send and receive files with a computer reached from away, on the same link. The computer may turn this off too</string>
@@ -365,6 +367,11 @@
     <string name="audio_muted">(muted)</string>
     <string name="mute">Mute</string>
     <string name="output_device">Output device</string>
+    <string name="app_volumes">Programs</string>
+    <string name="app_volumes_none">No program has sound open</string>
+    <string name="app_volume_of">Volume of %1$s</string>
+    <string name="app_volume_mute">Mute %1$s</string>
+    <string name="app_volume_percent">%1$d%%</string>
     <string name="audio_rejected">The computer refused the request</string>
     <string name="audio_failed">Audio control failed</string>
     <string name="err_host_unreachable">Nothing answered on that address. Is Pocketdesk running on the computer?</string>
