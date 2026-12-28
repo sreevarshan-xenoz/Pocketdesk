@@ -151,12 +151,16 @@ impl Plugin for PowerLaterPlugin {
                 detail: e.to_string(),
             }
         })?;
+        // With pairing not required an unpaired phone gets this far: it could
+        // plan nothing that would be done, but see or undo another's plan.
+        let may = crate::plugins::pair::allows(sender.device_id(), Capability::Power);
         let outcome = match asked(&packet.body) {
+            _ if !may => Err(power::NOT_PERMITTED.to_string()),
             Ok(ask) => obey(&dir, ask, sender.device_id()).await,
             Err(why) => Err(why),
         };
         let now = now_unix();
-        let plan = power_later::current(&dir, now);
+        let plan = power_later::current(&dir, now).filter(|_| may);
         sender
             .send_packet(&answer(packet, &outcome, plan.as_ref(), now))
             .await
@@ -439,6 +443,56 @@ mod tests {
         ] {
             assert!(asked(&json!({ "set": wrong })).is_err());
         }
+    }
+
+    struct Phone(&'static str, std::sync::Mutex<Vec<NetworkPacket>>);
+
+    #[async_trait::async_trait]
+    impl DeviceSender for Phone {
+        fn device_id(&self) -> &str {
+            self.0
+        }
+        fn connection_id(&self) -> &str {
+            self.0
+        }
+        async fn send_packet(&self, packet: &NetworkPacket) -> Result<()> {
+            self.1.lock().unwrap().push(packet.clone());
+            Ok(())
+        }
+    }
+
+    /// With pairing not required, an unpaired phone's packets come this far.
+    #[tokio::test]
+    async fn an_unpaired_phone_neither_sees_nor_undoes_a_plan() {
+        let dir = crate::state::state_dir().unwrap();
+        let trust = crate::state::trust_store_path().unwrap();
+        let paired = "power-later-paired";
+        pocketdesk_core::protocol::kdeconnect::TrustStore::update(trust, |s| {
+            s.trust_device(paired)
+        })
+        .unwrap();
+        let plan = power_later::set(&dir, PowerAction::Sleep, 1_800, paired, now_unix()).unwrap();
+        let ask = async |phone, body| {
+            let phone = Phone(phone, std::sync::Mutex::default());
+            let packet = NetworkPacket::new(POWER_LATER).with_body(body);
+            PowerLaterPlugin
+                .handle_packet(&packet, &phone)
+                .await
+                .unwrap();
+            phone.1.into_inner().unwrap().remove(0).body
+        };
+        for body in [
+            json!({}),
+            json!({"cancel": true}),
+            json!({"set": {"action": "sleep", "in_secs": 60}}),
+        ] {
+            let said = ask("power-later-stranger", body).await;
+            assert_eq!((&said["ok"], &said["plan"]), (&json!(false), &Value::Null));
+        }
+        assert_eq!(power_later::load(&dir), Some(plan), "left as it was");
+        assert_eq!(ask(paired, json!({})).await["plan"]["action"], "sleep");
+        assert_eq!(ask(paired, json!({"cancel": true})).await["ok"], true);
+        assert_eq!(power_later::load(&dir), None);
     }
 
     #[test]
