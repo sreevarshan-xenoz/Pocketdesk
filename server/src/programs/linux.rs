@@ -305,7 +305,7 @@ fn signal(process: &Process, signal: libc::c_int) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Ended, end, id_of};
+    use super::super::{Ended, Those, end, id_of};
     use super::*;
 
     #[test]
@@ -476,7 +476,7 @@ mod tests {
     fn a_program_that_closes_when_asked_is_gone() {
         let own = Own::start("pdtestsleeper", "");
         assert_eq!(
-            end(&own.id(), false),
+            end(&own.id(), &Those::new()),
             Ok(Ended::Gone("pdtestsleeper".into()))
         );
         assert!(!runs_still(&own.process));
@@ -485,10 +485,14 @@ mod tests {
     #[test]
     fn one_that_does_not_stays_open_until_it_is_forced() {
         let own = Own::start("pdteststubborn", "trap '' TERM;");
-        assert_eq!(end(&own.id(), false), Ok(Ended::Open));
+        let its = Those::from([(own.process.pid, own.process.started)]);
+        assert_eq!(end(&own.id(), &Those::new()), Ok(Ended::Open(its.clone())));
+        // What stayed open was another, closed since: this one is not forced.
+        let before = Those::from([(own.process.pid, own.process.started - 1)]);
+        assert_eq!(end(&own.id(), &before), Ok(Ended::Open(its.clone())));
         assert!(runs_still(&own.process));
         assert_eq!(
-            end(&own.id(), true),
+            end(&own.id(), &its),
             Ok(Ended::Gone("pdteststubborn".into()))
         );
         assert!(!runs_still(&own.process));

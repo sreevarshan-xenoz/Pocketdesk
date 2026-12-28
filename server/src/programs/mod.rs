@@ -133,19 +133,23 @@ fn listed() -> Vec<Value> {
         .collect()
 }
 
+/// Processes, each by its number and its start.
+type Those = HashSet<(u32, u64)>;
+
 /// What came of ending a program.
 #[derive(Debug, PartialEq, Eq)]
 enum Ended {
     /// It is gone (or was not there any more).
     Gone(String),
-    /// Asked to close, and still open: it may be asking about unsaved work.
-    Open,
+    /// Asked to close, and these are open still: it may be asking about
+    /// unsaved work.
+    Open(Those),
 }
 
-/// End the program the phone calls `id`: asked to close, or with `force`
+/// End the program the phone calls `id`: asked to close, or those of `force`
 /// ended at once. Blocks until it is gone, a few seconds at most.
-fn end(id: &str, force: bool) -> std::result::Result<Ended, String> {
-    let its: Vec<Process> = system::processes()
+fn end(id: &str, force: &Those) -> std::result::Result<Ended, String> {
+    let mut its: Vec<Process> = system::processes()
         .into_iter()
         .filter(|p| id_of(&p.runs) == id)
         .collect();
@@ -153,7 +157,10 @@ fn end(id: &str, force: bool) -> std::result::Result<Ended, String> {
         return Ok(Ended::Gone(String::new()));
     };
     let name = system::name(&first.runs);
-    if force {
+    // None of those there: it was opened again since, and is asked first.
+    let forced = its.iter().any(|p| force.contains(&(p.pid, p.started)));
+    if forced {
+        its.retain(|p| force.contains(&(p.pid, p.started)));
         its.iter().for_each(system::kill);
     } else {
         // Only those it began with: they close their own helpers.
@@ -161,16 +168,19 @@ fn end(id: &str, force: bool) -> std::result::Result<Ended, String> {
         let heads: Vec<&Process> = its.iter().filter(|p| !pids.contains(&p.parent)).collect();
         system::ask_to_close(&heads);
     }
-    let until = Instant::now() + if force { ENDS_IN } else { CLOSES_IN };
+    let until = Instant::now() + if forced { ENDS_IN } else { CLOSES_IN };
     loop {
-        if !its.iter().any(system::runs_still) {
+        its.retain(system::runs_still);
+        if its.is_empty() {
             return Ok(Ended::Gone(name));
         }
         if Instant::now() >= until {
-            return if force {
+            return if forced {
                 Err(format!("{name} could not be ended"))
             } else {
-                Ok(Ended::Open)
+                Ok(Ended::Open(
+                    its.iter().map(|p| (p.pid, p.started)).collect(),
+                ))
             };
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -426,23 +436,29 @@ fn is_a_helper(name: &str) -> bool {
 const FORCED_WITHIN: Duration = Duration::from_secs(15 * 60);
 
 /// The programs that stayed open when asked to close: the phone that had
-/// them asked, their id, and when.
-static STAYED: Mutex<Vec<(String, String, Instant)>> = Mutex::new(Vec::new());
+/// them asked, their id, what stayed, and when.
+static STAYED: Mutex<Vec<(String, String, Those, Instant)>> = Mutex::new(Vec::new());
 
-fn stayed_open(device: &str, id: &str) {
+fn stayed_open(device: &str, id: &str, those: Those) {
     let mut all = STAYED.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(_, _, at)| at.elapsed() < FORCED_WITHIN);
-    all.push((device.to_string(), id.to_string(), Instant::now()));
+    all.retain(|(_, _, _, at)| at.elapsed() < FORCED_WITHIN);
+    all.push((device.to_string(), id.to_string(), those, Instant::now()));
 }
 
-/// Whether `device` may force the program `id`: once for each time that it
-/// stayed open.
-fn may_force(device: &str, id: &str) -> bool {
+/// What `device` may force of the program `id`: what stayed open when it was
+/// asked last, once.
+fn may_force(device: &str, id: &str) -> Those {
     let mut all = STAYED.lock().unwrap_or_else(|e| e.into_inner());
-    all.retain(|(_, _, at)| at.elapsed() < FORCED_WITHIN);
-    let before = all.len();
-    all.retain(|(of, stayed, _)| (of.as_str(), stayed.as_str()) != (device, id));
-    all.len() < before
+    all.retain(|(_, _, _, at)| at.elapsed() < FORCED_WITHIN);
+    let mut those = Those::new();
+    all.retain(|(of, stayed, its, _)| {
+        let asked = (of.as_str(), stayed.as_str()) == (device, id);
+        if asked {
+            those.clone_from(its);
+        }
+        !asked
+    });
+    those
 }
 
 /// What a phone asks.
@@ -471,13 +487,17 @@ async fn obey(ask: Ask, device: String) -> Value {
         }
         Ask::End { id, force } => {
             // One not asked to close yet is asked first.
-            let force = force && may_force(&device, &id);
-            tokio::task::spawn_blocking(move || match end(&id, force) {
+            let force = if force {
+                may_force(&device, &id)
+            } else {
+                Those::new()
+            };
+            tokio::task::spawn_blocking(move || match end(&id, &force) {
                 Ok(Ended::Gone(name)) => {
                     if !name.is_empty() {
                         tracing::info!(
                             "Ended {name} for {phone}{}",
-                            if force { " (forced)" } else { "" }
+                            if force.is_empty() { "" } else { " (forced)" }
                         );
                         crate::platform::notify(
                             &format!("{name} was ended"),
@@ -487,8 +507,8 @@ async fn obey(ask: Ask, device: String) -> Value {
                     }
                     json!({ "ok": true, "open": false })
                 }
-                Ok(Ended::Open) => {
-                    stayed_open(&device, &id);
+                Ok(Ended::Open(those)) => {
+                    stayed_open(&device, &id, those);
                     json!({ "ok": true, "open": true })
                 }
                 Err(why) => {
@@ -752,11 +772,15 @@ mod tests {
 
     #[test]
     fn only_one_that_stayed_open_may_be_forced_and_once() {
-        assert!(!may_force("test-phone", "x1"));
-        stayed_open("test-phone", "x1");
-        assert!(!may_force("another", "x1") && !may_force("test-phone", "x2"));
-        assert!(may_force("test-phone", "x1"));
-        assert!(!may_force("test-phone", "x1"));
+        let none = Those::new();
+        let (early, late) = (Those::from([(7, 1)]), Those::from([(7, 1), (8, 2)]));
+        assert_eq!(may_force("test-phone", "x1"), none);
+        stayed_open("test-phone", "x1", early);
+        stayed_open("test-phone", "x1", late.clone());
+        assert_eq!(may_force("another", "x1"), none);
+        assert_eq!(may_force("test-phone", "x2"), none);
+        assert_eq!(may_force("test-phone", "x1"), late);
+        assert_eq!(may_force("test-phone", "x1"), none);
     }
 
     #[test]
@@ -786,6 +810,9 @@ mod tests {
     /// One that is not there any more is simply gone.
     #[test]
     fn what_is_gone_is_not_an_error() {
-        assert_eq!(end("not an id", true), Ok(Ended::Gone(String::new())));
+        assert_eq!(
+            end("not an id", &Those::from([(1, 1)])),
+            Ok(Ended::Gone(String::new()))
+        );
     }
 }
