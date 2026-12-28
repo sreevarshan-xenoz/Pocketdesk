@@ -172,6 +172,15 @@ pub async fn run() {
             CHANGED.notified().await;
             continue;
         };
+        // Unpaired since, or its Power permission taken away.
+        if !crate::plugins::pair::allows(&plan.by, Capability::Power) {
+            tracing::info!(
+                "The planned {:?} is dropped: its phone may not",
+                plan.action
+            );
+            let _ = power_later::cancel(&dir, Some(&plan.id));
+            continue;
+        }
         let now = now_unix();
         let next = step(&plan, now, warned.as_ref().map(|(_, at)| *at));
         if let Some((_, warned)) = &mut warned {
@@ -216,14 +225,6 @@ pub async fn run() {
 }
 
 async fn carry_out(plan: &Plan) {
-    // Unpaired since, or its Power permission taken away.
-    if !crate::plugins::pair::allows(&plan.by, Capability::Power) {
-        tracing::info!(
-            "The planned {:?} is dropped: its phone may not",
-            plan.action
-        );
-        return;
-    }
     tracing::info!("Executing the planned power action: {:?}", plan.action);
     let done = match power::may(plan.action).await {
         Ok(()) => power::perform(plan.action).await,

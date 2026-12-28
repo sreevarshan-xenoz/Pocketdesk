@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A plan goes as soon as its phone may not have it.** Unpaired, or without the power permission, the phone's plan was only dropped at its time, after the warning, and was shown until then. **Checked:** in a throwaway Sway: the phone unpaired, and the plan gone within a quarter of a minute.
 - 2026-12-28: **A computer closed after the warning stays on when it is woken.** Asleep between the warning and the time, and woken within two minutes after it, it went straight down again. **Checked:** tests.
 - 2026-12-28: **A plan the computer could not warn of is dropped.** With no notification server and no way to draw over the screen, or with Windows' notifications turned off, the warning was taken as given and the computer went down unwarned. The words over the screen or the notification must have shown now. **Checked:** in a throwaway Sway with neither: the stand-in power file stays unwritten; compiled for Windows.
 - 2026-12-28: **"Stop camera" meant for a server that has ended is dropped.** Sessions are numbered anew by each server, so one started within a minute could have ended another phone's session. **Checked:** a test; from #701's review.
