@@ -14,7 +14,7 @@ use std::time::Duration;
 use pocketdesk_core::error::Result;
 use pocketdesk_core::local::pin::now_unix;
 use pocketdesk_core::local::power_later::{self, LATEST_SECS, Plan, PowerAction, SOONEST_SECS};
-use pocketdesk_core::local::power_later::{Step, step};
+use pocketdesk_core::local::power_later::{Step, Warned, step};
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use pocketdesk_core::protocol::permissions::Capability;
 use serde_json::{Value, json};
@@ -157,7 +157,7 @@ pub async fn run() {
     let Ok(dir) = crate::state::state_dir() else {
         return;
     };
-    let mut warned: Option<(Warning, u64)> = None;
+    let mut warned: Option<(Warning, Warned)> = None;
     loop {
         let plan = power_later::load(&dir);
         // A plan cancelled or replaced takes its warning with it.
@@ -172,14 +172,26 @@ pub async fn run() {
             CHANGED.notified().await;
             continue;
         };
-        let secs = match step(&plan, now_unix(), warned.as_ref().map(|(_, at)| *at)) {
+        let now = now_unix();
+        let next = step(&plan, now, warned.as_ref().map(|(_, at)| *at));
+        if let Some((_, warned)) = &mut warned {
+            warned.looked_unix = now;
+        }
+        let secs = match next {
             Step::Wait(secs) => secs.clamp(NEAR, if warned.is_some() { NEAR } else { FAR }),
             Step::Warn => {
-                warned = Some((Warning::show(&dir, &plan), now_unix()));
+                let at = Warned {
+                    at_unix: now,
+                    looked_unix: now,
+                };
+                warned = Some((Warning::show(&dir, &plan), at));
                 NEAR
             }
             Step::Drop => {
-                tracing::info!("The planned {:?} is past its time: dropped", plan.action);
+                tracing::info!(
+                    "The planned {:?} is dropped: this computer slept through it",
+                    plan.action
+                );
                 let _ = power_later::cancel(&dir, Some(&plan.id));
                 continue;
             }

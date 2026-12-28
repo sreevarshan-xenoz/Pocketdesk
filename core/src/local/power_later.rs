@@ -103,19 +103,33 @@ pub enum Step {
     Drop,
 }
 
-/// The step for `plan` at `now_unix`, its warning shown at `warned_unix`.
-/// Nothing is ever done without its warning first.
-pub fn step(plan: &Plan, now_unix: u64, warned_unix: Option<u64>) -> Step {
+/// A warning that shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Warned {
+    pub at_unix: u64,
+    /// When the plan was last looked at since: every second.
+    pub looked_unix: u64,
+}
+
+/// Not looked at for longer than this, the computer slept meanwhile.
+const SLEPT_SECS: u64 = 10;
+
+/// The step for `plan` at `now_unix`, once `warned` of. Nothing is ever
+/// done without its warning first, nor after a sleep since it.
+pub fn step(plan: &Plan, now_unix: u64, warned: Option<Warned>) -> Step {
     let left = plan.secs_left(now_unix);
-    match warned_unix {
+    match warned {
+        Some(warned) if now_unix > warned.looked_unix + SLEPT_SECS => Step::Drop,
         _ if !plan.stands(now_unix) => Step::Drop,
         None if left == 0 => Step::Drop,
         None if left <= WARN_SECS => Step::Warn,
         None => Step::Wait(left - WARN_SECS),
-        Some(at) => match left.max((at + WARNED_SECS).saturating_sub(now_unix)) {
-            0 => Step::Act,
-            secs => Step::Wait(secs),
-        },
+        Some(Warned { at_unix, .. }) => {
+            match left.max((at_unix + WARNED_SECS).saturating_sub(now_unix)) {
+                0 => Step::Act,
+                secs => Step::Wait(secs),
+            }
+        }
     }
 }
 
@@ -197,24 +211,43 @@ mod tests {
         }
     }
 
+    /// Warned of at `at_unix`, and looked at each second until `now_unix`.
+    fn warned(at_unix: u64, now_unix: u64) -> Option<Warned> {
+        Some(Warned {
+            at_unix,
+            looked_unix: now_unix - 1,
+        })
+    }
+
     #[test]
     fn it_is_warned_of_a_minute_before_and_then_done() {
         let plan = plan(10_000);
         assert_eq!(step(&plan, 8_200, None), Step::Wait(1_740));
         assert_eq!(step(&plan, 9_940, None), Step::Warn);
-        assert_eq!(step(&plan, 9_941, Some(9_940)), Step::Wait(59));
-        assert_eq!(step(&plan, 10_000, Some(9_940)), Step::Act);
+        assert_eq!(step(&plan, 9_941, warned(9_940, 9_941)), Step::Wait(59));
+        assert_eq!(step(&plan, 10_000, warned(9_940, 10_000)), Step::Act);
     }
 
     #[test]
     fn a_computer_that_slept_through_it_stays_on() {
         let plan = plan(10_000);
         assert_eq!(step(&plan, 10_005, None), Step::Drop, "never warned of");
-        assert_eq!(step(&plan, 20_000, Some(9_940)), Step::Drop, "long past");
+        assert_eq!(
+            step(&plan, 20_000, warned(9_940, 20_000)),
+            Step::Drop,
+            "long past"
+        );
+        // Slept from half a minute before it, warned of already.
+        let before = Some(Warned {
+            at_unix: 9_940,
+            looked_unix: 9_970,
+        });
+        assert_eq!(step(&plan, 9_975, before), Step::Wait(25));
+        assert_eq!(step(&plan, 10_030, before), Step::Drop);
         // Woken seconds before it: warned of in full first.
         assert_eq!(step(&plan, 9_995, None), Step::Warn);
-        assert_eq!(step(&plan, 10_000, Some(9_995)), Step::Wait(45));
-        assert_eq!(step(&plan, 10_045, Some(9_995)), Step::Act);
+        assert_eq!(step(&plan, 10_000, warned(9_995, 10_000)), Step::Wait(45));
+        assert_eq!(step(&plan, 10_045, warned(9_995, 10_045)), Step::Act);
     }
 
     #[test]
