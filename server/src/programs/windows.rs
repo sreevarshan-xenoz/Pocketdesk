@@ -318,12 +318,17 @@ fn file_of(runs: &str) -> &str {
     path.rsplit('\\').next().unwrap_or(path)
 }
 
-/// Whether `child` is more of its parent: Edge's engine, or one more of what
-/// runs others (a virtual environment's Python starts the real one).
+/// Whether `child` is more of its parent: Edge's engine, one of Electron's
+/// own processes, or the Python that a virtual environment's stands for. One
+/// Python begun by another is else a program of its own.
 fn serves(child: &Process, parent: &Process) -> bool {
-    let more = child.runs.contains('\0') && parent.runs.contains('\0');
-    is_the_web_view(child)
-        || (more && file_of(&child.runs).eq_ignore_ascii_case(file_of(&parent.runs)))
+    let (file, of) = (file_of(&child.runs), path_of(&parent.runs));
+    let same_file = file.eq_ignore_ascii_case(file_of(of));
+    let same_path = path_of(&child.runs).eq_ignore_ascii_case(of);
+    let electron = super::plain(file) == "electron" && same_path;
+    let folder = of.rsplit('\\').nth(1).unwrap_or_default();
+    let stands_for = same_file && !same_path && folder.eq_ignore_ascii_case("scripts");
+    is_the_web_view(child) || electron || stands_for
 }
 
 /// Edge's engine, which many programs show their pages with.
@@ -439,14 +444,25 @@ mod tests {
             of(20, 1, python),
             of(30, 20, "C:\\me\\tool.exe"),
             of(31, 20, "C:\\Edge\\msedgewebview2.exe"),
+            // Begun by another script, and no part of it.
+            of(40, 20, python),
+            of(41, 10, venv),
+            of(50, 1, "C:\\dev\\electron.exe"),
+            of(51, 50, "C:\\dev\\electron.exe"),
         ];
         let runs: Vec<String> = super::super::joined(all, serves)
             .into_iter()
             .map(|p| p.runs)
             .collect();
-        let (first, second) = (format!("{venv}\0{}", 10), format!("{python}\0{}", 20));
-        let tool = "C:\\me\\tool.exe";
-        assert_eq!(runs, [&first, &first, &second, tool, &second]);
+        let by = |path: &str, pid: u32| format!("{path}\0{pid}");
+        let (first, second) = (by(venv, 10), by(python, 20));
+        let (third, fourth) = (by(python, 40), by(venv, 41));
+        let app = by("C:\\dev\\electron.exe", 50);
+        let tool = "C:\\me\\tool.exe".to_string();
+        let said = [
+            &first, &first, &second, &tool, &second, &third, &fourth, &app, &app,
+        ];
+        assert_eq!(runs.iter().collect::<Vec<_>>(), said);
     }
 
     #[test]
