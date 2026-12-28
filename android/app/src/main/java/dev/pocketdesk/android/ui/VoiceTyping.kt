@@ -186,8 +186,11 @@ class VoiceTyping internal constructor(
                 VoiceText.quiet(error) && heard -> stopped(null)
                 else -> {
                     if (Build.VERSION.SDK_INT >= 33 && error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
-                        // The phone asks its owner, and gets the language itself.
+                        // The phone asks its owner, and gets the language itself. The
+                        // request is only queued: at once destroyed, it never leaves.
                         of.triggerModelDownload(request())
+                        recognizer = null
+                        Handler(Looper.getMainLooper()).postDelayed({ of.destroy() }, ASKED_WAIT_MS)
                     }
                     stopped(VoiceText.why(error))
                 }
@@ -208,6 +211,7 @@ class VoiceTyping internal constructor(
 
     private companion object {
         const val BUSY_WAIT_MS = 300L
+        const val ASKED_WAIT_MS = 5_000L
     }
 }
 

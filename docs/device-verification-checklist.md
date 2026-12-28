@@ -4275,4 +4275,5 @@ Built 2026-12-28. The phone's Settings → Input → "Voice typing" (off by defa
 - [ ] The app left while listening: the microphone indicator goes at once. (where: owner)
 - [ ] The computer using the phone's microphone: the row says so and does not listen. (where: owner)
 - [ ] A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
+- [ ] A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - [ ] The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)

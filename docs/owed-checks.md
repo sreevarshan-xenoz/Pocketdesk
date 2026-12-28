@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1607 open items.
+1608 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 232 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 233 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -984,6 +984,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The app left while listening: the microphone indicator goes at once. (where: owner)
 - The computer using the phone's microphone: the row says so and does not listen. (where: owner)
 - A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
+- A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
 
 ## A phone with a SIM
