@@ -47,6 +47,9 @@ class ScanActivity : ComponentActivity() {
     /** The page whose corners are shown; [pages]' size for one just taken. */
     private var editing by mutableStateOf<Pair<Int, ScanPage>?>(null)
 
+    /** The page a new photo is taken in the place of; as it was if none is. */
+    private var again: Pair<Int, ScanPage>? = null
+
     /** The new photo the page is being looked for in. */
     private var finding by mutableStateOf<File?>(null)
 
@@ -66,6 +69,7 @@ class ScanActivity : ComponentActivity() {
             look(photo)
         } else {
             photo?.delete()
+            asItWas()
             if (pages.isEmpty() && editing == null) finish()
         }
     }
@@ -87,6 +91,9 @@ class ScanActivity : ComponentActivity() {
             ScanPage.read(savedInstanceState.getString(KEY_EDITING).orEmpty()).firstOrNull()?.let {
                 editing = savedInstanceState.getInt(KEY_EDITING_AT) to it
             }
+            ScanPage.read(savedInstanceState.getString(KEY_AGAIN).orEmpty()).firstOrNull()?.let {
+                again = savedInstanceState.getInt(KEY_AGAIN_AT) to it
+            }
         }
         savedInstanceState?.getString(KEY_FINDING)?.let { look(File(it)) }
         setContent {
@@ -97,9 +104,7 @@ class ScanActivity : ComponentActivity() {
                         page = shown.second,
                         onChange = { editing = shown.first to it },
                         onAgain = {
-                            editing = null
-                            shown.second.photo.delete()
-                            drop(shown.first)
+                            again = shown
                             photo()
                         },
                         onKeep = { keep(shown.first, shown.second) },
@@ -145,11 +150,24 @@ class ScanActivity : ComponentActivity() {
             outState.putInt(KEY_EDITING_AT, at)
             outState.putString(KEY_EDITING, ScanPage.write(listOf(page)))
         }
+        again?.let { (at, page) ->
+            outState.putInt(KEY_AGAIN_AT, at)
+            outState.putString(KEY_AGAIN, ScanPage.write(listOf(page)))
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing && !handed && written == null) (pages.map { it.photo } + listOfNotNull(editing?.second?.photo, finding)).forEach { it.delete() }
+        if (isFinishing && !handed && written == null) mine().forEach { it.delete() }
+    }
+
+    private fun mine(): Set<File> =
+        (pages.map { it.photo } + listOfNotNull(editing?.second?.photo, again?.second?.photo, finding)).toSet()
+
+    /** No new photo came: back to the page it was to replace. */
+    private fun asItWas() {
+        editing = again ?: editing
+        again = null
     }
 
     private fun photo() {
@@ -165,9 +183,10 @@ class ScanActivity : ComponentActivity() {
     private fun launchCamera() {
         val now = System.currentTimeMillis()
         val dir = ScanFiles.folder(this)
-        ScanFiles.sweep(dir, (pages.map { it.photo } + listOfNotNull(editing?.second?.photo)).toSet(), now)
+        ScanFiles.sweep(dir, mine(), now)
         val file = File(dir, "photo-$now.jpg")
         taking = file
+        editing = null
         runCatching { take.launch(FileProvider.getUriForFile(this, ClipboardImages.authority(this), file)) }.onFailure {
             Log.w(TAG, "no camera app", it)
             taking = null
@@ -177,6 +196,7 @@ class ScanActivity : ComponentActivity() {
 
     /** Say [why], and close when there is nothing to come back to. */
     private fun gone(why: Int) {
+        asItWas()
         Toast.makeText(this, why, Toast.LENGTH_LONG).show()
         if (pages.isEmpty() && editing == null) finish()
     }
@@ -193,12 +213,17 @@ class ScanActivity : ComponentActivity() {
                 photo.delete()
                 gone(R.string.scan_bad_photo)
             } else {
-                editing = pages.size to ScanPage(photo, quad.getOrNull() ?: Quad.WHOLE)
+                val at = again?.first ?: pages.size
+                // One among the pages stays until the new one is kept.
+                if (at >= pages.size) again?.second?.photo?.delete()
+                again = null
+                editing = at to ScanPage(photo, quad.getOrNull() ?: Quad.WHOLE)
             }
         }
     }
 
     private fun keep(at: Int, page: ScanPage) {
+        pages.getOrNull(at)?.photo?.takeIf { it != page.photo }?.delete()
         pages = if (at < pages.size) pages.mapIndexed { i, p -> if (i == at) page else p } else pages + page
         editing = null
     }
@@ -211,7 +236,7 @@ class ScanActivity : ComponentActivity() {
     /** Back from the corners: a new page goes, one there before stays as it was. */
     private fun leaveCorners(at: Int, page: ScanPage) {
         editing = null
-        if (at < pages.size) return
+        if (pages.getOrNull(at)?.photo == page.photo) return
         page.photo.delete()
         if (pages.isEmpty()) finish()
     }
@@ -263,6 +288,8 @@ class ScanActivity : ComponentActivity() {
         private const val KEY_PAGES = "pages"
         private const val KEY_EDITING = "editing"
         private const val KEY_EDITING_AT = "editing_at"
+        private const val KEY_AGAIN = "again"
+        private const val KEY_AGAIN_AT = "again_at"
         private const val KEY_RETURNED = "returned"
         private const val KEY_SENDING = "sending"
 
