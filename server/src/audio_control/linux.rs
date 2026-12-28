@@ -146,12 +146,14 @@ pub fn select_sink(name: String) -> Result<(), String> {
 }
 
 /// The streams in `pactl -f json list sink-inputs`, each with its index.
-/// One that belongs to no program (a loopback) is left out.
-fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
+/// One that belongs to no program (a loopback) is left out. `None` for an
+/// answer that cannot be read, which is not "no streams".
+fn parse_streams(out: &str) -> Option<Vec<(u64, Stream)>> {
     let Ok(Value::Array(all)) = serde_json::from_str(out) else {
-        return Vec::new();
+        return None;
     };
-    all.iter()
+    let streams = all
+        .iter()
         .filter_map(|input| {
             let index = input.get("index")?.as_u64()?;
             let said = |key: &str| {
@@ -188,7 +190,8 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
                 },
             ))
         })
-        .collect()
+        .collect();
+    Some(streams)
 }
 
 /// Whether `program` is what runs other programs: each is one of its own.
@@ -215,7 +218,8 @@ fn name_of<'a>(name: Option<&'a str>, program: Option<&'a str>) -> Option<&'a st
 fn streams() -> Result<Vec<(u64, Stream)>, String> {
     let out = run("pactl", &["-f", "json", "list", "sink-inputs"])
         .map_err(|e| format!("Each program's volume needs pactl 16 or newer: {e}"))?;
-    Ok(parse_streams(&out))
+    parse_streams(&out)
+        .ok_or_else(|| "The sound server's list of programs could not be read".into())
 }
 
 /// The programs that have a stream open, with the volume of each.
@@ -292,7 +296,7 @@ mod tests {
             input(6, json!({"media.name": "Loopback from USB"})),
             {"index": 7, "properties": {"application.name": "no volume"}},
         ]);
-        let streams = parse_streams(&out.to_string());
+        let streams = parse_streams(&out.to_string()).unwrap();
         let said: Vec<(u64, &str, &str)> = streams
             .iter()
             .map(|(i, s)| (*i, s.id.as_str(), s.name.as_str()))
@@ -310,7 +314,8 @@ mod tests {
         assert_eq!(streams[0].1.volume, 50);
         assert!(!streams[0].1.muted && streams[0].1.playing);
         assert!(streams[1].1.muted && !streams[1].1.playing);
-        assert!(parse_streams("Sink Input #5").is_empty());
+        assert_eq!(parse_streams("Sink Input #5"), None);
+        assert_eq!(parse_streams("[]"), Some(Vec::new()), "nothing plays");
         // Chromium's calls are Chromium's too, not their library's.
         assert_eq!(
             name_of(Some("WEBRTC VoiceEngine"), Some("chromium-browser")),
@@ -323,13 +328,14 @@ mod tests {
             input(2, game("b.exe")),
             input(3, game("a.exe")),
         ];
-        let games = parse_streams(&json!(games).to_string());
+        let games = parse_streams(&json!(games).to_string()).unwrap();
         assert_ne!(games[0].1.id, games[1].1.id);
         assert_eq!(games[0].1.id, games[2].1.id);
         assert_eq!(games[1].1.name, "b.exe");
         // Two whose names differ past what is shown are still two.
         let long = |end: &str| json!({"application.process.binary": "x".repeat(70) + end});
-        let two = parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string());
+        let two =
+            parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string()).unwrap();
         assert_ne!(two[0].1.id, two[1].1.id);
         assert_eq!(two[0].1.name, "x".repeat(64));
     }
