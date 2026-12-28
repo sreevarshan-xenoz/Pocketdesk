@@ -341,3 +341,72 @@ fn its_events_come_as_media_foundation_asks() -> Result<()> {
     }
     Ok(())
 }
+
+/// Live, while the server's `a_camera_of_one_colour_for_a_while` runs
+/// (`packaging/windows/camera-test.ps1`): a program finds the camera in
+/// Windows' list and gets its picture, through Windows' camera service.
+#[test]
+#[ignore = "opens a camera of this PC"]
+fn a_program_finds_the_camera_in_windows_own_list() {
+    let _alone = alone();
+    let want = plain(1280, 720, [180, 90, 160]);
+    let since = Instant::now();
+    loop {
+        if let Some(camera) = listed("Pocketdesk camera (test)") {
+            // SAFETY: a live interface.
+            let source: IMFMediaSource = unsafe { camera.ActivateObject().unwrap() };
+            let reader = reader(&source);
+            // SAFETY: live interfaces.
+            unsafe {
+                let first = reader.GetNativeMediaType(FIRST_VIDEO, 0).unwrap();
+                assert_eq!(first.GetGUID(&MF_MT_SUBTYPE).unwrap(), MFVideoFormat_NV12);
+                assert_eq!(
+                    first.GetUINT64(&MF_MT_FRAME_SIZE).unwrap(),
+                    (1280 << 32) | 720
+                );
+                reader
+                    .SetCurrentMediaType(FIRST_VIDEO, None, &first)
+                    .unwrap();
+            }
+            until(&reader, &want);
+            return;
+        }
+        assert!(since.elapsed() < Duration::from_secs(30), "not in the list");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+
+/// The camera in Windows' list whose name starts with `name`.
+fn listed(name: &str) -> Option<IMFActivate> {
+    let mut asked = None;
+    let (mut found, mut count) = (std::ptr::null_mut(), 0);
+    // SAFETY: the places outlive the calls; the array is as long as said,
+    // each of its entries taken once.
+    unsafe {
+        MFCreateAttributes(&mut asked, 1).unwrap();
+        let asked = asked.unwrap();
+        asked
+            .SetGUID(
+                &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE,
+                &MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID,
+            )
+            .unwrap();
+        MFEnumDeviceSources(&asked, &mut found, &mut count).unwrap();
+        let mut ours = None;
+        for at in 0..count as usize {
+            let Some(camera) = found.add(at).read() else {
+                continue;
+            };
+            let mut text = [0; 256];
+            let _ = camera.GetString(&MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME, &mut text, None);
+            let end = text.iter().position(|unit| *unit == 0).unwrap_or(0);
+            let called = String::from_utf16_lossy(&text[..end]);
+            println!("{called}");
+            if called.starts_with(name) {
+                ours = Some(camera);
+            }
+        }
+        windows::Win32::System::Com::CoTaskMemFree(Some(found.cast_const().cast()));
+        ours
+    }
+}

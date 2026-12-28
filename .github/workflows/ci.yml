@@ -252,6 +252,14 @@ jobs:
       - name: Test
         run: cargo test --workspace --exclude pocketdesk-android-bridge --exclude iroh-spike
 
+      # The phone's camera through Windows' own camera service.
+      - name: The camera, for real
+        shell: pwsh
+        run: |
+          cargo build -p pocketdesk-camera
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./packaging/windows/camera-test.ps1
+
   # The bridge .so is gitignored, so the app build has to produce it first —
   # assembleDebug alone would link whatever stale binary was last copied in,
   # which is exactly the artifact that hid a broken video link on device.

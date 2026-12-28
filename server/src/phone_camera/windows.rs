@@ -453,4 +453,24 @@ mod tests {
         let _ = two.read_to_end(&mut Vec::new());
         assert!(OpenOptions::new().read(true).open(pipe).is_err(), "gone");
     }
+
+    /// Live, where the camera's DLL is registered: a camera of one colour,
+    /// there for `PD_CAMERA_SECONDS`. Another program looks at it meanwhile
+    /// (`packaging/windows/camera-test.ps1`). Ignored: it makes a camera.
+    #[test]
+    #[ignore = "makes a camera on this PC"]
+    fn a_camera_of_one_colour_for_a_while() {
+        let seconds = std::env::var("PD_CAMERA_SECONDS").map_or(20, |s| s.parse().unwrap());
+        let latest = Arc::<Latest>::default();
+        let node = Node::open("Pocketdesk camera (test)", 1280, 720, 30, latest.clone()).unwrap();
+        let mut picture = vec![180; 1280 * 720];
+        picture.extend([90, 160].repeat(1280 * 720 / 4));
+        let since = Instant::now();
+        while since.elapsed() < Duration::from_secs(seconds) {
+            latest.put(picture.clone());
+            std::thread::sleep(Duration::from_millis(33));
+        }
+        drop(node);
+        assert!(latest.sent() > 0, "nothing looked at it");
+    }
 }
