@@ -1,6 +1,6 @@
 //! What the server and the camera's media source agree on: the class the
 //! installer registers, and the pipe the pictures go through. Both compile
-//! this file (`server/src/phone_camera/windows.rs` the other).
+//! this file (`core/src/local/windows_camera.rs` the other).
 
 /// The media source's class, as the installer registers it
 /// (`packaging/windows/pocketdesk.iss`) and `MFCreateVirtualCamera` takes it.

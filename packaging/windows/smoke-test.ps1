@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $app = Join-Path $env:ProgramFiles 'Pocketdesk'
 $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Pocketdesk.lnk'
 $uninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8D3F6C2E-5B1A-4E7C-9A2F-3C6D1E8B4A70}_is1'
+$cameraClass = 'HKLM:\Software\Classes\CLSID\{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}'
 $schtasks = Join-Path $env:SystemRoot 'System32\schtasks.exe'
 $failures = @()
 
@@ -25,10 +26,20 @@ function RuleCount { @(Get-NetFirewallRule -Group 'Pocketdesk' -ErrorAction Sile
 $log = Join-Path $env:TEMP 'pocketdesk-setup.log'
 $p = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=autostart,addtopath', "/LOG=$log" -Wait -PassThru
 Check ($p.ExitCode -eq 0) "setup exited 0 (it exited $($p.ExitCode))"
-foreach ($file in 'pocketdesk.exe', 'pocketdesk-app.exe', 'pocketdesk-tray.exe', 'pocketdesk.ico', 'unins000.exe') {
+foreach ($file in 'pocketdesk.exe', 'pocketdesk-app.exe', 'pocketdesk-tray.exe', 'pocketdesk_camera.dll', 'pocketdesk.ico', 'unins000.exe') {
     Check (Test-Path (Join-Path $app $file)) "installed $file"
 }
 Check (Test-Path $shortcut) 'a Start menu entry'
+$camera = Get-ItemProperty "$cameraClass\InprocServer32" -ErrorAction SilentlyContinue
+Check ($camera.'(default)' -eq (Join-Path $app 'pocketdesk_camera.dll')) "the camera's class ($($camera.'(default)'))"
+Check ($camera.ThreadingModel -eq 'Both') "the camera's threading model"
+# Made by COM as Windows' camera service makes it, in a process of its own:
+# one that holds the DLL would keep the upgrade from replacing it.
+$made = & (Get-Process -Id $PID).Path -NoProfile -Command {
+    $class = [Type]::GetTypeFromCLSID([Guid]'A37F980D-BE6E-4863-8D7D-4CBE94F24B9D')
+    try { [Activator]::CreateInstance($class).GetType().Name } catch { $_.Exception.GetBaseException().Message }
+}
+Check ($made -eq '__ComObject') "COM makes the camera's source ($made)"
 Check (Test-Path $uninstallKey) 'an Apps & features entry'
 Check (OnPath) 'Pocketdesk on the system PATH'
 Check (HasTask) 'the logon task'
@@ -75,6 +86,7 @@ if (-not $filesGone) {
 }
 Check (-not (Test-Path $shortcut)) 'removed the Start menu entry'
 Check (-not (Test-Path $uninstallKey)) 'removed the Apps & features entry'
+Check (-not (Test-Path $cameraClass)) "removed the camera's class"
 Check (-not (OnPath)) 'took Pocketdesk off PATH'
 Check (-not (HasTask)) 'removed the logon task'
 Check ((RuleCount) -eq 0) 'removed the firewall rules'
