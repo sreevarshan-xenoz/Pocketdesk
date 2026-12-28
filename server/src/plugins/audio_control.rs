@@ -33,15 +33,13 @@ pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSen
     if packet.packet_type != AUDIO {
         return;
     }
-    let action = packet
-        .body
-        .get("action")
-        .and_then(|v| v.as_str())
-        .unwrap_or("status");
-    let body = reply(
-        action,
-        Err("Audio is turned off for this phone on the computer".to_string()),
-    );
+    // Not through [`reply`], which logs each failure: a phone may ask, and
+    // be refused, as often as it likes.
+    let mut body = json!({
+        "ok": false,
+        "error": "Audio is turned off for this phone on the computer",
+    });
+    name_request(&mut body, &packet.body);
     let _ = sender
         .send_packet(&NetworkPacket::new(AUDIO).with_body(body))
         .await;
@@ -139,20 +137,36 @@ impl Plugin for AudioControlPlugin {
         })
         .await;
 
-        let body = reply(&action, outcome.unwrap_or_else(|e| Err(e.to_string())));
+        let mut body = reply(&action, outcome.unwrap_or_else(|e| Err(e.to_string())));
+        name_request(&mut body, &packet.body);
         let response = NetworkPacket::new("kdeconnect.pocketdesk.audio").with_body(body);
         sender.send_packet(&response).await
     }
 }
 
-/// The reply to `action`: its outcome, `{ok: false, error}` when it failed,
-/// with `action` added so the phone can tell replies apart (the bridge
-/// matches a reply by its packet type alone).
+/// The longest action or program id a reply repeats.
+const MAX_NAMED: usize = 512;
+
+/// Name in the reply `body` what `request` asked, so the phone can tell
+/// replies apart (they are all of one packet type): the action, and the
+/// program of a change to one, for a refusal too.
+fn name_request(body: &mut serde_json::Value, request: &serde_json::Value) {
+    let said = |key: &str| {
+        let text = request.get(key)?.as_str()?;
+        (text.len() <= MAX_NAMED).then(|| json!(text))
+    };
+    body["action"] = said("action").unwrap_or_else(|| json!("status"));
+    if let Some(app) = said("app") {
+        body["app"] = app;
+    }
+}
+
+/// The reply to `action`: its outcome, `{ok: false, error}` when it failed.
 fn reply(
     action: &str,
     outcome: std::result::Result<serde_json::Value, String>,
 ) -> serde_json::Value {
-    let mut body = match outcome {
+    match outcome {
         Ok(body) => body,
         Err(e) => {
             // The Now playing card asks every 2 s: a computer with no
@@ -164,30 +178,49 @@ fn reply(
             }
             json!({ "ok": false, "error": e })
         }
-    };
-    if let Some(fields) = body.as_object_mut() {
-        fields.insert("action".to_string(), json!(action));
     }
-    body
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Every reply names the action it answers, so a phone that has
-    /// several audio requests out takes each reply for its own request.
+    /// Every reply names the action it answers, and the program of a change
+    /// to one, so a phone that has several audio requests out takes each
+    /// reply for its own request.
     #[test]
-    fn a_reply_names_its_action_whether_it_worked_or_not() {
-        let done = reply("media", Ok(json!({"ok": true, "playing": null})));
+    fn a_reply_names_what_was_asked_whether_it_worked_or_not() {
+        let named = |request: serde_json::Value, outcome| {
+            let mut body = reply("media", outcome);
+            name_request(&mut body, &request);
+            body
+        };
         assert_eq!(
-            done,
+            named(
+                json!({"action": "media"}),
+                Ok(json!({"ok": true, "playing": null}))
+            ),
             json!({"ok": true, "playing": null, "action": "media"})
         );
-        let failed = reply("mediaControl", Err("nothing is playing".to_string()));
         assert_eq!(
-            failed,
-            json!({"ok": false, "error": "nothing is playing", "action": "mediaControl"})
+            named(
+                json!({"action": "setAppVolume", "app": "vlc", "volume": 5}),
+                Err("it is not playing".to_string())
+            ),
+            json!({"ok": false, "error": "it is not playing", "action": "setAppVolume", "app": "vlc"})
+        );
+        assert_eq!(
+            named(json!({}), Ok(json!({"ok": true}))),
+            json!({"ok": true, "action": "status"})
+        );
+        let long = "x".repeat(MAX_NAMED + 1);
+        assert_eq!(
+            named(
+                json!({"action": long, "app": long}),
+                Ok(json!({"ok": true}))
+            ),
+            json!({"ok": true, "action": "status"}),
+            "no more than a name is repeated"
         );
     }
 
@@ -212,13 +245,15 @@ mod tests {
     #[tokio::test]
     async fn a_refused_audio_request_is_answered_with_why() {
         let phone = Phone(Default::default());
-        let asked = NetworkPacket::new(AUDIO).with_body(json!({"action": "media"}));
+        let asked =
+            NetworkPacket::new(AUDIO).with_body(json!({"action": "setAppMuted", "app": "vlc"}));
         crate::plugins::answer_denied(&asked, &phone).await;
         let sent = phone.0.lock().unwrap().clone();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].packet_type, AUDIO);
         assert_eq!(sent[0].body["ok"], false);
-        assert_eq!(sent[0].body["action"], "media");
+        assert_eq!(sent[0].body["action"], "setAppMuted");
+        assert_eq!(sent[0].body["app"], "vlc");
         assert!(sent[0].body["error"].as_str().unwrap().contains("Audio"));
     }
 
