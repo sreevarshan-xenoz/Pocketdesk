@@ -1056,6 +1056,10 @@ impl TrustStore {
             .with_context(|| format!("failed to write {}", tmp.display()))?;
         crate::atomic_file::replace(&tmp, &self.path)
             .with_context(|| format!("failed to replace {}", self.path.display()))?;
+        #[cfg(feature = "local")]
+        if let Some(state_dir) = self.path.parent() {
+            crate::local::power_later::drop_disallowed(self, state_dir);
+        }
         Ok(())
     }
 }

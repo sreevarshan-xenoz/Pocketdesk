@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A plan goes with the permission, at once and for good.** The power permission taken from a phone, or the phone unpaired, while the server was stopped, and given back before it started again, left the plan as it was. Whichever program saves the change drops the plan with it. **Checked:** a test of both; from #702's review.
 - 2026-12-28: **However short the sleep after the warning, the computer stays on.** Only one longer than ten seconds was noticed, by the time gone by. The computer's own clocks tell of any now: the one that goes on while it sleeps, and the one that does not. **Checked:** tests; compiled for Windows. **Not done:** a real sleep (checklist §317); from #702's review.
 - 2026-12-28: **The planned time stays put while Power is open.** The phone counted the seconds left from each time it drew the line, not from when it was told. **Checked:** the menu on an emulated Android.
 - 2026-12-28: **A plan goes as soon as its phone may not have it.** Unpaired, or without the power permission, the phone's plan was only dropped at its time, after the warning, and was shown until then. **Checked:** in a throwaway Sway: the phone unpaired, and the plan gone within a quarter of a minute.

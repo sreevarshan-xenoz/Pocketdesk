@@ -191,6 +191,24 @@ pub fn cancel(state_dir: &Path, id: Option<&str>) -> io::Result<bool> {
     }
 }
 
+/// Forget the plan of a phone that `trust` no longer lets at this
+/// computer's power: called as `trust` is saved, by whichever program, so
+/// that a permission given back brings no old plan with it.
+pub(crate) fn drop_disallowed(trust: &crate::protocol::kdeconnect::TrustStore, state_dir: &Path) {
+    let Some(plan) = load(state_dir) else {
+        return;
+    };
+    let power = crate::protocol::permissions::Capability::Power;
+    if trust.is_trusted(&plan.by) && trust.permissions(&plan.by).allows(power) {
+        return;
+    }
+    match cancel(state_dir, Some(&plan.id)) {
+        Ok(true) => tracing::info!("The planned power action is dropped: its phone may not"),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("The planned power action could not be dropped: {e}"),
+    }
+}
+
 /// "in 42 min", "in 1 h 5 min", "in less than a minute".
 pub fn left_words(secs: u64) -> String {
     match secs.div_ceil(60) {
@@ -283,6 +301,38 @@ mod tests {
         assert_eq!(load(&dir), None);
         assert!(set(&dir, PowerAction::Sleep, 60, "phone", 1).is_ok());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plan_goes_with_its_phones_permission_and_does_not_come_back() {
+        use crate::protocol::kdeconnect::TrustStore;
+        let dir = std::env::temp_dir().join(format!("pd-power-may-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.as_path();
+        let trust = dir.join("trusted_devices.json");
+        let power = |phone: &str, on: bool| {
+            TrustStore::update(&trust, |store| {
+                let mut may = store.permissions(phone);
+                may.set(crate::protocol::permissions::Capability::Power, on);
+                store.set_permissions(phone, may)
+            })
+            .unwrap()
+        };
+        for phone in ["phone", "other"] {
+            TrustStore::update(&trust, |store| store.trust_device(phone)).unwrap();
+        }
+        let plan = || set(dir, PowerAction::Sleep, 1_800, "phone", 1_000).unwrap();
+        let kept = plan();
+        power("other", false);
+        assert_eq!(load(dir), Some(kept), "another phone's");
+        power("phone", false);
+        power("phone", true);
+        assert_eq!(load(dir), None, "given back, it is not planned again");
+        plan();
+        TrustStore::update(&trust, |store| store.untrust_device("phone")).unwrap();
+        assert_eq!(load(dir), None, "unpaired");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
