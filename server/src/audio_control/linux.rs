@@ -197,9 +197,8 @@ fn name_of<'a>(name: Option<&'a str>, program: Option<&'a str>) -> Option<&'a st
             || name.starts_with("WEBRTC")
             || ["Chromium", "Electron", "SDL Application", "OpenAL Soft"].contains(&name)
     };
-    let own = name.filter(|name| {
-        !borrowed(name) || program.is_some_and(|p| p.to_lowercase().starts_with("chromium"))
-    });
+    let chromium = program.is_some_and(|p| p.to_lowercase().starts_with("chromium"));
+    let own = name.filter(|name| !borrowed(name) || (*name == "Chromium" && chromium));
     own.or(program).or(name)
 }
 
@@ -292,6 +291,11 @@ mod tests {
         assert!(!streams[0].1.muted && streams[0].1.playing);
         assert!(streams[1].1.muted && !streams[1].1.playing);
         assert!(parse_streams("Sink Input #5").is_empty());
+        // Chromium's calls are Chromium's too, not their library's.
+        assert_eq!(
+            name_of(Some("WEBRTC VoiceEngine"), Some("chromium-browser")),
+            Some("chromium-browser")
+        );
         // Two whose names differ past what is shown are still two.
         let long = |end: &str| json!({"application.process.binary": "x".repeat(70) + end});
         let two = parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string());
