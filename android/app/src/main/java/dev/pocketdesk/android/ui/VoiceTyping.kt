@@ -110,11 +110,13 @@ class VoiceTyping internal constructor(
         main.postDelayed(late, WORDS_WAIT_MS)
     }
 
-    /** It says no more: the words as they are shown. */
+    /** It says no more: the words as they are shown, and on with another, for this one may still say them. */
     private val late = Runnable {
-        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
         typeShown()
-        goOn(BUSY_WAIT_MS)
+        wait.settled()
+        if (listening) main.postDelayed(::hear, BUSY_WAIT_MS)
     }
 
     private fun typeShown() {
@@ -146,16 +148,20 @@ class VoiceTyping internal constructor(
     }
 
     private fun listen() {
+        words = VoiceText()
+        heard = false
+        retried = false
+        listening = true
+        hear()
+    }
+
+    private fun hear() {
         val made = make()
         if (made == null) {
             stopped(if (Prefs.voiceTypingService(context)) R.string.voice_none else R.string.voice_not_here)
             return
         }
         recognizer = made
-        words = VoiceText()
-        heard = false
-        retried = false
-        listening = true
         made.setRecognitionListener(Listener(made))
         made.startListening(request())
     }
