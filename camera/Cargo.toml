@@ -17,9 +17,6 @@ crate-type = ["cdylib"]
 windows = { workspace = true, features = [
     "Win32_Media_KernelStreaming",
     "Win32_Media_MediaFoundation",
+    "Win32_System_IO",
 ] }
 windows-core = "0.62"
-
-# Tests alone: the pipe's other end, and a program that reads the camera.
-[target.'cfg(windows)'.dev-dependencies]
-windows = { workspace = true, features = ["Win32_System_IO"] }

@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A program can always close the phone's camera on Windows.** The camera says a secret to whoever serves its pipe, and another program that made that pipe and never read from it would have kept Windows' camera service waiting. That is broken off when the camera is closed. **Checked:** a test under Wine with such a pipe, which hangs without the change.
 - 2026-12-28: **"Stop camera" stops the camera alone.** It ended every session of that phone, so one that was also showing this computer's screen lost that too. **Checked:** tests of the request and of which session it names.
 - 2026-12-28: **The phone says why it does not become the webcam.** With the phone already showing its screen or camera on a computer, a tap on "use this phone's camera" did nothing at all. It now says to stop that first.
 - 2026-12-28: **Back asks before it deletes several pages.** One Back on the list of scanned pages deleted all their photos. With more than one page, or a scan that never arrived, it asks first; a single new page still goes at once. **Checked:** on an emulated Android.

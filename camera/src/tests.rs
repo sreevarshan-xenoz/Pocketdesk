@@ -296,6 +296,42 @@ fn it_is_black_for_a_camera_the_server_did_not_make() {
     let _ = unsafe { source.Shutdown() };
 }
 
+/// Whoever serves the pipe need not be the server: one that takes the
+/// secret from nobody leaves the camera saying it, and the program that
+/// has the camera open must still be able to close it.
+#[test]
+fn a_pipe_that_is_never_read_does_not_hold_the_camera() {
+    let _alone = alone();
+    let key = key(6);
+    let door = wire::door(&key).unwrap();
+    // SAFETY: a name that outlives the call; the handle is the file's. No
+    // room for what is written: a write waits for its reader.
+    let _never_read = unsafe {
+        let made = CreateNamedPipeW(
+            &HSTRING::from(&door.pipe),
+            PIPE_ACCESS_DUPLEX,
+            PIPE_TYPE_BYTE,
+            4,
+            0,
+            0,
+            0,
+            None,
+        );
+        assert!(!made.is_invalid(), "{}", std::io::Error::last_os_error());
+        File::from_raw_handle(made.0)
+    };
+    let link = crate::link::Link::open(wire::door(&key)).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let (done, closed) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        drop(link);
+        done.send(()).unwrap();
+    });
+    closed
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the link closes");
+}
+
 #[test]
 fn a_phone_that_turns_is_never_black_between() {
     let _alone = alone();
