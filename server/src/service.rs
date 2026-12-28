@@ -163,6 +163,11 @@ pub async fn run(config: Config) -> Result<()> {
             list.to_string_lossy()
         );
     }
+    // Sessions are numbered anew by each server: one an earlier server was
+    // asked to end may be another phone's soon. Before any can connect.
+    if let Ok(dir) = crate::state::state_dir() {
+        pocketdesk_core::local::sessions::drop_session_kicks(&dir);
+    }
     // R4 D2: mirror live streaming sessions to the state dir, notify the
     // desktop when one starts, and consume `pocketdesk kick` requests.
     tokio::spawn(crate::live_sessions::run_watcher());

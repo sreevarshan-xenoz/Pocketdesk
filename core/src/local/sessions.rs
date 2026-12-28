@@ -171,7 +171,9 @@ pub fn take_session_kicks(state_dir: &Path, now_unix: u64) -> Vec<u64> {
 /// Drop every [`request_kick_session`] there is, as a server starts.
 pub fn drop_session_kicks(state_dir: &Path) {
     for path in kick_files(state_dir, "session") {
-        let _ = std::fs::remove_file(path);
+        if let Err(e) = std::fs::remove_file(&path) {
+            tracing::warn!("An earlier server's request stays: {e}");
+        }
     }
 }
 
