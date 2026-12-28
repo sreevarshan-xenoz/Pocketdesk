@@ -248,6 +248,7 @@ pub(super) fn processes() -> Vec<Process> {
             *pid > 4
                 && !ours.contains(pid)
                 && !line.contains(pid)
+                && !super::is_for_slides(*pid, *parent)
                 && !(ours.contains(parent) && super::is_a_helper(name))
                 && !super::is_the_desktops(name)
                 && session_of(*pid) == Some(session)

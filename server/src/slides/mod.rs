@@ -174,9 +174,41 @@ fn pythons(folder: &Path) -> Vec<PathBuf> {
     all
 }
 
+/// The helpers that run, by process number.
+static RUNNING: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether `pid` is a helper of the presenter view: a Python or PowerShell
+/// that is no program of the user's.
+pub(crate) fn is_a_helper(pid: u32) -> bool {
+    let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+    running.contains(&pid)
+}
+
+/// One of [`RUNNING`], until this is dropped.
+struct Running(u32);
+
+impl Running {
+    fn new(pid: u32) -> Self {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        running.push(pid);
+        Self(pid)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(at) = running.iter().position(|pid| *pid == self.0) {
+            running.swap_remove(at);
+        }
+    }
+}
+
 /// A helper talking to one program.
 struct Helper {
     program: Program,
+    /// None for one that has ended already.
+    _running: Option<Running>,
     child: Child,
     wishes: ChildStdin,
     answers: Lines<BufReader<ChildStdout>>,
@@ -236,6 +268,7 @@ impl Helper {
         };
         let mut helper = Self {
             program: program.clone(),
+            _running: child.id().map(Running::new),
             child,
             wishes,
             answers: BufReader::new(answers).lines(),
@@ -677,5 +710,15 @@ mod tests {
         assert_eq!(ask(Wish::Look, &|| None).await.unwrap().slide, 2);
         println!("a look takes {:?}", asked.elapsed());
         assert_eq!(ask(Wish::End, &|| None).await, Err(Why::Nothing));
+    }
+
+    /// Only while it runs is a process known as a helper: its number may be a
+    /// program's after.
+    #[test]
+    fn a_helper_is_known_while_it_runs() {
+        let helper = Running::new(4_000_000_001);
+        assert!(is_a_helper(4_000_000_001) && !is_a_helper(4_000_000_002));
+        drop(helper);
+        assert!(!is_a_helper(4_000_000_001));
     }
 }

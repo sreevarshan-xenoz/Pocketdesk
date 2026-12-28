@@ -34,6 +34,7 @@ pub(super) fn processes() -> Vec<Process> {
     let all: Vec<Seen> = entries
         .flatten()
         .filter_map(|entry| seen(entry.file_name().to_str()?.parse().ok()?))
+        .filter(|s| !super::is_for_slides(s.process.pid, s.process.parent))
         .collect();
     // SAFETY: no arguments, and it cannot fail.
     let me = unsafe { libc::geteuid() };

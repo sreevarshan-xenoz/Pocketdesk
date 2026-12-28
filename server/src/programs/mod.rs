@@ -436,6 +436,12 @@ fn is_a_helper(name: &str) -> bool {
     NAMES.contains(&name) || name.starts_with("pw-") || name.starts_with("wl-")
 }
 
+/// Whether the process is the presenter view's helper, or what that runs
+/// (LibreOffice's own Python on Windows starts another).
+fn is_for_slides(pid: u32, parent: u32) -> bool {
+    [pid, parent].into_iter().any(crate::slides::is_a_helper)
+}
+
 /// How long after a program stayed open the same phone may force it.
 const FORCED_WITHIN: Duration = Duration::from_secs(15 * 60);
 

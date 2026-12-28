@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The presenter view's helper is no program to end.** It is a Python (or PowerShell) of the server's, and showed in the programs' list during a slideshow; ending it cut the presenter view off. **Checked:** a test; from #703's review.
 - 2026-12-28: **"Force it" tells of a second one opened meanwhile.** The one that stayed open was ended and the program called gone, though another of it was open. That one is asked to close too, and the phone is told that it is still there. **Checked:** a test with two of one program; from #703's review.
 - 2026-12-28: **A Python that another Python started is a program of its own.** On Windows the two were one in the programs' list, and forced together. Only what stands for another (a virtual environment's Python) counts with it. **Checked:** a test under Wine; from #703's review.
 - 2026-12-28: **A busy computer is not taken for an old one.** One answer that came late hid the programs for as long as "How it is doing" was open, and an end answered late was said to have failed. The phone tries three times before it gives up on a computer that never answered, waits longer for an end, and says when it cannot know. **Checked:** tests; from an audit of #703.
