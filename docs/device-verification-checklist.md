@@ -320,7 +320,8 @@ is still filling in is dimmed. What to confirm on a real phone:
 - [ ] Shield tears down with the grab: "Privacy: off" → the red frame disappears immediately; force-killing the phone app mid-grab → frame gone after the TTL auto-release. (where: linux)
 - [ ] Non-wlroots desktop (GNOME/KDE/X11, or `POCKETDESK_SCREENCOPY=0` headless): no shield is attempted — grab still works, no crash, no "shield engaged" log line. (where: linux)
 - [ ] "Lock PC" / session-notification "Lock desktop" → screen locks (loginctl path).
-- [x] Without `input` group: clean error, no crash. (where: linux) (2026-12-28, a container with no `/dev/input` at all: the phone was told "no grabbable input devices (check /dev/input permissions)", and the server went on.)
+- [ ] Without `input` group: clean error, no crash. (where: linux)
+      (2026-12-28, only where there is no `/dev/input` at all, a container: the phone was told "no grabbable input devices (check /dev/input permissions)", and the server went on. Devices that are there and may not be opened are owed.)
 
 ## 10. Audio control (Tier-3 #16)
 
@@ -3449,7 +3450,8 @@ Built 2026-11-01, off by default (`gnome_unattended`; Settings → Connection). 
 - [x] The first-input race on a real session: a pointer move sent before an app has bound the seat's pointer is lost to that app until the next time the pointer enters it (seen with `wev` started before the session); check a click right after a session starts lands in a window the pointer was already over. (2026-12-27, a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the race was real there too and is fixed, the first tap and the first key both land.)
 - [ ] A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: no dialog, the picture, taps and typed words arrive; a real desk is left).
 - [x] The same with two monitors: `monitor_index` 1 records the second one (the logical monitor at its corner), and an absolute click lands on it. (2026-12-27, a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone on two screens.)
-- [x] With the switch off, or on KDE or Sway with it on, the capture goes through the portal as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (where: linux) (2026-12-28, a throwaway GNOME with it off: the portal alone, no mutter call; a throwaway Sway with it on: its own screencopy as before, no mutter call. KDE not tried.)
+- [x] With the switch off the capture goes through the portal, and on Sway with it on through the compositor's own screencopy, as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (2026-12-28, a throwaway GNOME and a throwaway Sway.)
+- [ ] On KDE with the switch on the capture goes through the portal as before, with no mutter call. (where: linux)
 - [x] With `gnome-shell` stopped in the container (mutter's names gone) and the switch on: the log said once "Unattended GNOME capture through mutter did not start (… ServiceUnknown …): using the screen-sharing portal", and the portal path ran after it. (where: linux)
 - [ ] An older GNOME whose mutter has the ScreenCast API but no `org.gnome.Mutter.RemoteDesktop` (or refuses it): the same single log line and the portal's dialog. (where: linux)
 - [ ] The "Allow Remote Interaction" off case through the portal on a real GNOME: the server logs "Portal input not taken" once, and another computer's window onto this one (Settings → Other computers → Show its screen) goes view-only without a reconnect; the phone is no longer offered the pen. (where: second computer)
