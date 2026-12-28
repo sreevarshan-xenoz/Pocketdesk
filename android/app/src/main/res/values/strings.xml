@@ -1275,6 +1275,12 @@
     <string name="scan_photo">Photo of the page</string>
     <string name="scan_bad_photo">The photo could not be read</string>
     <string name="scan_not_made">The scan could not be made. Is this phone\'s storage full?</string>
+    <plurals name="scan_leave">
+        <item quantity="one">Delete this scan?</item>
+        <item quantity="other">Delete these %1$d pages?</item>
+    </plurals>
+    <string name="scan_leave_message">They have not been sent, and their photos are deleted from this phone</string>
+    <string name="scan_leave_delete">Delete</string>
     <plurals name="scan_send">
         <item quantity="one">Send %1$d page</item>
         <item quantity="other">Send %1$d pages</item>

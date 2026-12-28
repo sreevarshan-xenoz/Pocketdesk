@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -256,14 +257,32 @@ fun ScanPages(
     onBack: () -> Unit,
 ) {
     val busy = finding || written != null
+    // Leaving deletes the photos: one is soon taken again, more are not.
+    var sure by remember { mutableStateOf(false) }
+    val leave = { if (pages.size > 1 || (returned && pages.isNotEmpty())) sure = true else onBack() }
     // Leaving half way would send it all the same.
-    BackHandler(enabled = written != null) {}
+    BackHandler { if (written == null) leave() }
+    if (sure) {
+        AlertDialog(
+            onDismissRequest = { sure = false },
+            title = { Text(pluralStringResource(R.plurals.scan_leave, pages.size, pages.size)) },
+            text = { Text(stringResource(R.string.scan_leave_message)) },
+            confirmButton = {
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.scan_leave_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sure = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.scan_title), modifier = Modifier.titled()) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, enabled = written == null) { LlIcon(LlIcons.ArrowBack, stringResource(R.string.settings_back)) }
+                    IconButton(onClick = leave, enabled = written == null) { LlIcon(LlIcons.ArrowBack, stringResource(R.string.settings_back)) }
                 },
             )
         },

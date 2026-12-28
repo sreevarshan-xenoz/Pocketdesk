@@ -1220,6 +1220,13 @@
     <string name="scan_photo">Foto de la página</string>
     <string name="scan_bad_photo">No se pudo leer la foto</string>
     <string name="scan_not_made">No se pudo crear el escaneo. ¿Está lleno el almacenamiento del teléfono?</string>
+    <plurals name="scan_leave">
+        <item quantity="one">¿Eliminar este escaneo?</item>
+        <item quantity="many">¿Eliminar estas %1$d páginas?</item>
+        <item quantity="other">¿Eliminar estas %1$d páginas?</item>
+    </plurals>
+    <string name="scan_leave_message">No se han enviado, y sus fotos se borran de este teléfono</string>
+    <string name="scan_leave_delete">Eliminar</string>
     <plurals name="scan_send">
         <item quantity="one">Enviar %1$d página</item>
         <item quantity="many">Enviar %1$d páginas</item>
