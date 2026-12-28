@@ -558,6 +558,9 @@ fun RemoteScreen(
     val micShare = rememberMicShare(address, port, controlPort) { micErrorRes = it }
     val voice = rememberVoiceTyping(keyboard, micShared = micShare.on)
     LaunchedEffect(keyboardOpen) { if (!keyboardOpen) voice?.close() }
+    // While the picture is being fetched back there is nobody to type to.
+    val streaming = status is StreamStatus.Up
+    LaunchedEffect(streaming) { if (!streaming) voice?.close() }
     // The bar follows the IME: once the keyboard has shown, its going away
     // (Back, or the IME's own hide key) closes the bar too,
     // but not for the question voice typing asks.
