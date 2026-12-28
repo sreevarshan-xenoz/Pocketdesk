@@ -131,15 +131,17 @@ pub fn number<N: egui::emath::Numeric>(
         step(ui, value, "−", "Less", -1.0);
         // The text while it is typed: "1" on the way to "15" stays, though
         // the least is 3. Kept from one frame to the next only: a page left
-        // half typed comes back with the value.
+        // half typed comes back with the value, and so does one whose value
+        // was changed beside it: a press of − (or of Undo) comes before the
+        // box is drawn, and takes its focus.
         let frame = ui.ctx().cumulative_pass_nr();
         // This box's own, as its focus is.
         let id = ui.next_auto_id();
         let typing = id.with("typed");
         let mut text = ui
-            .data(|d| d.get_temp::<(String, u64)>(typing))
-            .filter(|(_, at)| at + 1 >= frame)
-            .map_or_else(|| value.to_f64().to_string(), |(text, _)| text);
+            .data(|d| d.get_temp::<(String, u64, f64)>(typing))
+            .filter(|(_, at, then)| at + 1 >= frame && *then == value.to_f64())
+            .map_or_else(|| value.to_f64().to_string(), |(text, ..)| text);
         let typed = ui.add(
             field(&mut text)
                 .id(id)
@@ -158,10 +160,10 @@ pub fn number<N: egui::emath::Numeric>(
             if let Some(n) = read {
                 *value = N::from_f64(n.round().clamp(low, high));
             }
-            ui.data_mut(|d| d.remove::<(String, u64)>(typing));
+            ui.data_mut(|d| d.remove::<(String, u64, f64)>(typing));
         } else if typed.has_focus() {
             ui.data_mut(|d| {
-                d.insert_temp(typing, (text, frame));
+                d.insert_temp(typing, (text, frame, value.to_f64()));
                 d.insert_temp(egui::Id::new(NUMBER_TYPED), id);
             });
         }
@@ -540,6 +542,41 @@ mod tests {
         harness.get_by_label("Less").click();
         harness.run();
         assert_eq!(*harness.state(), 119);
+    }
+
+    /// − and a change from elsewhere (Undo) hold when the pointer takes them
+    /// from the box while it is typed in.
+    #[test]
+    fn a_press_beside_the_box_is_not_undone_by_it() {
+        use egui::accesskit::Role;
+        for (label, after) in [("Less", 44), ("Undo", 10), ("More", 46)] {
+            let mut harness = egui_kittest::Harness::new_ui_state(
+                |ui, value: &mut u32| {
+                    if ui.button("Undo").clicked() {
+                        *value = 10;
+                    }
+                    number(ui, value, 3..=120, "s");
+                },
+                10,
+            );
+            harness.run();
+            harness.get_by_role(Role::TextInput).click();
+            harness.run();
+            harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            harness.run();
+            harness.get_by_role(Role::TextInput).type_text("45");
+            harness.run();
+            assert_eq!(*harness.state(), 45);
+            harness.get_by_label(label).click();
+            harness.run();
+            assert_eq!(*harness.state(), after, "{label}");
+            harness.run();
+            assert_eq!(
+                harness.get_by_role(Role::TextInput).value(),
+                Some(after.to_string()),
+                "{label}, in the box"
+            );
+        }
     }
 
     /// Two side by side: what is typed in one is not shown in the other.

@@ -2,7 +2,7 @@
 //! program watches, and the newest picture that came through it.
 
 use std::fs::{File, OpenOptions};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,12 +10,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::HANDLE;
-use windows::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
+use windows::Win32::Foundation::{GENERIC_READ, HANDLE};
+use windows::Win32::Storage::FileSystem::{FILE_WRITE_DATA, SECURITY_IDENTIFICATION};
 use windows::Win32::System::Pipes::PeekNamedPipe;
 
 use crate::picture::{Picture, nv12_len};
-use crate::wire;
+use crate::wire::{self, Door};
 
 /// How long until the pipe is tried again: no phone is a camera yet.
 const RETRY: Duration = Duration::from_millis(250);
@@ -72,8 +72,15 @@ pub(crate) struct Link {
 }
 
 impl Link {
-    pub(crate) fn open(pipe: &'static str) -> std::io::Result<Self> {
+    /// To the pictures behind `door`; one to nowhere has none.
+    pub(crate) fn open(door: Option<Door>) -> std::io::Result<Self> {
         let shared = Arc::<Shared>::default();
+        let Some(door) = door else {
+            return Ok(Self {
+                shared,
+                thread: None,
+            });
+        };
         let thread = {
             let shared = shared.clone();
             std::thread::Builder::new()
@@ -81,7 +88,7 @@ impl Link {
                 .spawn(move || {
                     let mut ended: Option<Instant> = None;
                     while !shared.stopped() {
-                        if read(pipe, &shared).is_some() {
+                        if read(&door, &shared).is_some() {
                             ended = Some(Instant::now());
                             std::thread::sleep(LOOK);
                             continue;
@@ -123,13 +130,15 @@ impl Drop for Link {
 }
 
 /// Read one opening of the pipe to its end; `None` when no picture came.
-fn read(pipe: &str, shared: &Shared) -> Option<()> {
-    // Only to read, and who serves it may not act as this service with it.
+fn read(door: &Door, shared: &Shared) -> Option<()> {
+    // To read and to say the secret (no more: this service is given no
+    // more), and who serves it may not act as this service with it.
     let mut pipe = OpenOptions::new()
-        .read(true)
+        .access_mode(GENERIC_READ.0 | FILE_WRITE_DATA.0)
         .security_qos_flags(SECURITY_IDENTIFICATION.0)
-        .open(pipe)
+        .open(&door.pipe)
         .ok()?;
+    pipe.write_all(&door.secret).ok()?;
     let mut said = [0; wire::HELLO];
     fill(&mut pipe, &mut said, shared)?;
     let (width, height) = wire::read_hello(&said)?;

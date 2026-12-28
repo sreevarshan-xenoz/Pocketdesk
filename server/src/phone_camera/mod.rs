@@ -728,6 +728,9 @@ pub const CAMERA_FAILED: &[u8] = b"phone camera failed";
 /// all, once this is dropped.
 pub struct Worker {
     feed: mpsc::SyncSender<Feed>,
+    /// A size the full queue had no room for: it goes before anything else,
+    /// or what follows would be drawn at the old one.
+    missed: Option<(u16, u16)>,
 }
 
 impl Worker {
@@ -770,11 +773,24 @@ impl Worker {
                 let (decoded, sent) = camera.counts();
                 tracing::info!(decoded, sent, "The phone's camera cast ended");
             })?;
-        Ok(Self { feed })
+        Ok(Self { feed, missed: None })
     }
 
-    /// Hand the camera what the cast sent; `false` when it was dropped.
-    pub fn send(&self, item: Feed) -> bool {
+    /// Hand the camera what the cast sent; `false` when it was dropped. A
+    /// size is not lost: it goes once there is room.
+    pub fn send(&mut self, item: Feed) -> bool {
+        if let Feed::Config { width, height } = item {
+            self.missed = Some((width, height));
+        }
+        if let Some((width, height)) = self.missed {
+            if self.feed.try_send(Feed::Config { width, height }).is_err() {
+                return false;
+            }
+            self.missed = None;
+            if matches!(item, Feed::Config { .. }) {
+                return true;
+            }
+        }
         self.feed.try_send(item).is_ok()
     }
 }

@@ -43,6 +43,14 @@ pub struct Streamed {
     pub webcam: bool,
 }
 
+impl Streamed {
+    /// Whether this computer can be driven from it: a cast's input is
+    /// thrown away, whatever its phone is allowed.
+    fn drives(&self) -> bool {
+        self.input && !self.cast
+    }
+}
+
 /// One currently-live streaming session, safe to render or serialize.
 #[derive(Debug, Clone)]
 pub struct LiveSession {
@@ -113,7 +121,17 @@ pub(crate) fn register(
             },
         );
     }
+    if streamed.drives() {
+        super::portal_input::driven();
+    }
     SessionHandle { id }
+}
+
+/// Whether a device now in a session may give input.
+pub(crate) fn one_may_drive() -> bool {
+    registry()
+        .lock()
+        .is_ok_and(|reg| reg.sessions.values().any(|e| e.info.streamed.drives()))
 }
 
 /// RAII deregistration — the session is live exactly as long as the
@@ -261,6 +279,23 @@ mod tests {
     use std::net::{IpAddr, Ipv4Addr};
     use std::sync::Arc;
     use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn a_cast_does_not_drive_whatever_its_phone_may() {
+        let remote = Streamed {
+            input: true,
+            ..Default::default()
+        };
+        assert!(remote.drives());
+        assert!(
+            !Streamed {
+                cast: true,
+                ..remote
+            }
+            .drives()
+        );
+        assert!(!Streamed::default().drives());
+    }
 
     /// Connection double: only the D2 surface (address, family, close) is
     /// real; stream methods are never called by the registry.

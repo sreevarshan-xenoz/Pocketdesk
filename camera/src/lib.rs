@@ -4,8 +4,9 @@
 //! `pocketdesk_camera.dll`, which the installer registers under
 //! [`wire::CLSID`].
 //! The server, in the owner's session, makes the camera with
-//! `MFCreateVirtualCamera` while a phone is one, and serves its pictures on
-//! the pipe [`wire::PIPE`]: [`wire::hello`], then NV12 pictures one after the other.
+//! `MFCreateVirtualCamera` while a phone is one, tells it by [`wire::KEY`]
+//! which pipe is its own, and serves its pictures there to who says the
+//! secret: [`wire::hello`], then NV12 pictures one after the other.
 //! While a program watches, the source reads them and gives each at the
 //! size and in the layout that program chose.
 //!

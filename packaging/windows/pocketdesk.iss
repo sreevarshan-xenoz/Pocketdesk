@@ -24,6 +24,7 @@
   #define OutputDir "..\..\release"
 #endif
 #define RepoRoot "..\.."
+#define CameraDir "{commonpf64}\Pocketdesk\camera"
 
 [Setup]
 AppId={{8D3F6C2E-5B1A-4E7C-9A2F-3C6D1E8B4A70}
@@ -59,6 +60,9 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 ChangesEnvironment=yes
 CloseApplications=yes
+; Programs only, not who holds a DLL: that of the camera is held by Windows'
+; own camera service, which an upgrade has no reason to stop.
+CloseApplicationsFilter=*.exe
 RestartApplications=no
 
 [Languages]
@@ -90,9 +94,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\pocketdesk.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\pocketdesk-app.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\pocketdesk-tray.exe"; DestDir: "{app}"; Flags: ignoreversion
-; Loaded by Windows' camera service, not by Pocketdesk: one it still holds is
-; replaced, or removed, at the next restart.
-Source: "{#SourceDir}\pocketdesk_camera.dll"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
+; Loaded by Windows' camera service, not by Pocketdesk. Always in Program
+; Files, wherever the rest goes: another account's service runs it, so only an
+; administrator may replace it. Each setup gives it a name of its own: the
+; service may still hold the last one, and one removed while it was held goes
+; at the next restart, by its name.
+Source: "{#SourceDir}\pocketdesk_camera.dll"; DestDir: "{#CameraDir}"; DestName: "{code:CameraName}"; Flags: ignoreversion uninsrestartdelete
 Source: "{#RepoRoot}\assets\brand\pocketdesk.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\config.toml.example"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#RepoRoot}\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -112,7 +119,7 @@ Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environmen
 ; camera from (camera/src/wire.rs). For the whole computer, since that service
 ; runs as another account.
 Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}"; ValueType: string; ValueData: "Pocketdesk camera"; Flags: uninsdeletekey
-Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}\InprocServer32"; ValueType: string; ValueData: "{app}\pocketdesk_camera.dll"
+Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}\InprocServer32"; ValueType: string; ValueData: "{#CameraDir}\{code:CameraName}"
 Root: HKLM; Subkey: "Software\Classes\CLSID\{{A37F980D-BE6E-4863-8D7D-4CBE94F24B9D}\InprocServer32"; ValueType: string; ValueName: "ThreadingModel"; ValueData: "Both"
 
 [Run]
@@ -174,6 +181,38 @@ begin
     FileExists(ExpandConstant('{localappdata}\Microsoft\WindowsApps\winget.exe'));
 end;
 
+{ The camera's file, this setup's own. }
+var
+  CameraFile: String;
+
+function CameraName(Param: String): String;
+begin
+  if CameraFile = '' then
+    CameraFile := 'pocketdesk_camera-' + GetDateTimeString('yyyymmddhhnnss', #0, #0) + '.dll';
+  Result := CameraFile;
+end;
+
+{ Those of the setups before; one still held stays for the next setup, or
+  the uninstaller. }
+procedure RemoveOldCameras();
+var
+  Found: TFindRec;
+  Dir: String;
+begin
+  Dir := ExpandConstant('{#CameraDir}\');
+  if FindFirst(Dir + 'pocketdesk_camera-*.dll', Found) then
+  begin
+    try
+      repeat
+        if CompareText(Found.Name, CameraName('')) <> 0 then
+          DeleteFile(Dir + Found.Name);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  end;
+end;
+
 { An upgrade stops the running server (killing one that outlives `stop`),
   the tray and the app first, so their files can be replaced. The logon task is disabled first: a server that had
   to be killed would otherwise be restarted by it a minute later, mid-copy.
@@ -221,6 +260,7 @@ var
 begin
   if CurStep <> ssPostInstall then
     exit;
+  RemoveOldCameras();
   Exe := ExpandConstant('{app}\pocketdesk.exe');
   { FFmpeg first, so the server the logon task starts finds it on PATH. }
   if WizardIsTaskSelected('ffmpeg') then

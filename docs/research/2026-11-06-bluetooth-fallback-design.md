@@ -1,8 +1,9 @@
 # Bluetooth as a fallback road (design, 2026-11-06)
 
-**Status (2026-12-25):** phases 1 and 2 are built, for Windows and Android;
-their checks are §286 on of `docs/device-verification-checklist.md`. Phase 3,
-Linux, is written and waits in PR #672 for a Linux computer with Bluetooth.
+**Status (2026-12-28):** all three phases are built and on main: Windows,
+Android and Linux (#672). Their checks are §286 on of
+`docs/device-verification-checklist.md`; Linux still owes its first run on a
+computer with Bluetooth.
 The phase 1 plan was removed once built; it is in git history.
 
 ## Why

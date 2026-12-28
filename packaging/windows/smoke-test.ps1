@@ -26,12 +26,14 @@ function RuleCount { @(Get-NetFirewallRule -Group 'Pocketdesk' -ErrorAction Sile
 $log = Join-Path $env:TEMP 'pocketdesk-setup.log'
 $p = Start-Process $Setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=autostart,addtopath', "/LOG=$log" -Wait -PassThru
 Check ($p.ExitCode -eq 0) "setup exited 0 (it exited $($p.ExitCode))"
-foreach ($file in 'pocketdesk.exe', 'pocketdesk-app.exe', 'pocketdesk-tray.exe', 'pocketdesk_camera.dll', 'pocketdesk.ico', 'unins000.exe') {
+foreach ($file in 'pocketdesk.exe', 'pocketdesk-app.exe', 'pocketdesk-tray.exe', 'pocketdesk.ico', 'unins000.exe') {
     Check (Test-Path (Join-Path $app $file)) "installed $file"
 }
 Check (Test-Path $shortcut) 'a Start menu entry'
 $camera = Get-ItemProperty "$cameraClass\InprocServer32" -ErrorAction SilentlyContinue
-Check ($camera.'(default)' -eq (Join-Path $app 'pocketdesk_camera.dll')) "the camera's class ($($camera.'(default)'))"
+$cameraDll = $camera.'(default)'
+Check ($cameraDll -like (Join-Path $env:ProgramFiles 'Pocketdesk\camera\pocketdesk_camera-*.dll')) "the camera's class ($cameraDll)"
+Check ($cameraDll -and (Test-Path $cameraDll)) "the camera's DLL is there"
 Check ($camera.ThreadingModel -eq 'Both') "the camera's threading model"
 # Made by COM as Windows' camera service makes it, in a process of its own:
 # one that holds the DLL would keep the upgrade from replacing it.
@@ -68,6 +70,11 @@ Check ($upgradeText -match 'Need to restart Windows\? No') 'upgrade needs no res
 $version = & (Join-Path $app 'pocketdesk.exe') --version
 Check ($LASTEXITCODE -eq 0) "pocketdesk --version runs after the upgrade ($version)"
 
+# The camera's DLL has a new name each time; the old one goes.
+$newDll = (Get-ItemProperty "$cameraClass\InprocServer32" -ErrorAction SilentlyContinue).'(default)'
+Check ($newDll -ne $cameraDll -and (Test-Path $newDll)) "a new camera DLL ($newDll)"
+Check (-not (Test-Path $cameraDll)) 'removed the old camera DLL'
+
 ShowProcesses 'before uninstalling'
 
 # Uninstall. The uninstaller copies itself to TEMP and exits at once, so wait
@@ -87,6 +94,7 @@ if (-not $filesGone) {
 Check (-not (Test-Path $shortcut)) 'removed the Start menu entry'
 Check (-not (Test-Path $uninstallKey)) 'removed the Apps & features entry'
 Check (-not (Test-Path $cameraClass)) "removed the camera's class"
+Check (-not (Test-Path $newDll)) "removed the camera's DLL"
 Check (-not (OnPath)) 'took Pocketdesk off PATH'
 Check (-not (HasTask)) 'removed the logon task'
 Check ((RuleCount) -eq 0) 'removed the firewall rules'

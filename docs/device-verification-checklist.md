@@ -4252,5 +4252,5 @@ Built 2026-12-28. "Offer phones as a camera" works on Windows 11 too: the server
 - [ ] The phone turned upright shows whole with black beside it, and turned back fills the picture, the program open all the while or opened again. (where: owner)
 - [ ] Stop on the phone, and "Stop camera" on the Overview, take the camera out of the lists, and a call that had it goes on without a picture and without a hang; starting it again brings it back. (where: owner)
 - [ ] "Let desktop apps access your camera" off in Windows' Settings: "Use as a camera" ends with a notification that says so. (where: owner)
-- [ ] Setup run again over a Pocketdesk whose camera was just in use: no error, and the camera works afterwards (after a restart if setup asks for one). (where: owner)
+- [ ] Setup run again over a Pocketdesk whose camera was just in use: no error, no restart asked for, and the camera works afterwards; `Pocketdesk\camera` in Program Files holds one DLL, or two until the next setup. (where: owner)
 - [ ] A Windows 10 PC, and a copy from the zip: Settings shows the switch with why it cannot be used, and "Use as a camera" is greyed with the same words. (where: owner)

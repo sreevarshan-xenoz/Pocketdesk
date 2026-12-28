@@ -681,3 +681,31 @@ mod pipewire_node {
         serde_json::from_slice(&out.stdout).expect("pw-dump's JSON")
     }
 }
+
+#[test]
+fn a_size_a_full_queue_had_no_room_for_goes_before_the_next_frame() {
+    let (feed, fed) = mpsc::sync_channel(1);
+    let mut worker = Worker { feed, missed: None };
+    let frame = |seq| Feed::Frame {
+        keyframe: true,
+        seq,
+        data: Default::default(),
+    };
+    let size = |width, height| Feed::Config { width, height };
+    assert!(worker.send(frame(1)));
+    assert!(!worker.send(size(1280, 720)), "full");
+    assert!(!worker.send(size(720, 1280)), "full");
+    assert!(matches!(fed.try_recv(), Ok(Feed::Frame { seq: 1, .. })));
+    // Room for the size alone: the frame is dropped, never drawn at the
+    // old one.
+    assert!(!worker.send(frame(2)));
+    assert!(matches!(
+        fed.try_recv(),
+        Ok(Feed::Config {
+            width: 720,
+            height: 1280
+        })
+    ));
+    assert!(worker.send(frame(3)));
+    assert!(matches!(fed.try_recv(), Ok(Feed::Frame { seq: 3, .. })));
+}

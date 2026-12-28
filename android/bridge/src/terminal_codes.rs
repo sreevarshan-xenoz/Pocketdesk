@@ -9,6 +9,13 @@ use vt100::{Callbacks, Parser};
 /// passes as it is.
 const MAX_CODE: usize = 256;
 
+/// How many screens full of repeated characters one piece of output may
+/// hold. A piece is a few KiB, and a repeat takes some ten bytes: without
+/// an end, one piece could keep the link's reader busy for seconds.
+const REPEATED_SCREENS: usize = 16;
+/// How much is gathered for the screen before it is given to it.
+const AT_ONCE: usize = 64 * 1024;
+
 #[derive(Default)]
 enum At {
     #[default]
@@ -35,6 +42,8 @@ pub(crate) struct Codes {
     /// alternate one, and whether that one is shown.
     saved: [([bool; 2], bool); 2],
     alternate: bool,
+    /// How many more characters may be repeated in this piece.
+    repeats: usize,
 }
 
 /// The line-drawing set's character for `b`.
@@ -62,7 +71,13 @@ impl Codes {
     /// Give `bytes` of a terminal's output to its screen.
     pub(crate) fn feed<C: Callbacks>(&mut self, bytes: &[u8], parser: &mut Parser<C>) {
         let mut out = Vec::with_capacity(bytes.len());
+        let (rows, cols) = parser.screen().size();
+        self.repeats = REPEATED_SCREENS * usize::from(rows) * usize::from(cols);
         for &b in bytes {
+            if out.len() >= AT_ONCE {
+                parser.process(&out);
+                out.clear();
+            }
             match std::mem::take(&mut self.at) {
                 At::Text => self.text(b, &mut out),
                 At::Escape(since) => self.escape(since, b, &mut out),
@@ -178,7 +193,12 @@ impl Codes {
             (None, b']' | b'P' | b'X' | b'^' | b'_') => self.at = At::Words(b == b']'),
             (None, b'7') => self.save(),
             (None, b'8') => self.restore(),
-            (None, b'c') => *self = Self::default(),
+            (None, b'c') => {
+                *self = Self {
+                    repeats: self.repeats,
+                    ..Self::default()
+                }
+            }
             _ => {}
         }
         out.push(0x1b);
@@ -216,8 +236,11 @@ impl Codes {
         match (b, number) {
             (b'b', Some(times)) => {
                 let (rows, cols) = parser.screen().size();
-                let times = times.min(usize::from(rows) * usize::from(cols));
-                if std::str::from_utf8(&self.last).is_ok() {
+                let times = times
+                    .min(usize::from(rows) * usize::from(cols))
+                    .min(self.repeats);
+                if !self.last.is_empty() && std::str::from_utf8(&self.last).is_ok() {
+                    self.repeats -= times;
                     out.extend(self.last.repeat(times));
                 }
             }
@@ -281,8 +304,23 @@ mod tests {
         assert_eq!(rows("[█\x1b[32m\x1b[3b]"), ["[████]"]);
         assert_eq!(rows("a\x1b[b"), ["aa"], "once with no number");
         assert_eq!(rows("\x1b[5bx"), ["x"], "nothing to repeat");
+        let nothing = "\x1b[80b".repeat(16);
+        assert_eq!(rows(&(nothing + "a\x1b[3b")), ["aaaa"], "nor is it counted");
         // No more than the screen holds.
         assert_eq!(rows("\x1b[H.\x1b[4000000000b\x1b[H").len(), 4);
+    }
+
+    /// Output made of nothing but the longest repeats, some thousand
+    /// screens in one piece, is read about as fast as any other.
+    #[test]
+    fn repeats_do_not_grow_without_end() {
+        let mut parser = Parser::new(40, 120, 0);
+        let mut codes = Codes::default();
+        codes.feed("█\x1b[99999b".repeat(1500).as_bytes(), &mut parser);
+        assert_eq!(codes.repeats, 0, "all it may repeat in one piece");
+        codes.feed("\x1b[H\x1b[J[█\x1b[3b]".as_bytes(), &mut parser);
+        let row = parser.screen().rows(0, 120).next().unwrap();
+        assert_eq!(row.trim_end(), "[████]", "the next piece repeats again");
     }
 
     #[test]

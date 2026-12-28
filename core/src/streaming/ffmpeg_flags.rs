@@ -116,7 +116,7 @@ pub fn binary_stamp(program: &OsStr) -> Stamp {
 fn resolve_program(program: &OsStr) -> Option<PathBuf> {
     let named = Path::new(program);
     if named.components().count() > 1 || named.is_absolute() {
-        return named.is_file().then(|| named.to_path_buf());
+        return runs(named).then(|| named.to_path_buf());
     }
     let mut names = vec![program.to_os_string()];
     if cfg!(windows) {
@@ -128,8 +128,26 @@ fn resolve_program(program: &OsStr) -> Option<PathBuf> {
         names
             .iter()
             .map(|name| dir.join(name))
-            .find(|candidate| candidate.is_file())
+            .find(|candidate| runs(candidate))
     })
+}
+
+/// Whether `path` is a file that may be run: starting a program passes over
+/// one on `PATH` that may not.
+fn runs(path: &Path) -> bool {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    #[cfg(unix)]
+    if std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o111 == 0 {
+        return false;
+    }
+    meta.is_file()
+}
+
+/// Whether `program` can be run from here.
+pub fn is_here(program: &str) -> bool {
+    resolve_program(OsStr::new(program)).is_some()
 }
 
 /// Whether an answer remembered at `then` for the binary stamped `was` still
@@ -382,6 +400,19 @@ Encoders:
         assert_eq!(stamp.0, exe);
         assert_eq!(stamp.2, std::fs::metadata(&exe).unwrap().len());
         assert_eq!(binary_stamp(OsStr::new("no-such-program-pocketdesk")), None);
+        // A file that may not be run is no program.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let path = std::env::temp_dir().join(format!("pd-runs-{}", std::process::id()));
+            std::fs::write(&path, "").unwrap();
+            let mode = |m| std::fs::set_permissions(&path, PermissionsExt::from_mode(m)).unwrap();
+            mode(0o644);
+            assert!(!is_here(path.to_str().unwrap()));
+            mode(0o755);
+            assert!(is_here(path.to_str().unwrap()));
+            let _ = std::fs::remove_file(&path);
+        }
     }
 
     #[test]
