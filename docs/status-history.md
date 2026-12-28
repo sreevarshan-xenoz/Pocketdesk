@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The check of the Windows camera has a job of its own.** GitHub's Windows machine keeps cameras from desktop programs until told otherwise, which the server said rightly; the check turns that on now, builds once, and shows what the camera service logged when it fails. No code of the programs changed.
 - 2026-12-28: **The server starts Windows' media library once** (review of #694), not again for each camera. **Checked:** lint only here; CI makes a camera.
 - 2026-12-28: **A Windows PC with an ARM processor says that it cannot have the camera** (review of #694). Its camera service is an ARM program, which cannot load a DLL for Intel and AMD, so a phone's camera would have failed there each time; the switch and the button say why now. **Checked:** the reasons, in tests. **Not done:** an ARM PC.
 - 2026-12-28: **No picture from before a turn is drawn after it** (review of #694). A picture of an upright phone has as many bytes as one of a phone held flat, so one the old decoder still gave could be read with the wrong rows. Each picture carries its size now, on Linux too. **Checked:** `a_picture_of_the_size_before_a_turn_is_not_given`, and the pipe's test across a turn under Wine.
