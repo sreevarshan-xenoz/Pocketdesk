@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A cast does not count as driving this computer.** A phone showing its screen or camera here, allowed input elsewhere, sent the first small moves that wake a portal's input to a view-only session, which could light a dark screen. **Checked:** a test of what counts.
 - 2026-12-28: **A file named ffmpeg that may not be run is not FFmpeg.** The phone as this computer's camera was offered when `PATH` held only such a file, and then failed to start. The look on `PATH` now passes over it, as starting a program does. **Checked:** a test with a file made runnable and not.
 - 2026-12-28: **Terminal: a repeat of nothing is not counted.** "Repeat the last character" before any character used up what one piece of output may repeat, so a later real repeat in it could be cut short. **Checked:** a test with sixteen such codes before a real one.
 - 2026-12-28: **Without FFmpeg, the webcam says so before the phone is asked** (audit of #694). The phone's owner agreed first, and only then the computer found it cannot decode the picture. Settings and the greyed button now say it. **Checked:** a test.
