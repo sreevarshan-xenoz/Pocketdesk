@@ -257,7 +257,7 @@ impl NotesView {
                     })
                     .1
                     .clone();
-                crate::theme::card(ui, |ui| {
+                crate::theme::card_of(ui, (&note.device_id, &note.key), |ui| {
                     ui.horizontal(|ui| {
                         // K3: the app's icon, as the phone sent it.
                         if let Some(icon) = &icon {
@@ -390,7 +390,7 @@ impl NotesView {
                         let key = (note.device_id.clone(), note.key.clone());
                         let draft = self.drafts.entry(key.clone()).or_default();
                         let reply_box =
-                            ui.add(crate::widgets::field(draft).hint_text("Reply"));
+                            ui.add(crate::widgets::field(draft).id_salt("reply").hint_text("Reply"));
                         let ready = !draft.trim().is_empty();
                         // Enter in the box sends, as the button does (I3).
                         let entered = crate::keys::entered(ui, &reply_box);

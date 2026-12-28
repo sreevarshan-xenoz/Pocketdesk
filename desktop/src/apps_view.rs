@@ -733,6 +733,7 @@ impl AppsPage {
         }
         let search = ui.add(
             crate::widgets::field(&mut self.query)
+                .id_salt("find-app")
                 .hint_text("Find an app")
                 .desired_width(260.0),
         );

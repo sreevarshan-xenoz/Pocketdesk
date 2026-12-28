@@ -893,6 +893,7 @@ impl ComputersView {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 crate::widgets::field(&mut self.link)
+                    .id_salt("pair-link")
                     .hint_text("pocketdesk://pair?...")
                     .font(egui::TextStyle::Monospace)
                     .desired_width(420.0),
@@ -1084,7 +1085,7 @@ impl ComputersView {
         for computer in self.file.computers.clone() {
             let computer = &computer;
             // UX 3: a card per computer, as Devices draws each device.
-            crate::theme::card(ui, |ui| {
+            crate::theme::card_of(ui, &computer.device_id, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(&computer.name).strong());
                     ui.label(RichText::new(link_words(computer)).weak());

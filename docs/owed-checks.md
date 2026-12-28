@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1616 open items.
+1610 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 262 |
+| A Linux desktop (the Azure VM serves for some) | 256 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -1831,7 +1831,6 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Leave session with privacy on → release happens (phone app exit); also verify 10-min TTL auto-release by force-killing the phone app mid-grab. (where: linux)
 - Shield tears down with the grab: "Privacy: off" → the red frame disappears immediately; force-killing the phone app mid-grab → frame gone after the TTL auto-release. (where: linux)
 - Non-wlroots desktop (GNOME/KDE/X11, or `POCKETDESK_SCREENCOPY=0` headless): no shield is attempted — grab still works, no crash, no "shield engaged" log line. (where: linux)
-- Without `input` group: clean error, no crash. (where: linux)
 
 **10. Audio control (Tier-3 #16)**
 
@@ -2190,10 +2189,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **213. Lock when the phone leaves on Sway and Hyprland (T8)**
 
-- Sway: touched meanwhile, it does not lock. (where: linux)
 - Hyprland, the same; and a video playing (an idle inhibitor) not keeping it from locking where the compositor offers version 2. (where: linux)
-- A compositor without `ext-idle-notify-v1`: never locks, as before. (where: linux)
-- V5: the desktop app's Settings shows "Lock after the phone leaves" on Linux, and a change there is taken without a restart. (where: linux)
 
 **214. Driving another computer from Windows (shared input)**
 
@@ -2236,7 +2232,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **249. Fine scrolling end to end**
 
-- Firefox and a GTK app under Sway or Hyprland without uinput: a slow two-finger scroll moves the page about as far as the same scroll on a laptop's own touchpad, with no jump at notch boundaries. (where: linux)
+- Firefox and a GTK app under Sway or Hyprland without uinput: a slow two-finger scroll moves the page about as far as the same scroll on a laptop's own touchpad, with no jump at notch boundaries. (where: linux) (2026-12-28, Chromium in a throwaway Sway: a notch 120 px, 40 turns of a twentieth or 8 of a quarter 360 px, down and up, none the wrong way; Firefox and a touchpad by hand are owed.)
 - KDE Plasma through the portal: a slow touchpad scroll from the window or the phone moves a few pixels at a time (`NotifyPointerAxis` pixels, 3.75 a quarter notch), the right way. (where: linux)
 - uinput on a Linux computer where `/dev/uinput` is writable: `libinput debug-events` shows `v120` values below 120 for a slow scroll, and a mouse wheel's notch from an older phone app still scrolls one notch. (where: linux)
 - The phone's trackpad: a slow two-finger scroll moves the page smoothly; with Settings' Smooth scrolling off it moves a notch at a time as before. (where: linux)
@@ -2255,9 +2251,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **254. Unattended on GNOME (mutter's own D-Bus, no dialog)**
 
 - A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: no dialog, the picture, taps and typed words arrive; a real desk is left).
-- With the switch off, or on KDE or Sway with it on, the capture goes through the portal as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (where: linux)
 - An older GNOME whose mutter has the ScreenCast API but no `org.gnome.Mutter.RemoteDesktop` (or refuses it): the same single log line and the portal's dialog. (where: linux)
-- The desktop app's Settings → Connection shows "Unattended on GNOME" on Linux only, off by default, and a session started after turning it on takes the new path with no server restart. (where: linux)
 
 **256. A direct link (no shared network): this computer's own Wi-Fi, joined by the phone for Pocketdesk only**
 

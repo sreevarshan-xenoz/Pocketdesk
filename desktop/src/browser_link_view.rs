@@ -173,6 +173,7 @@ impl BrowserLinkCard {
         ui.horizontal_wrapped(|ui| {
             let field = ui.add(
                 crate::widgets::field(&mut self.path)
+                    .id_salt("browser-link-path")
                     .hint_text("Path to a file to give")
                     .desired_width(360.0),
             );

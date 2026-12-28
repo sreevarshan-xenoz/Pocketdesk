@@ -1142,6 +1142,37 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// A bar that comes or goes around a page (what was done, the server that
+/// stopped) leaves the cursor in the box being typed in.
+#[test]
+fn a_bar_that_comes_or_goes_leaves_the_box_typed_in() {
+    let fixture = Fixture::new();
+    let mut app = fixture.open(Some(Tab::Settings));
+    find(&app).focus();
+    app.run_steps(2);
+    let mut typed = String::new();
+    let mut type_on = |app: &mut Harness<'static, PocketdeskApp>, after: &str| {
+        // As the keyboard types: to whatever has the cursor.
+        app.event(egui::Event::Text("w".into()));
+        app.run_steps(3);
+        typed.push('w');
+        let text = find(app).value();
+        assert_eq!(text.as_deref(), Some(typed.as_str()), "{after}");
+    };
+    type_on(&mut app, "at first");
+    app.state_mut().as_told(Some("Saved."));
+    app.run_steps(3);
+    type_on(&mut app, "a notice came");
+    app.state_mut().as_told(None);
+    app.run_steps(3);
+    type_on(&mut app, "the notice went");
+    assert!(app.query_by_label(crate::app::STOPPED_BAR).is_some());
+    app.state_mut().as_linked_to(LAPTOP, "Laptop");
+    app.run_steps(3);
+    assert!(app.query_by_label(crate::app::STOPPED_BAR).is_none());
+    type_on(&mut app, "the server started");
+}
+
 /// No box, list or switch of a page is only "edit" to a screen reader.
 #[test]
 fn every_box_has_a_name() {
@@ -1636,6 +1667,70 @@ fn a_notification_shows_its_app_s_icon() {
     .expect("icon");
     let app = fixture.open(Some(Tab::Notifications));
     assert!(app.query_by_label("Chat").is_some(), "the icon, named");
+}
+
+/// Draw until `label` shows, as the page reads its lists every few seconds.
+fn until(app: &mut Harness<'static, PocketdeskApp>, label: &str) {
+    for _ in 0..60 {
+        if app.query_by_label(label).is_some() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        app.run_steps(1);
+    }
+    panic!("{label} never came");
+}
+
+/// A notification that arrives above a reply being written leaves the cursor
+/// in it.
+#[test]
+fn a_reply_keeps_the_cursor_as_notifications_arrive() {
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    let note = |key: &str, at_unix: u64, said: &[&str]| {
+        let note = pocketdesk_core::local::phone_notes::PhoneNote {
+            device_id: PHONE.to_string(),
+            key: key.to_string(),
+            app: "Chat".to_string(),
+            title: format!("Ann {key}"),
+            text: "hi".to_string(),
+            at_unix,
+            actions: Vec::new(),
+            reply: true,
+            open: false,
+            messages: said
+                .iter()
+                .map(|text| pocketdesk_core::protocol::conversation::Message {
+                    from: "Ann".to_string(),
+                    text: text.to_string(),
+                    at_ms: 0,
+                    mine: false,
+                })
+                .collect(),
+        };
+        pocketdesk_core::local::phone_notes::keep(fixture.state(), note).expect("note");
+    };
+    note("first", 1, &["hi"]);
+    let mut app = fixture.open(Some(Tab::Notifications));
+    find(&app).focus();
+    app.run_steps(2);
+    app.event(egui::Event::Text("on my".into()));
+    app.run_steps(3);
+    // Another chat's, above it; then one more in its own chat.
+    note("second", 2, &[]);
+    until(&mut app, "Chat: Ann second");
+    app.event(egui::Event::Text(" way".into()));
+    app.run_steps(3);
+    note("first", 1, &["hi", "are you there?"]);
+    until(&mut app, "Ann: are you there?");
+    app.event(egui::Event::Text(" home".into()));
+    app.run_steps(3);
+    let texts: Vec<_> = app
+        .get_all_by_role(egui::accesskit::Role::TextInput)
+        .map(|box_| box_.value().unwrap_or_default())
+        .collect();
+    // Its chat went first as it said more; the cursor went with it.
+    assert_eq!(texts, ["on my way home", ""]);
 }
 
 /// L1: Clear on the Notifications page asks the phone to clear it.

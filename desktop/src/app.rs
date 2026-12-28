@@ -936,6 +936,12 @@ impl PocketdeskApp {
         self.refreshed = Some(Instant::now() + Duration::from_secs(3600));
     }
 
+    /// The notice bar as it stands after a page said `text`, or gone.
+    #[cfg(test)]
+    pub fn as_told(&mut self, text: Option<&str>) {
+        self.notice = text.and_then(crate::notice::Notice::done);
+    }
+
     fn refresh(&mut self) {
         self.snapshot = model::snapshot(&self.state_dir, now_unix());
         self.config = Config::load().ok();
@@ -2000,7 +2006,7 @@ impl PocketdeskApp {
         let running = self.snapshot.running;
         // PC6: the one viewed most recently first.
         for computer in pocketdesk_core::local::computers::by_recent(computers) {
-            crate::theme::card(ui, |ui| {
+            crate::theme::card_of(ui, ("computer", &computer.device_id), |ui| {
                 let reach = crate::computers_view::view_reach(computer, running);
                 // PC6: with its link down and a way to wake it known,
                 // Show its screen offers to wake it first.
@@ -2060,7 +2066,7 @@ impl PocketdeskApp {
             });
         }
         for device in into_here {
-            crate::theme::card(ui, |ui| {
+            crate::theme::card_of(ui, ("into here", &device.id), |ui| {
                 let (token, place) = if device.connected {
                     (crate::theme::GOOD, "In a session")
                 } else if device.linked {
@@ -2448,7 +2454,7 @@ impl PocketdeskApp {
         // One short block per phone, so it fits a narrow window (N6).
         for row in &rows {
             let device = row.device;
-            crate::theme::card(ui, |ui| {
+            crate::theme::card_of(ui, ("phone", &device.id), |ui| {
                 // Eleven greyed buttons said nothing more than one line, and
                 // hid the devices below: none can be pressed, so they are in
                 // a fold until the phone is back.
@@ -2895,6 +2901,7 @@ impl PocketdeskApp {
             ui.label(format!("A link for {who}:"));
             let field = ui.add(
                 crate::widgets::field(text)
+                    .id_salt("overview-link")
                     .hint_text("A web link (http or https)")
                     .desired_width(320.0),
             );
@@ -2984,7 +2991,7 @@ impl PocketdeskApp {
         // phones are: a grid of six columns ran off a small window.
         for device in &self.snapshot.devices {
             // UX 3: a card per device.
-            crate::theme::card(ui, |ui| {
+            crate::theme::card_of(ui, &device.id, |ui| {
                 let icon = if device.computer {
                     crate::icons::Icon::Computer
                 } else {
@@ -3088,7 +3095,8 @@ impl PocketdeskApp {
                         let name = self.profile_names.entry(device.id.clone()).or_default();
                         ui.add(
                             crate::widgets::field(name)
-                                .hint_text("a name, such as Kids")
+                                .id_salt("profile")
+.hint_text("a name, such as Kids")
                                 .desired_width(140.0),
                         );
                         let named = !name.trim().is_empty();
@@ -3209,7 +3217,8 @@ impl PocketdeskApp {
                         });
                         ui.add(
                             crate::widgets::field(text)
-                                .hint_text(device.name.as_deref().unwrap_or("its own name"))
+                                .id_salt("name")
+.hint_text(device.name.as_deref().unwrap_or("its own name"))
                                 .desired_width(200.0),
                         );
                         if ui
@@ -4625,6 +4634,7 @@ impl PocketdeskApp {
         ui.horizontal_wrapped(|ui| {
             let path_box = ui.add(
                 crate::widgets::field(&mut self.send_path)
+                    .id_salt("send-path")
                     .hint_text("Path to a file or folder")
                     .desired_width(360.0),
             );
@@ -4678,6 +4688,7 @@ impl PocketdeskApp {
         ui.horizontal_wrapped(|ui| {
             let link_box = ui.add(
                 crate::widgets::field(&mut self.send_link)
+                    .id_salt("send-link")
                     .hint_text("A web link (http or https)")
                     .desired_width(360.0),
             );
@@ -5368,17 +5379,23 @@ impl eframe::App for PocketdeskApp {
                 .request_repaint_after(std::time::Duration::from_millis(500));
         }
         let frame = page_frame(ui, page_margin(ui));
-        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
-            ui.heading(self.tab.name());
-            ui.label(RichText::new(self.tab.purpose()).color(crate::theme::muted(ui)));
-            ui.add_space(10.0);
-            if self.tab.scrolls_itself() {
-                self.page(ui);
-            } else {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| self.page(ui));
-            }
+        // An id of its own: egui counts what is drawn before a panel into the
+        // ids inside it, so a bar that came or went took the cursor out of
+        // the box being typed in.
+        let own = egui::UiBuilder::new().id(egui::Id::new("page"));
+        ui.scope_builder(own, |ui| {
+            egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+                ui.heading(self.tab.name());
+                ui.label(RichText::new(self.tab.purpose()).color(crate::theme::muted(ui)));
+                ui.add_space(10.0);
+                if self.tab.scrolls_itself() {
+                    self.page(ui);
+                } else {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| self.page(ui));
+                }
+            });
         });
         // What a page said happened becomes the one notice (E5).
         let said = [

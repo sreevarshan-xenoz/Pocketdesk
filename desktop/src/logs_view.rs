@@ -101,6 +101,7 @@ impl LogsView {
             .horizontal_wrapped(|ui| {
                 ui.add(
                     crate::widgets::field(&mut self.filter)
+                        .id_salt("filter")
                         .hint_text("Filter")
                         .desired_width(220.0),
                 );

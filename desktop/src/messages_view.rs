@@ -411,6 +411,7 @@ impl MessagesView {
                         .show(pane, |ui| {
                             ui.add(
                                 crate::widgets::lines(self.drafts.of(&key))
+.id_salt("reply-text")
                                     .desired_rows(2)
                                     .return_key(Some(crate::keys::NEW_LINE))
                                     .hint_text("Reply (Enter sends, Shift+Enter starts a new line)"),
@@ -466,9 +467,11 @@ impl MessagesView {
                                     }
                                 }
                             });
-                        pane.add(crate::widgets::field(&mut self.new_number).hint_text("Number").desired_width(f32::INFINITY));
+                        pane.add(crate::widgets::field(&mut self.new_number)
+.id_salt("new-number").hint_text("Number").desired_width(f32::INFINITY));
                         pane.add(
                             crate::widgets::lines(self.drafts.of(&None))
+.id_salt("new-text")
                                 .desired_rows(2)
                                 .desired_width(f32::INFINITY)
                                 .hint_text("Message"),
@@ -614,6 +617,7 @@ impl MessagesView {
         };
         pane.add(
             crate::widgets::field(&mut self.contacts_query)
+                .id_salt("contacts")
                 .hint_text("Search contacts")
                 .desired_width(240.0),
         );
