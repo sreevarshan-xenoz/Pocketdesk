@@ -1314,6 +1314,7 @@
     <string name="webcam_in_use_channel">Camera in use by a computer</string>
     <string name="cast_no_camera">This phone has no camera Pocketdesk can show</string>
     <string name="cast_camera_lost">The camera stopped: another app may have taken it</string>
+    <string name="webcam_busy">The camera could not start: this phone is already showing something on a computer. Stop that first</string>
     <string name="state_widget_name">Pocketdesk: how it is doing</string>
     <string name="state_widget_description">Your last computer\'s CPU, memory, disk and battery. Tap to ask again.</string>
     <string name="state_widget_cpu">CPU %1$d %%</string>

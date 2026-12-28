@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The phone says why it does not become the webcam.** With the phone already showing its screen or camera on a computer, a tap on "use this phone's camera" did nothing at all. It now says to stop that first.
 - 2026-12-28: **Back asks before it deletes several pages.** One Back on the list of scanned pages deleted all their photos. With more than one page, or a scan that never arrived, it asks first; a single new page still goes at once. **Checked:** on an emulated Android.
 - 2026-12-28: **A page that cannot be drawn says so.** Its place, and the corners screen, showed "loading" for ever when the photo was gone or unreadable. It says that the photo could not be read, and the page can be removed or taken again.
 - 2026-12-28: **Closing the app does not delete a scan.** A scan that had not reached the computer, opened again, was deleted when Pocketdesk was swiped away from the list of recent apps: to Android that ends a screen as leaving it does. Its photos now go only when it is left with Back. **Checked:** both ways on an emulated Android. **Not done:** on a phone (checklist §316).

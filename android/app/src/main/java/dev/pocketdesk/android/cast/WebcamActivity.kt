@@ -43,6 +43,11 @@ class WebcamActivity : ComponentActivity() {
     }
 
     private fun start() {
+        // One cast at a time: said, where the service would only ignore it.
+        if (CastService.castingTo != null) {
+            Toast.makeText(this, R.string.webcam_busy, Toast.LENGTH_LONG).show()
+            return
+        }
         CastService.startWebcam(
             this,
             intent.getStringExtra(WebcamAsk.EXTRA_ADDRESS).orEmpty(),
