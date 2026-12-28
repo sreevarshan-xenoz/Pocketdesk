@@ -2,7 +2,8 @@
 //! Linux through PipeWire; on Windows 11 through a virtual camera, whose
 //! DLL setup.exe registers. The server and the desktop app ask the same.
 
-use std::sync::OnceLock;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// What the server and that DLL agree on: the class and the pipe.
 #[path = "../../../camera/src/wire.rs"]
@@ -12,11 +13,20 @@ pub mod wire;
 #[cfg_attr(not(windows), allow(dead_code))]
 const WINDOWS_11: u32 = 22000;
 
-/// `Ok` where a phone can be a camera, or why it cannot, for the owner.
-/// Looked at once: setup.exe starts Pocketdesk again.
+/// How long a "no" stands before it is looked at again.
+const AGAIN: Duration = Duration::from_secs(5);
+
+/// `Ok` where a phone can be a camera, or why it cannot, for the owner. A
+/// "no" is looked at again: setup.exe may come while a copy from the zip
+/// runs.
 pub fn can_be_here() -> Result<(), &'static str> {
-    static HERE: OnceLock<Result<(), &'static str>> = OnceLock::new();
-    *HERE.get_or_init(look)
+    static HERE: Mutex<Option<(Instant, Result<(), &'static str>)>> = Mutex::new(None);
+    let mut here = HERE.lock().unwrap_or_else(|e| e.into_inner());
+    match *here {
+        Some((_, Ok(()))) => Ok(()),
+        Some((at, no)) if at.elapsed() < AGAIN => no,
+        _ => here.insert((Instant::now(), look())).1,
+    }
 }
 
 #[cfg(target_os = "linux")]
