@@ -165,7 +165,7 @@ pub(crate) const PERMISSIONS: [(Capability, &str, &str); 26] = [
     (
         Capability::Webcam,
         "Use its camera as a webcam",
-        "On Linux, with \u{201c}Offer phones as a camera\u{201d} on in Settings (Phones), this computer can ask the phone to be its camera (Use the phone as a camera, on the Overview): apps here then see \u{201c}Pocketdesk camera\u{201d}. The phone asks its owner each time in a notification, and shows its own while the camera is in use, with \u{201c}Let the computer use my camera\u{201d} on there. Off unless you turn it on.",
+        "On Linux and Windows 11, with \u{201c}Offer phones as a camera\u{201d} on in Settings (Phones), this computer can ask the phone to be its camera (Use the phone as a camera, on the Overview): apps here then see \u{201c}Pocketdesk camera\u{201d}. The phone asks its owner each time in a notification, and shows its own while the camera is in use, with \u{201c}Let the computer use my camera\u{201d} on there. Off unless you turn it on.",
     ),
     (
         Capability::Dial,
@@ -2680,7 +2680,7 @@ impl PocketdeskApp {
                     }
                     // F6 part 2: the phone as this computer's camera.
                     let webcam_reach = model::webcam_reach(
-                        cfg!(target_os = "linux"),
+                        pocketdesk_core::local::windows_camera::can_be_here(),
                         offers_camera,
                         device.permissions.allows(Capability::Webcam),
                         device.linked,

@@ -85,3 +85,4 @@ pub mod typing;
 pub mod view;
 pub mod wake;
 pub mod wake_helper;
+pub mod windows_camera;

@@ -1174,7 +1174,7 @@
     <string name="cast_showing_camera">Mostrando la cámara en %1$s</string>
     <string name="cast_camera_denied">Pocketdesk necesita el permiso de cámara para mostrar la cámara</string>
     <string name="settings_webcam">Dejar que el equipo use mi cámara</string>
-    <string name="settings_webcam_summary">Tu equipo puede pedir usar este teléfono como su cámara (Linux). Se te pregunta cada vez en una notificación, y la cámara solo se abre al tocarla, con su propia notificación visible mientras está en uso.</string>
+    <string name="settings_webcam_summary">Tu equipo puede pedir usar este teléfono como su cámara (Linux o Windows 11). Se te pregunta cada vez en una notificación, y la cámara solo se abre al tocarla, con su propia notificación visible mientras está en uso.</string>
     <string name="settings_webcam_needs_camera">Necesita el permiso de cámara: actívalo de nuevo para concederlo</string>
     <string name="settings_webcam_needs_access">Necesita acceso a las notificaciones para oír la petición del equipo</string>
     <string name="settings_location">Dar mi ubicación a mi equipo</string>

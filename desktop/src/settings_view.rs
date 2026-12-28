@@ -2506,18 +2506,28 @@ impl SettingsForm {
                         );
                     });
                 }
-                // F6 part 2: a PipeWire camera, so Linux only.
-                if cfg!(target_os = "linux") {
+                // F6: a PipeWire camera, or one of Windows 11's.
+                if cfg!(any(target_os = "linux", windows)) {
                     row(ui, "phone_camera", |ui| {
                         crate::widgets::switch_beside(
                             ui,
                             &mut e.phone_camera,
                             "a phone can be this computer's camera, for video calls, OBS and the browser",
                         );
+                        let how = if cfg!(windows) {
+                            "Windows adds to its name that it is a virtual one"
+                        } else {
+                            "PipeWire; apps that only read /dev/video reach it through pw-v4l2. No kernel module"
+                        };
                         note(
                             ui,
-                            "Use as a camera, on the Overview, asks a phone with \u{201c}Use its camera as a webcam\u{201d} on (Devices); the phone asks its owner in a notification, and while its camera is in use apps here see \u{201c}Pocketdesk camera (phone)\u{201d} (PipeWire; apps that only read /dev/video reach it through pw-v4l2). No kernel module. Stopped from the phone's notification.",
+                            format!(
+                                "Use as a camera, on the Overview, asks a phone with \u{201c}Use its camera as a webcam\u{201d} on (Devices); the phone asks its owner in a notification, and while its camera is in use apps here see \u{201c}Pocketdesk camera (phone)\u{201d} ({how}). Stopped from the phone's notification."
+                            ),
                         );
+                        if let Err(why) = pocketdesk_core::local::windows_camera::can_be_here() {
+                            ui.colored_label(crate::theme::warn(ui), why);
+                        }
                     });
                     if e.phone_camera {
                         row(ui, "phone_camera_lens", |ui| {

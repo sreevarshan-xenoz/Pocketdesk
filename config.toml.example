@@ -256,12 +256,12 @@ video_quality = "balanced"
 # never asked for, kept or sent. Empty: you are only told to connect.
 # phone_hotspot_network = ""
 
-# Linux: offer phones as this computer's camera. A phone with "Use its camera
-# as a webcam" on in the desktop app (Devices) and "Let the computer use
-# my camera" on in its Settings, asked from the Overview, is published as a
-# PipeWire camera ("Pocketdesk camera (<phone>)") that browsers, OBS and
-# video-call apps can open; V4L2-only apps reach it through pw-v4l2. No kernel
-# module. Off by default. The lens (back or front), the height (720 or 1080)
+# Linux and Windows 11: offer phones as this computer's camera. A phone with
+# "Use its camera as a webcam" on in the desktop app (Devices) and "Let the
+# computer use my camera" on in its Settings, asked from the Overview, is a
+# camera ("Pocketdesk camera (<phone>)") that browsers, OBS and video-call apps
+# can open. On Linux it is PipeWire's; V4L2-only apps reach it through pw-v4l2.
+# No kernel module. On Windows it needs setup.exe's install. Off by default. The lens (back or front), the height (720 or 1080)
 # and the frame rate (15, 24 or 30) are what the phone is asked for.
 # phone_camera = false
 # phone_camera_lens = "back"

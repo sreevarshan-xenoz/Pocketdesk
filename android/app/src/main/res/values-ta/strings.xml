@@ -1164,7 +1164,7 @@
     <string name="cast_showing_camera">%1$s இல் கேமராவைக் காட்டுகிறது</string>
     <string name="cast_camera_denied">கேமராவைக் காட்ட Pocketdesk க்குக் கேமரா அனுமதி தேவை</string>
     <string name="settings_webcam">என் கேமராவைக் கணினி பயன்படுத்தட்டும்</string>
-    <string name="settings_webcam_summary">உங்கள் கணினி இந்தத் தொலைபேசியைத் தன் கேமராவாகப் பயன்படுத்தக் கேட்கலாம் (Linux). ஒவ்வொரு முறையும் ஓர் அறிவிப்பில் கேட்கப்படும்; நீங்கள் அதைத் தொட்டால் மட்டுமே கேமரா திறக்கும், பயன்பாட்டில் இருக்கும்வரை அதன் அறிவிப்பு தெரியும்.</string>
+    <string name="settings_webcam_summary">உங்கள் கணினி இந்தத் தொலைபேசியைத் தன் கேமராவாகப் பயன்படுத்தக் கேட்கலாம் (Linux அல்லது Windows 11). ஒவ்வொரு முறையும் ஓர் அறிவிப்பில் கேட்கப்படும்; நீங்கள் அதைத் தொட்டால் மட்டுமே கேமரா திறக்கும், பயன்பாட்டில் இருக்கும்வரை அதன் அறிவிப்பு தெரியும்.</string>
     <string name="settings_webcam_needs_camera">கேமரா அனுமதி தேவை: அனுமதிக்க மீண்டும் இயக்கவும்</string>
     <string name="settings_webcam_needs_access">கணினியின் கோரிக்கையைப் பெற அறிவிப்பு அணுகல் தேவை</string>
     <string name="settings_location">என் இருப்பிடத்தை என் கணினிக்குத் தருக</string>

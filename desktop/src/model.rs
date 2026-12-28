@@ -845,17 +845,17 @@ pub fn hotspot_reach(
 }
 
 /// Whether this computer can ask the phone to be its camera (F6 part 2),
-/// or why not: Linux only, the owner's setting, the phone's permission and
-/// its link.
+/// or why not: whether this computer can have one
+/// (`windows_camera::can_be_here`), the owner's setting, the phone's
+/// permission and its link.
 pub fn webcam_reach(
-    linux: bool,
+    here: Result<(), &'static str>,
     offered: bool,
     allowed: bool,
     linked: bool,
 ) -> Result<(), &'static str> {
-    if !linux {
-        Err("A phone can be this computer's camera on Linux only (PipeWire).")
-    } else if !offered {
+    here?;
+    if !offered {
         Err("Turn on \u{201c}Offer phones as a camera\u{201d} in Settings (Phones).")
     } else if !allowed {
         Err("This phone's \u{201c}Use its camera as a webcam\u{201d} is off in Devices.")
@@ -1806,18 +1806,18 @@ mod tests {
         );
     }
 
-    /// F6 part 2: the camera is asked for on Linux, offered, allowed and
-    /// linked; each missing one says what to change.
+    /// F6: the camera is asked for where there can be one, offered, allowed
+    /// and linked; each missing one says what to change.
     #[test]
     fn a_phone_is_asked_for_its_camera_only_where_it_can_be_one() {
-        assert_eq!(super::webcam_reach(true, true, true, true), Ok(()));
-        let why = |linux, offered, allowed, linked| {
-            super::webcam_reach(linux, offered, allowed, linked).unwrap_err()
+        assert_eq!(super::webcam_reach(Ok(()), true, true, true), Ok(()));
+        let why = |here, offered, allowed, linked| {
+            super::webcam_reach(here, offered, allowed, linked).unwrap_err()
         };
-        assert!(why(false, true, true, true).contains("Linux only"));
-        assert!(why(true, false, true, true).contains("Settings"));
-        assert!(why(true, true, false, true).contains("Devices"));
-        assert!(why(true, true, true, false).contains("not linked"));
+        assert_eq!(why(Err("an older one"), true, true, true), "an older one");
+        assert!(why(Ok(()), false, true, true).contains("Settings"));
+        assert!(why(Ok(()), true, false, true).contains("Devices"));
+        assert!(why(Ok(()), true, true, false).contains("not linked"));
     }
 
     /// Q2: the phone's own switch against Screenshot and Lock, said.

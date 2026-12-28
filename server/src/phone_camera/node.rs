@@ -82,8 +82,10 @@ impl Node {
         }
     }
 
-    pub(crate) fn size(&self) -> (usize, usize) {
-        self.size
+    /// Whether it can give pictures of `width` by `height`: only of the
+    /// size it was published at.
+    pub(crate) fn resize(&self, width: usize, height: usize) -> bool {
+        self.size == (width, height)
     }
 
     /// Its id in PipeWire, once given.

@@ -117,7 +117,9 @@ reis = { version = "0.7.1", features = ["tokio"] }
 pipewire = { workspace = true, features = ["v0_3_34"] }
 
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+# Media Foundation's names for the phone's camera; its functions are looked
+# up as it runs (phone_camera/windows.rs).
+windows = { workspace = true, features = ["Win32_Media_MediaFoundation"] }
 # The `#[interface]` macro (IPolicyConfig) expands to `::windows_core` paths.
 windows-core = "0.62"
 # The media session calls wait with a deadline (`IAsyncOperation::Status`).

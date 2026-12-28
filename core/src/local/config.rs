@@ -272,9 +272,9 @@ pub struct Config {
     /// default): only tell the owner to connect.
     #[serde(default)]
     pub phone_hotspot_network: String,
-    /// Offer phones as this computer's camera (F6 part 2, Linux): a phone
-    /// with the Webcam permission, asked from here, is published as a
-    /// PipeWire camera apps can open. Off by default: a camera from afar.
+    /// Offer phones as this computer's camera (F6, Linux and Windows 11): a
+    /// phone with the Webcam permission, asked from here, is a camera apps
+    /// can open, PipeWire's or Windows'. Off by default: a camera from afar.
     #[serde(default)]
     pub phone_camera: bool,
     /// The phone's camera asked for: `back` or `front`.
