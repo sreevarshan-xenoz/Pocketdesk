@@ -6,7 +6,7 @@
 
 use std::ffi::c_void;
 use std::io;
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -289,7 +289,15 @@ impl Camera {
                     w!("mfsensorgroup.dll"),
                     s!("MFCreateVirtualCamera"),
                 )?);
-                start(MF_VERSION, MFSTARTUP_FULL).ok()?;
+                // Once for the server's life: each start wants its own end.
+                static STARTED: Mutex<bool> = Mutex::new(false);
+                {
+                    let mut started = STARTED.lock().unwrap_or_else(|e| e.into_inner());
+                    if !*started {
+                        start(MF_VERSION, MFSTARTUP_FULL).ok()?;
+                        *started = true;
+                    }
+                }
                 let mut camera = std::ptr::null_mut();
                 create(
                     MFVirtualCameraType_SoftwareCameraSource,
