@@ -263,6 +263,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
 
             // E6: what drives the computer, under a heading of its own.
             SettingsGroup(SettingsTopic.INPUT, open) {
+                VoiceTypingSetting()
                 SettingSwitch(
                     stringResource(R.string.settings_capture_mouse),
                     // A touchpad too on Android 17 (N4).

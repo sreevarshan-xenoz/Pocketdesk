@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Voice typing.** With the phone's Settings → Input → "Voice typing" on (off by default), a microphone key above the phone's keyboard types what is said on the computer, phrase by phrase, in a session, in Remote and in the terminal. The recognizer is Android's own, and the one that works on the phone alone; the phone's speech service, which may send the voice to its maker, only with a second switch. Only the words go to the computer, and a phrase never presses Enter. No new library. **Checked:** tests of the words and errors; the row and the settings drawn. **Not done:** any phone, which alone has a recognizer (checklist §315).
 - 2026-12-28: **A list of programs that cannot be read is not an empty one** (review of #696). On Linux the phone was told nothing played. **Checked:** a test of both.
 - 2026-12-28: **A program's volume changed only in part is not called done** (review of #696). When one of a program's streams could not be changed and still played, the phone was told all went well. It is told why now; a stream that merely ended is still no failure.
 - 2026-12-28: **Two games in Wine are two programs** (review of #696). On Linux whatever Wine, Java, Python, Electron or Node runs went by that one program, so two games shared a row and Mute muted both. Each has its own now. **Checked:** a test with two games, one with two streams.

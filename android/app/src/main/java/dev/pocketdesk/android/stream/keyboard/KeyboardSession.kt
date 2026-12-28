@@ -74,12 +74,13 @@ class KeyboardSession(
     /**
      * Type [text] as a whole (roadmap F2), and Enter after it if asked. What
      * the desktop field holds changes underneath the IME, so the keyboard
-     * resyncs. Failure is [TextSend]'s refusal (empty or too long).
+     * resyncs. Failure is [TextSend]'s refusal (empty or too long). Not
+     * among [sentTexts] unless [remember].
      */
-    fun typeText(text: String, pressEnter: Boolean): Result<Unit> =
+    fun typeText(text: String, pressEnter: Boolean, remember: Boolean = true): Result<Unit> =
         TextSend.actions(text, pressEnter).map { actions ->
             queue.trySend(actions)
-            sentHistory.add(text)
+            if (remember) sentHistory.add(text)
             controller.contextLost()
         }
 

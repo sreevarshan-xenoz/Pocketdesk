@@ -59,6 +59,10 @@
         <package android:name="net.dinglisch.android.taskerm" />
         <package android:name="com.llamalab.automate" />
         <package android:name="com.arlosoft.macrodroid" />
+        <!-- The phone's speech recognizer, for voice typing with its switch on. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <!-- P5: the clock apps, whose ringing alarm goes to the computer with its switch on. -->
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />

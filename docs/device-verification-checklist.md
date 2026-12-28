@@ -4264,3 +4264,15 @@ Built 2026-12-28. On the phone, a computer's Sound page (or Remote's sound butto
 - [ ] The same on a Linux computer, against pavucontrol. (where: linux)
 - [ ] TalkBack reads each row as "Mute <program>", its state, and "Volume of <program>" with its value; on a small phone the list scrolls down to the outputs. (where: here)
 - [ ] "Each program's volume" off in the phone's Settings: the list is gone, the rest of the page as before. (where: here)
+
+## 315. Voice typing
+
+Built 2026-12-28. The phone's Settings → Input → "Voice typing" (off by default) puts a microphone key first above the phone's keyboard. The recognizer is Android's, so only a phone can check it.
+
+- [ ] On an Android 12 or newer phone, in Remote with an editor open on the computer: the key asks for the microphone once, then "Listening"; two sentences with a pause between them are typed as said, a space between, and Enter starts a new line. (where: owner)
+- [ ] In airplane mode with Wi-Fi on but no internet, it still works (the phone recognizes by itself). (where: owner)
+- [ ] Saying nothing: it stops by itself, with "Nothing was heard" when no phrase came before, else back to the keys. (where: owner)
+- [ ] The app left while listening: the microphone indicator goes at once. (where: owner)
+- [ ] The computer using the phone's microphone: the row says so and does not listen. (where: owner)
+- [ ] A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
+- [ ] The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)

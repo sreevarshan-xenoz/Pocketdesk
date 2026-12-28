@@ -334,6 +334,8 @@ fun RemoteInputScreen(
             keyboardOpen = false
         }
     }
+    val voice = rememberVoiceTyping(keyboard)
+    LaunchedEffect(keyboardOpen) { if (!keyboardOpen) voice?.close() }
     val imeVisible = WindowInsets.isImeVisible
     var imeSeen by remember { mutableStateOf(false) }
     LaunchedEffect(keyboardOpen, imeVisible) {
@@ -500,6 +502,7 @@ fun RemoteInputScreen(
                 },
                 onCompose = { showSendText = true },
                 modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+                voice = voice,
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())

@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1600 open items.
+1607 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 225 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 232 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -975,6 +975,16 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - On Windows, with a browser playing and one more program open: both are listed by the names Windows' volume mixer gives them, "System sounds" too; a slider moves the mixer's, Mute mutes only that program, and a change made in the mixer shows on the phone within a few seconds. (where: owner)
 - A program playing to a second output (headphones chosen for it in Windows' settings) is listed and follows its slider. (where: owner)
+
+**315. Voice typing**
+
+- On an Android 12 or newer phone, in Remote with an editor open on the computer: the key asks for the microphone once, then "Listening"; two sentences with a pause between them are typed as said, a space between, and Enter starts a new line. (where: owner)
+- In airplane mode with Wi-Fi on but no internet, it still works (the phone recognizes by itself). (where: owner)
+- Saying nothing: it stops by itself, with "Nothing was heard" when no phrase came before, else back to the keys. (where: owner)
+- The app left while listening: the microphone indicator goes at once. (where: owner)
+- The computer using the phone's microphone: the row says so and does not listen. (where: owner)
+- A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
+- The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
 
 ## A phone with a SIM
 

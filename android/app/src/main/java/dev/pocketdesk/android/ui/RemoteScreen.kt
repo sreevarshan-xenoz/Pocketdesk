@@ -573,6 +573,8 @@ fun RemoteScreen(
     }
     // One mic share for sessions and sound sessions (N5).
     val micShare = rememberMicShare(address, port, controlPort) { micErrorRes = it }
+    val voice = rememberVoiceTyping(keyboard, micShared = micShare.on)
+    LaunchedEffect(keyboardOpen) { if (!keyboardOpen) voice?.close() }
 
     // Tier-3 #15 remainder: phone-side blackout / pocket mode. The session
     // keeps streaming underneath; the phone shows a black, touch-consuming
@@ -1661,6 +1663,7 @@ fun RemoteScreen(
                 },
                 onCompose = { showSendText = true },
                 modifier = Modifier.align(Alignment.BottomCenter),
+                voice = voice,
             )
         }
 
