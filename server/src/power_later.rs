@@ -8,7 +8,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use pocketdesk_core::error::Result;
@@ -187,7 +187,14 @@ pub async fn run() {
                 // Forgotten first: a restart must not find it again. One
                 // cancelled this moment is not done.
                 if matches!(power_later::cancel(&dir, Some(&plan.id)), Ok(true)) {
-                    carry_out(&plan).await;
+                    if warned.as_ref().is_some_and(|(warning, _)| warning.seen()) {
+                        carry_out(&plan).await;
+                    } else {
+                        tracing::warn!(
+                            "The planned {:?} is dropped: this computer could show no warning",
+                            plan.action
+                        );
+                    }
                 }
                 continue;
             }
@@ -242,17 +249,16 @@ struct Warning {
     plan: String,
     /// What the notification server calls it; 0 until shown (Linux).
     shown: Arc<AtomicU32>,
+    /// It is on the screen, or was: the notification or the words.
+    seen: Arc<AtomicBool>,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Warning {
     fn show(dir: &Path, plan: &Plan) -> Self {
         let (title, text) = words(plan.action, &crate::state::phone_name(&plan.by));
-        crate::overlay::flash(
-            &title,
-            Duration::from_secs(8),
-            crate::overlay::Fallback::Quiet,
-        );
+        let seen = Arc::new(AtomicBool::new(false));
+        crate::overlay::flash_seen(&title, Duration::from_secs(8), seen.clone());
         let shown = Arc::new(AtomicU32::new(0));
         let (dir, id) = (dir.to_path_buf(), plan.id.clone());
         let cancel = move || {
@@ -263,9 +269,16 @@ impl Warning {
         };
         Self {
             plan: plan.id.clone(),
-            task: tokio::spawn(notice(title, text, shown.clone(), cancel)),
+            task: tokio::spawn(notice(title, text, shown.clone(), seen.clone(), cancel)),
             shown,
+            seen,
         }
+    }
+
+    /// Whether whoever is at the computer could have read it.
+    fn seen(&self) -> bool {
+        // The notification server gave it an id (Linux).
+        self.seen.load(Ordering::Relaxed) || self.shown.load(Ordering::Relaxed) != 0
     }
 
     async fn take_down(self) {
@@ -288,6 +301,7 @@ async fn notice(
     title: String,
     text: String,
     shown: Arc<AtomicU32>,
+    seen: Arc<AtomicBool>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
     match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown).await {
@@ -296,7 +310,9 @@ async fn notice(
         Err(e) => {
             tracing::debug!("The warning's button cannot be shown: {e}");
             let _ = tokio::task::spawn_blocking(move || {
-                crate::platform::notify(&title, &text, Duration::from_secs(60))
+                if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
+                    seen.store(true, Ordering::Relaxed);
+                }
             })
             .await;
         }
@@ -308,10 +324,13 @@ async fn notice(
     title: String,
     text: String,
     _shown: Arc<AtomicU32>,
+    seen: Arc<AtomicBool>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
     let _ = tokio::task::spawn_blocking(move || {
-        crate::platform::notify_choice(&title, &text, CANCEL, cancel)
+        if crate::platform::notify_choice(&title, &text, CANCEL, cancel) {
+            seen.store(true, Ordering::Relaxed);
+        }
     })
     .await;
 }
@@ -321,9 +340,12 @@ async fn notice(
     title: String,
     text: String,
     _shown: Arc<AtomicU32>,
+    seen: Arc<AtomicBool>,
     _cancel: impl FnOnce() + Send + 'static,
 ) {
-    crate::platform::notify(&title, &text, Duration::from_secs(60));
+    if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
+        seen.store(true, Ordering::Relaxed);
+    }
 }
 
 #[cfg(test)]

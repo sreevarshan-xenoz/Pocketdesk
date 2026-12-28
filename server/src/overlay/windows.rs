@@ -4,8 +4,9 @@
 //! pumps their messages and takes them down when their time is up or a
 //! newer badge replaces them.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -44,6 +45,8 @@ const TICK: Duration = Duration::from_millis(30);
 struct Flash {
     text: Vec<u16>,
     until: Instant,
+    /// Set once it shows.
+    seen: Option<Arc<AtomicBool>>,
 }
 
 /// What a badge's window paints with: its window and font, as numbers
@@ -88,12 +91,13 @@ fn sender() -> Option<Sender<Flash>> {
 }
 
 /// Show `lines` on every monitor for `how_long`, in place of what shows.
-pub fn flash(lines: Vec<String>, how_long: Duration) {
+pub fn flash(lines: Vec<String>, how_long: Duration, seen: Option<Arc<AtomicBool>>) {
     let text = lines.join("\r\n").encode_utf16().collect();
     if let Some(tx) = sender() {
         let _ = tx.send(Flash {
             text,
             until: Instant::now() + how_long,
+            seen,
         });
     }
 }
@@ -169,6 +173,11 @@ fn run(flashes: Receiver<Flash>) {
         }
         until = flash.until;
         shown = put_up(instance);
+        if let Some(seen) = flash.seen
+            && !shown.is_empty()
+        {
+            seen.store(true, Ordering::Relaxed);
+        }
     }
 }
 

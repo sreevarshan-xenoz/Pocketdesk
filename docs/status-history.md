@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A plan the computer could not warn of is dropped.** With no notification server and no way to draw over the screen, or with Windows' notifications turned off, the warning was taken as given and the computer went down unwarned. The words over the screen or the notification must have shown now. **Checked:** in a throwaway Sway with neither: the stand-in power file stays unwritten; compiled for Windows.
 - 2026-12-28: **"Stop camera" meant for a server that has ended is dropped.** Sessions are numbered anew by each server, so one started within a minute could have ended another phone's session. **Checked:** a test; from #701's review.
 - 2026-12-28: **Voice typing never types a late phrase twice.** With Stop or Enter pressed, the words shown are typed after two seconds without an answer; an answer that came just then was typed as well. What gave it is now let go first. **Checked:** a late answer after Enter on an emulated Android; from #701's review.
 - 2026-12-28: **A webcam that cannot start says why in every case.** A screen share paused as the computer asked, and going on a moment later, had the webcam turned away with no word. **Not done:** seen on a phone; from #701's review.

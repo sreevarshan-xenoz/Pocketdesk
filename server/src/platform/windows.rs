@@ -3,11 +3,12 @@
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::{IPropertyValue, TypedEventHandler};
 use windows::UI::Notifications::{
-    NotificationData, NotificationUpdateResult, ToastActivatedEventArgs, ToastDismissalReason,
-    ToastDismissedEventArgs, ToastNotification, ToastNotificationManager,
+    NotificationData, NotificationSetting, NotificationUpdateResult, ToastActivatedEventArgs,
+    ToastDismissalReason, ToastDismissedEventArgs, ToastNotification, ToastNotificationManager,
 };
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_ALREADY_EXISTS, ERROR_INVALID_PARAMETER, GetLastError, WAIT_OBJECT_0,
+    CloseHandle, E_ACCESSDENIED, ERROR_ALREADY_EXISTS, ERROR_INVALID_PARAMETER, GetLastError,
+    WAIT_OBJECT_0,
 };
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
@@ -728,7 +729,15 @@ pub(super) fn notify_choice(
                 Ok(())
             },
         ))?;
-        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)?;
+        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?;
+        // Turned off in Windows' settings, showing it is no error.
+        if notifier
+            .Setting()
+            .is_ok_and(|s| s != NotificationSetting::Enabled)
+        {
+            return Err(windows::core::Error::from(E_ACCESSDENIED));
+        }
+        notifier.Show(&toast)?;
         *CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(toast);
         Ok(())
     };
