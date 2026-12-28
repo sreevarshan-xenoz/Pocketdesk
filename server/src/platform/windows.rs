@@ -3,22 +3,26 @@
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::Foundation::{IPropertyValue, TypedEventHandler};
 use windows::UI::Notifications::{
-    NotificationData, NotificationUpdateResult, ToastActivatedEventArgs, ToastDismissalReason,
-    ToastDismissedEventArgs, ToastNotification, ToastNotificationManager,
+    NotificationData, NotificationSetting, NotificationUpdateResult, ToastActivatedEventArgs,
+    ToastDismissalReason, ToastDismissedEventArgs, ToastNotification, ToastNotificationManager,
+    ToastNotifier,
 };
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_ALREADY_EXISTS, ERROR_INVALID_PARAMETER, GetLastError, WAIT_OBJECT_0,
+    CloseHandle, E_ACCESSDENIED, ERROR_ALREADY_EXISTS, ERROR_INVALID_PARAMETER, GetLastError,
+    WAIT_OBJECT_0,
 };
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
     RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteTreeW, RegSetValueExW,
 };
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::{
     CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, OpenProcess, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     QueryFullProcessImageNameW, SetEvent, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
+use windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -685,6 +689,109 @@ pub(super) fn remove_tagged(tag: &str) {
     });
     if let Err(e) = removed {
         tracing::debug!("could not remove the toast {tag}: {e}");
+    }
+}
+
+/// See [`super::asleep`].
+pub(super) fn asleep() -> std::time::Duration {
+    let mut awake = 0u64;
+    // SAFETY: writes only to `awake`, in tenths of a microsecond.
+    if !unsafe { QueryUnbiasedInterruptTime(&mut awake) }.as_bool() {
+        return std::time::Duration::ZERO;
+    }
+    // SAFETY: takes nothing.
+    let all = std::time::Duration::from_millis(unsafe { GetTickCount64() });
+    all.saturating_sub(std::time::Duration::from_nanos(awake.saturating_mul(100)))
+}
+
+/// The toast with a choice on screen now, kept for its handler.
+static CHOICE: std::sync::Mutex<Option<ToastNotification>> = std::sync::Mutex::new(None);
+
+/// Its tag, in the group of its own that [`remove_choice`] clears.
+const CHOICE_TAG: &str = "choice";
+
+/// See [`super::shows_choice`].
+pub(super) fn shows_choice() -> bool {
+    let read = || -> windows::core::Result<bool> {
+        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+        register_aumid()?;
+        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?;
+        Ok(!turned_off(&notifier))
+    };
+    read().unwrap_or(false)
+}
+
+/// Turned off in Windows' settings: showing one is no error then.
+fn turned_off(notifier: &ToastNotifier) -> bool {
+    notifier
+        .Setting()
+        .is_ok_and(|s| s != NotificationSetting::Enabled)
+}
+
+/// See [`super::notify_choice`].
+pub(super) fn notify_choice(
+    summary: &str,
+    body: &str,
+    button: (&str, &str),
+    pressed: impl FnOnce() + Send + 'static,
+) -> bool {
+    let name = button.0.to_string();
+    let pressed = std::sync::Mutex::new(Some(pressed));
+    let show = || -> windows::core::Result<()> {
+        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+        register_aumid()?;
+        let doc = XmlDocument::new()?;
+        doc.LoadXml(&HSTRING::from(crate::toast_answers::choice_xml(
+            summary, body, button,
+        )))?;
+        let toast = ToastNotification::CreateToastNotification(&doc)?;
+        toast.SetTag(&HSTRING::from(CHOICE_TAG))?;
+        toast.SetGroup(&HSTRING::from(CHOICE_TAG))?;
+        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
+            move |_, args| {
+                let said = args
+                    .as_ref()
+                    .and_then(|args| args.cast::<ToastActivatedEventArgs>().ok())
+                    .and_then(|args| args.Arguments().ok());
+                // A click on the toast itself names no button.
+                if said.is_some_and(|said| said == name.as_str())
+                    && let Some(pressed) = pressed.lock().unwrap_or_else(|e| e.into_inner()).take()
+                {
+                    pressed();
+                }
+                Ok(())
+            },
+        ))?;
+        let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?;
+        if turned_off(&notifier) {
+            return Err(windows::core::Error::from(E_ACCESSDENIED));
+        }
+        notifier.Show(&toast)?;
+        *CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(toast);
+        Ok(())
+    };
+    match show() {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::debug!("toast notification failed: {e}");
+            false
+        }
+    }
+}
+
+/// See [`super::remove_choice`].
+pub(super) fn remove_choice() {
+    CHOICE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+    let removed = ToastNotificationManager::History().and_then(|history| {
+        history.RemoveGroupedTagWithId(
+            &HSTRING::from(CHOICE_TAG),
+            &HSTRING::from(CHOICE_TAG),
+            &HSTRING::from(AUMID),
+        )
+    });
+    if let Err(e) = removed {
+        tracing::debug!("could not remove the toast with a choice: {e}");
     }
 }
 

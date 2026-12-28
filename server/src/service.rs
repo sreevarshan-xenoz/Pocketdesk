@@ -130,6 +130,7 @@ pub async fn run(config: Config) -> Result<()> {
         "POCKETDESK_LOCK_FILE",
         "POCKETDESK_MEDIA_FILE",
         "POCKETDESK_PEEK_FILE",
+        "POCKETDESK_POWER_FILE",
     ] {
         if let Some(value) = std::env::var_os(seam) {
             let path = std::path::Path::new(&value);
@@ -141,6 +142,9 @@ pub async fn run(config: Config) -> Result<()> {
             } else if seam == "POCKETDESK_PEEK_FILE" {
                 // Fails closed too (BF2 review): never this screen instead.
                 tracing::warn!("{seam} is not an absolute path: every peek is refused");
+            } else if seam == "POCKETDESK_POWER_FILE" {
+                // Fails closed too: never this computer's power instead.
+                tracing::warn!("{seam} is not an absolute path: every power action is refused");
             } else {
                 tracing::warn!("{seam} is not an absolute path; ignored");
             }
@@ -159,9 +163,12 @@ pub async fn run(config: Config) -> Result<()> {
             list.to_string_lossy()
         );
     }
+    // Sessions are numbered anew by each server: one an earlier server was
+    // asked to end may be another phone's soon. Before any can connect.
+    let old_kicks_gone = crate::live_sessions::drop_old_kicks();
     // R4 D2: mirror live streaming sessions to the state dir, notify the
     // desktop when one starts, and consume `pocketdesk kick` requests.
-    tokio::spawn(crate::live_sessions::run_watcher());
+    tokio::spawn(crate::live_sessions::run_watcher(old_kicks_gone));
     // A computer's privacy grab ends as this session is unlocked (PR #572
     // review I1); Windows is looked at by the watcher above.
     #[cfg(target_os = "linux")]
@@ -192,6 +199,8 @@ pub async fn run(config: Config) -> Result<()> {
     tokio::spawn(crate::plugins::phone_files::run_watcher());
     tokio::spawn(crate::drive::live::run());
     tokio::spawn(crate::away_lock::run());
+    // "Power off later": what a phone planned, warned of and then done.
+    tokio::spawn(crate::power_later::run());
     tokio::spawn(crate::plugins::phone_photos::run_watcher());
     // The phone's location for GeoClue, while the setting is on.
     tokio::spawn(crate::phone_location::run());

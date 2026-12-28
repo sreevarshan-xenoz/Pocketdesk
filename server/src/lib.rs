@@ -87,6 +87,7 @@ pub mod platform;
 pub mod plugins;
 #[cfg(target_os = "linux")]
 pub mod pointer_space;
+pub mod power_later;
 pub mod privacy;
 #[cfg(not(windows))]
 mod pw_out;

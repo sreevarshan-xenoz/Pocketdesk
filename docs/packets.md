@@ -89,6 +89,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.phone_photos.list` |  | yes |  | phone_photos |
 | `kdeconnect.pocketdesk.phone_photos.take` |  | yes |  | phone_photos |
 | `kdeconnect.pocketdesk.power` | yes | yes | Power | power |
+| `kdeconnect.pocketdesk.power_later` | yes | yes | Power | power_later |
 | `kdeconnect.pocketdesk.privacy` | yes | yes | Power | privacy |
 | `kdeconnect.pocketdesk.quiet` |  | yes |  | phone_quiet |
 | `kdeconnect.pocketdesk.quiet_state` | yes |  | Mute | phone_quiet |

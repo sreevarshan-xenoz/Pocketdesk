@@ -1052,6 +1052,25 @@ pub fn session_kind(session: &pocketdesk_core::local::sessions::MirrorSession) -
     }
 }
 
+/// The bar over every page while a phone has planned a sleep or a shutdown
+/// ("Power off later"), `by` the phone's name.
+pub fn power_plan_words(
+    plan: &pocketdesk_core::local::power_later::Plan,
+    by: &str,
+    running: bool,
+    now_unix: u64,
+) -> String {
+    let when = pocketdesk_core::local::power_later::left_words(plan.secs_left(now_unix));
+    let what = plan.action.words();
+    // It is the server that does it.
+    let only = if running {
+        ""
+    } else {
+        ", if the server runs by then"
+    };
+    format!("This computer {what} {when}{only}. Planned from {by}.")
+}
+
 /// The phones whose camera is this computer's camera now (F6 part 2), by
 /// device id, each with the session it is: what the Overview's Stop camera
 /// ends, and not the same phone's other sessions.

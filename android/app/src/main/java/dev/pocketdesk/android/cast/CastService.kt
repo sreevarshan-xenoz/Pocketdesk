@@ -25,6 +25,7 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Display
+import android.widget.Toast
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.MainActivity
 import dev.pocketdesk.android.Prefs
@@ -361,6 +362,10 @@ class CastService : Service() {
         if (intent?.action == ACTION_START && paused && !finished) dropPause()
         // One cast at a time: a second start while one runs is ignored.
         if (intent?.action != ACTION_START || started || finished) {
+            // A paused share may have gone on since the computer's ask was answered.
+            if (started && intent?.getBooleanExtra(EXTRA_WEBCAM, false) == true) {
+                Toast.makeText(this, R.string.webcam_busy, Toast.LENGTH_LONG).show()
+            }
             if (!started) stopSelf()
             return START_NOT_STICKY
         }

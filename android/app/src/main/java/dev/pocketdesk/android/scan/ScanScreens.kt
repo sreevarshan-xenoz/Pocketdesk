@@ -131,7 +131,7 @@ fun ScanCorners(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(onClick = onAgain, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_again)) }
-                Button(onClick = onKeep, enabled = photo != null, modifier = Modifier.weight(1f)) {
+                Button(onClick = onKeep, enabled = photo?.isSuccess == true, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.scan_keep))
                 }
             }

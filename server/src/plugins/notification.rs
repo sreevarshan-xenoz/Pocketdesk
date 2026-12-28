@@ -1678,6 +1678,168 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
     })
 }
 
+/// The session's notification server now, by its own name on the bus, when it
+/// shows buttons: asked each time, since another may have taken its place.
+#[cfg(target_os = "linux")]
+async fn button_server() -> Result<String> {
+    let reply = notifications_proxy()
+        .await?
+        .call_method("GetCapabilities", &())
+        .await
+        .map_err(bus_failed)?;
+    let caps: Vec<String> = reply.body().deserialize().map_err(bus_failed)?;
+    let server = reply.header().sender().map(|s| s.to_string());
+    match server {
+        Some(server) if crate::toast_answers::DbusCaps::from_list(&caps).actions => Ok(server),
+        _ => Err(pocketdesk_core::error::PocketdeskError::Other {
+            detail: "the notification server shows no buttons".to_string(),
+        }),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn bus_failed(e: zbus::Error) -> pocketdesk_core::error::PocketdeskError {
+    pocketdesk_core::error::PocketdeskError::Other {
+        detail: format!("D-Bus call failed: {e}"),
+    }
+}
+
+/// Whether [`ask_with_button`] can show one here.
+#[cfg(target_os = "linux")]
+pub(crate) async fn shows_buttons() -> bool {
+    button_server().await.is_ok()
+}
+
+/// A notification [`ask_with_button`] showed: the bus name of the server
+/// that did, and the id it gave. Another server's same id is another's.
+#[cfg(target_os = "linux")]
+pub(crate) type Asked = Mutex<Option<(String, u32)>>;
+
+/// Show a notification that stays, with one `button` (its name and label),
+/// noting it in `shown`, and wait until it is pressed (true) or the
+/// notification closed (false). An error when it was not shown: a server
+/// that shows no buttons is asked for nothing.
+#[cfg(target_os = "linux")]
+pub(crate) async fn ask_with_button(
+    summary: &str,
+    body: &str,
+    button: (&str, &str),
+    shown: &Asked,
+) -> Result<bool> {
+    use futures_lite::StreamExt;
+    let failed = bus_failed;
+    let server = button_server().await?;
+    let proxy: zbus::Proxy<'static> = zbus::Proxy::new(
+        &notifications_bus().await?,
+        server.clone(),
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await
+    .map_err(failed)?;
+    // Listening before it is shown: a press at once is heard.
+    let mut invoked = proxy
+        .receive_signal("ActionInvoked")
+        .await
+        .map_err(failed)?;
+    let mut closed = proxy
+        .receive_signal("NotificationClosed")
+        .await
+        .map_err(failed)?;
+    // Urgent: it stays on the screen, in Do Not Disturb too.
+    let hints = std::collections::HashMap::from([("urgency", zbus::Variant::from(2u8))]);
+    let reply = proxy
+        .call_method(
+            "Notify",
+            &(
+                "Pocketdesk",
+                0u32,
+                "",
+                summary,
+                crate::platform::markup_escaped(body),
+                vec![button.0, button.1],
+                hints,
+                0i32,
+            ),
+        )
+        .await
+        .map_err(failed)?;
+    let id: u32 = reply.body().deserialize().map_err(failed)?;
+    *shown.lock().unwrap_or_else(|e| e.into_inner()) = Some((server, id));
+    loop {
+        tokio::select! {
+            // A press closes it too: the press is read first.
+            biased;
+            Some(message) = invoked.next() => {
+                if let Ok((of, key)) = message.body().deserialize::<(u32, String)>()
+                    && of == id
+                    && key == button.0
+                {
+                    return Ok(true);
+                }
+            }
+            Some(message) = closed.next() => {
+                if let Ok((of, _)) = message.body().deserialize::<(u32, u32)>()
+                    && of == id
+                {
+                    // The press may be right behind it.
+                    let pressed = tokio::time::timeout(Duration::from_millis(300), async {
+                        while let Some(message) = invoked.next().await {
+                            if message
+                                .body()
+                                .deserialize::<(u32, String)>()
+                                .is_ok_and(|(of, key)| of == id && key == button.0)
+                            {
+                                return true;
+                            }
+                        }
+                        false
+                    });
+                    return Ok(pressed.await.unwrap_or(false));
+                }
+            }
+            else => return Ok(false),
+        }
+    }
+}
+
+/// Whether the server that showed it is still there, and so its button.
+#[cfg(target_os = "linux")]
+pub(crate) async fn still_asked(shown: &Asked) -> bool {
+    let asked = shown.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (Some((server, _)), Ok(conn)) = (asked, notifications_bus().await) else {
+        return false;
+    };
+    let there = async {
+        let bus = zbus::fdo::DBusProxy::new(&conn).await.ok()?;
+        let name = zbus::names::BusName::try_from(server).ok()?;
+        bus.name_has_owner(name).await.ok()
+    };
+    there.await.unwrap_or(false)
+}
+
+/// Close the notification [`ask_with_button`] showed, if its server is still
+/// there.
+#[cfg(target_os = "linux")]
+pub(crate) async fn close_asked(shown: &Asked) {
+    let asked = shown.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some((server, id)) = asked else {
+        return;
+    };
+    if let Ok(conn) = notifications_bus().await {
+        // One closed already is an error here, and fine.
+        let _ = conn
+            .call_method(
+                Some(server.as_str()),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "CloseNotification",
+                &(id,),
+            )
+            .await;
+    }
+}
+
 /// Send a desktop notification via D-Bus (native, no external binary),
 /// replacing the one with id `replaces` (0: none), and return the id the
 /// notification server gave it and whether it shows any button.

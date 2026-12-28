@@ -1593,6 +1593,63 @@ fn a_broken_muted_list_is_said_in_settings() {
     assert!(app.query_by_label_contains("could not be read").is_some());
 }
 
+/// What a phone planned for this computer's power is said on every page, by
+/// the phone's name, and cancelled there.
+#[test]
+fn a_planned_shutdown_is_said_on_every_page_and_cancelled() {
+    use pocketdesk_core::local::power_later::{self, PowerAction};
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), "phone", "Pixel");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs();
+    power_later::set(fixture.state(), PowerAction::Shutdown, 1_790, "phone", now).expect("written");
+    let stopped =
+        "This computer shuts down in 30 min, if the server runs by then. Planned from Pixel.";
+    for page in [None, Some(Tab::Settings)] {
+        let mut app = fixture.open(page);
+        app.run_steps(3);
+        assert!(app.query_by_label(stopped).is_some(), "{page:?}");
+    }
+    let mut app = fixture.open(None);
+    app.state_mut().as_linked_to("phone", "Pixel");
+    app.run_steps(3);
+    let words = "This computer shuts down in 30 min. Planned from Pixel.";
+    assert!(app.query_by_label(words).is_some());
+    app.get_by_label("Cancel").click();
+    app.run_steps(3);
+    assert_eq!(power_later::load(fixture.state()), None);
+    assert!(app.query_by_label(words).is_none());
+}
+
+/// Cancel is of the plan on show: of one replaced meanwhile, it does not
+/// say that the computer stays on.
+#[test]
+fn a_plan_changed_meanwhile_is_not_said_to_be_cancelled() {
+    use pocketdesk_core::local::power_later::{self, PowerAction};
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), "phone", "Pixel");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs();
+    let set = |secs| {
+        power_later::set(fixture.state(), PowerAction::Sleep, secs, "phone", now).expect("written")
+    };
+    let mut app = fixture.open(None);
+    app.state_mut().as_shown_plan(set(1_790));
+    app.run_steps(3);
+    let newer = set(3_590);
+    app.get_by_label("Cancel").click();
+    app.run_steps(2);
+    assert_eq!(power_later::load(fixture.state()), Some(newer));
+    assert!(
+        app.query_by_label_contains("Not cancelled").is_some(),
+        "said as it is"
+    );
+}
+
 /// K2a: the Overview pauses for an hour, says so, and resumes.
 #[test]
 fn the_overview_pauses_and_resumes() {

@@ -69,6 +69,7 @@ object LlIcons {
     val Language = LlGlyph(R.drawable.ic_ll_language)
     val Sun = LlGlyph(R.drawable.ic_ll_sun)
     val Moon = LlGlyph(R.drawable.ic_ll_moon)
+    val Clock = LlGlyph(R.drawable.ic_ll_clock)
     val History = LlGlyph(R.drawable.ic_ll_history)
     val Pip = LlGlyph(R.drawable.ic_ll_pip)
     val Info = LlGlyph(R.drawable.ic_ll_info)

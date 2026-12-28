@@ -1767,6 +1767,16 @@ mod reply_tests {
             &sleep,
             &json!({"action": "sleep", "request": "p2", "ok": false})
         ));
+        // What is asked of a plan: a look says nothing more.
+        assert_eq!(super::power_later_body("", 0), json!({}));
+        assert_eq!(
+            super::power_later_body("cancel", 0),
+            json!({"cancel": true})
+        );
+        assert_eq!(
+            super::power_later_body("sleep", 1_800),
+            json!({"set": {"action": "sleep", "in_secs": 1_800}})
+        );
         // Asked, then nothing heard; or never asked.
         assert!(super::lost_after_asking("Connection closed by peer"));
         assert!(super::lost_after_asking("Read error: reset"));
@@ -4171,15 +4181,52 @@ pub async fn send_power_command(
     port: u16,
     action: String,
 ) -> Result<serde_json::Value, String> {
-    const POWER: &str = "kdeconnect.pocketdesk.power";
-    let id = uuid::Uuid::new_v4().simple().to_string();
-    let request =
-        NetworkPacket::new(POWER).with_body(serde_json::json!({ "action": action, "request": id }));
+    ask_or_silent(
+        &address,
+        port,
+        "kdeconnect.pocketdesk.power",
+        serde_json::json!({ "action": action }),
+    )
+    .await
+}
+
+/// Ask about the computer's planned power action ("Power off later"): to
+/// see it (`action` empty), to "cancel" it, or to plan `action` in
+/// `in_secs`. Its answer `{ok, error?, plan}`, or `{silent: true}` from one
+/// that does not know of plans.
+pub async fn power_later(
+    address: String,
+    port: u16,
+    action: String,
+    in_secs: u32,
+) -> Result<serde_json::Value, String> {
+    let body = power_later_body(&action, in_secs);
+    ask_or_silent(&address, port, "kdeconnect.pocketdesk.power_later", body).await
+}
+
+fn power_later_body(action: &str, in_secs: u32) -> serde_json::Value {
+    match action {
+        "" => serde_json::json!({}),
+        "cancel" => serde_json::json!({ "cancel": true }),
+        _ => serde_json::json!({ "set": { "action": action, "in_secs": in_secs } }),
+    }
+}
+
+/// Ask with a packet of `kind`, which its answer has too, `body` with an id
+/// of its own; `{silent: true}` when it was asked and nothing came.
+async fn ask_or_silent(
+    address: &str,
+    port: u16,
+    kind: &str,
+    mut body: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    body["request"] = serde_json::json!(uuid::Uuid::new_v4().simple().to_string());
+    let request = NetworkPacket::new(kind).with_body(body);
     let wait = Duration::from_secs(6);
     let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
-    let answered = match request_answer(&address, port, &request, POWER, wait, any).await {
+    let answered = match request_answer(address, port, &request, kind, wait, any).await {
         Ok(Some(body)) => return Ok(body),
-        Ok(None) => oneshot_request(&address, port, &request, POWER, wait).await,
+        Ok(None) => oneshot_request(address, port, &request, kind, wait).await,
         Err(Unanswered::Silent) => Ok(serde_json::json!({ "silent": true })),
         Err(Unanswered::NotSent) => Err(NoReply.to_string()),
     };

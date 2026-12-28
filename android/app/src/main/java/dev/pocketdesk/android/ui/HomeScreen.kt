@@ -928,12 +928,10 @@ fun HomeScreen(
     powerFor?.let { host ->
         PowerDialog(
             name = HostStore.shownName(context, host.address),
+            address = host.address,
+            controlPort = host.controlPort,
             onDismiss = { powerFor = null },
-            onPick = { action ->
-                scope.launch {
-                    wakeSaid = withContext(Dispatchers.IO) { askPower(context, host.address, host.controlPort, action) }
-                }
-            },
+            onAsk = { ask -> scope.launch { wakeSaid = withContext(Dispatchers.IO) { ask() } } },
         )
     }
 
