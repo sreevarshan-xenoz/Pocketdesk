@@ -6,5 +6,5 @@
     <!-- F3: a photo the computer asked for, taken by the camera app. -->
     <cache-path name="camera" path="camera/" />
     <!-- Paper scanned for the computer: its photos, and the PDF on its way. -->
-    <cache-path name="scans" path="scans/" />
+    <files-path name="scans" path="scans/" />
 </paths>

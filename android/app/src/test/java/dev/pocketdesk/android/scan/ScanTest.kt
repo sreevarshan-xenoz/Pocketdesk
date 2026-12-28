@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,7 +29,7 @@ class ScanTest {
     }
 
     @Test
-    fun oldPhotosGoAndTodaysScansStay() {
+    fun whatIsOldGoes() {
         val hour = 3_600_000L
         val files = listOf("photo-1.jpg" to 0L, "photo-2.jpg" to 9 * hour, "Scan 1.pdf" to 0L)
         assertEquals(listOf("photo-1.jpg"), ScanFiles.stale(files, 10 * hour))
@@ -55,16 +56,28 @@ class ScanTest {
             ScanFiles.sweep(dir, setOf(mine), now)
             assertEquals(setOf("photo-1.jpg", "photo-3.jpg", "Scan 1.pages", "Scan 1.pdf"), dir.list()!!.toSet())
 
-            assertEquals(listOf(page), ScanFiles.takeBack(dir))
-            assertEquals("made again when sent", setOf("photo-1.jpg", "photo-3.jpg"), dir.list()!!.toSet())
-            assertEquals(emptyList<ScanPage>(), ScanFiles.takeBack(dir))
+            // Still there after a weekend away, and after months.
+            ScanFiles.sweep(dir, setOf(mine), now + 2_000 * hour)
+            assertEquals(setOf("photo-1.jpg", "photo-3.jpg", "Scan 1.pages", "Scan 1.pdf"), dir.list()!!.toSet())
+
+            val back = ScanFiles.takeBack(dir)!!
+            assertEquals(listOf(page), back.pages)
+            assertEquals("made again when sent", setOf("photo-1.jpg", "photo-3.jpg", "Scan 1.pages"), dir.list()!!.toSet())
+            // Closed without a word, whatever was changed: back again.
+            val turned = page.copy(turns = 1)
+            ScanFiles.keep(back.note, listOf(turned))
+            assertEquals(listOf(turned), ScanFiles.takeBack(dir)!!.pages)
+            ScanFiles.keep(back.note, emptyList())
+            assertNull("given up", ScanFiles.takeBack(dir))
 
             ScanFiles.handOver(pdf, listOf(page))
             ScanFiles.arrived(pdf)
             assertEquals(setOf("photo-3.jpg"), dir.list()!!.toSet())
 
             ScanFiles.handOver(pdf, listOf(page))
-            assertEquals("its photo is gone", emptyList<ScanPage>(), ScanFiles.takeBack(dir))
+            assertNull("its photo is gone", ScanFiles.takeBack(dir))
+            ScanFiles.handOver(pdf, listOf(page))
+            File(dir, "Scan 1.pages").setLastModified(now)
             ScanFiles.sweep(dir, nowMs = now + 72 * hour)
             assertEquals(emptySet<String>(), dir.list()!!.toSet())
         } finally {

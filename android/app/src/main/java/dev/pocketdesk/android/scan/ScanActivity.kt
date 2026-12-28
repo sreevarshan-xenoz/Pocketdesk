@@ -42,7 +42,13 @@ class ScanActivity : ComponentActivity() {
 
     /** The photo the camera app is taking. */
     private var taking: File? = null
-    private var pages by mutableStateOf<List<ScanPage>>(emptyList())
+    private var drawn by mutableStateOf<List<ScanPage>>(emptyList())
+    private var pages: List<ScanPage>
+        get() = drawn
+        set(now) {
+            drawn = now
+            unsent?.let { ScanFiles.keep(it, now) }
+        }
 
     /** The page whose corners are shown; [pages]' size for one just taken. */
     private var editing by mutableStateOf<Pair<Int, ScanPage>?>(null)
@@ -55,6 +61,9 @@ class ScanActivity : ComponentActivity() {
 
     /** The pages are of a scan that never reached the computer. */
     private var returned by mutableStateOf(false)
+
+    /** That scan's note, kept in step until it is sent again or given up. */
+    private var unsent: File? = null
 
     /** The PDF is the transfer service's, and the photos stay until it arrived. */
     private var handed = false
@@ -88,6 +97,7 @@ class ScanActivity : ComponentActivity() {
             // Photos left for hours are gone.
             pages = ScanPage.read(savedInstanceState.getString(KEY_PAGES).orEmpty()).filter { it.photo.isFile }
             returned = savedInstanceState.getBoolean(KEY_RETURNED)
+            unsent = savedInstanceState.getString(KEY_UNSENT)?.let(::File)
             ScanPage.read(savedInstanceState.getString(KEY_EDITING).orEmpty()).firstOrNull()?.let {
                 editing = savedInstanceState.getInt(KEY_EDITING_AT) to it
             }
@@ -131,7 +141,12 @@ class ScanActivity : ComponentActivity() {
             // Android made this anew while the PDF was made: that one stopped.
             savedInstanceState != null -> if (savedInstanceState.getBoolean(KEY_SENDING)) send()
             else -> {
-                if (!TransferService.busy()) pages = ScanFiles.takeBack(ScanFiles.folder(this))
+                if (!TransferService.busy()) {
+                    ScanFiles.takeBack(ScanFiles.folder(this))?.let {
+                        pages = it.pages
+                        unsent = it.note
+                    }
+                }
                 returned = pages.isNotEmpty()
                 // Else straight to the camera.
                 if (!returned) photo()
@@ -145,6 +160,7 @@ class ScanActivity : ComponentActivity() {
         outState.putString(KEY_FINDING, finding?.path)
         outState.putString(KEY_PAGES, ScanPage.write(pages))
         outState.putBoolean(KEY_RETURNED, returned)
+        outState.putString(KEY_UNSENT, unsent?.path)
         outState.putBoolean(KEY_SENDING, written != null)
         editing?.let { (at, page) ->
             outState.putInt(KEY_EDITING_AT, at)
@@ -158,7 +174,10 @@ class ScanActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing && !handed && written == null) mine().forEach { it.delete() }
+        if (isFinishing && !handed && written == null) {
+            unsent?.delete()
+            mine().forEach { it.delete() }
+        }
     }
 
     private fun mine(): Set<File> =
@@ -223,14 +242,16 @@ class ScanActivity : ComponentActivity() {
     }
 
     private fun keep(at: Int, page: ScanPage) {
-        pages.getOrNull(at)?.photo?.takeIf { it != page.photo }?.delete()
+        val before = pages.getOrNull(at)?.photo
         pages = if (at < pages.size) pages.mapIndexed { i, p -> if (i == at) page else p } else pages + page
+        if (before != page.photo) before?.delete()
         editing = null
     }
 
     private fun drop(at: Int) {
-        pages.getOrNull(at)?.photo?.delete()
+        val gone = pages.getOrNull(at)?.photo
         pages = pages.filterIndexed { i, _ -> i != at }
+        gone?.delete()
     }
 
     /** Back from the corners: a new page goes, one there before stays as it was. */
@@ -267,6 +288,8 @@ class ScanActivity : ComponentActivity() {
                         listOf(FileProvider.getUriForFile(app, ClipboardImages.authority(app), file)),
                     )
                     handed = true
+                    // The new one's note keeps the pages from here.
+                    unsent?.delete()
                 }
                 finish()
             } catch (t: Throwable) {
@@ -291,6 +314,7 @@ class ScanActivity : ComponentActivity() {
         private const val KEY_AGAIN = "again"
         private const val KEY_AGAIN_AT = "again_at"
         private const val KEY_RETURNED = "returned"
+        private const val KEY_UNSENT = "unsent"
         private const val KEY_SENDING = "sending"
 
         /** The long side of the photo as shown and looked at. */
