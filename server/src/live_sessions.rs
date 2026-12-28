@@ -247,9 +247,23 @@ fn may_judge_pairing(read: bool, unread_ticks: &mut u32) -> bool {
 /// than 5 s for a server that has stopped, and its stamp is a whole second
 /// taken at the top of a tick that may run long, so 2 s leaves them 3 s.
 const MIRROR_HEARTBEAT: Duration = Duration::from_secs(2);
+
+/// Drop what an earlier server was asked to end by session; whether none of
+/// it is left.
+pub(crate) fn drop_old_kicks() -> bool {
+    let dropped = crate::state::state_dir()
+        .map_err(|e| e.to_string())
+        .and_then(|dir| shared::drop_session_kicks(&dir).map_err(|e| e.to_string()));
+    if let Err(e) = &dropped {
+        tracing::warn!("An earlier server's requests may be left: {e}");
+    }
+    dropped.is_ok()
+}
+
 /// Daemon task: mirror the registry, ring the consent notification, and
-/// consume kick requests. Runs for the process lifetime.
-pub async fn run_watcher() {
+/// consume kick requests: those by session only once an earlier server's are
+/// gone ([`drop_old_kicks`]). Runs for the process lifetime.
+pub async fn run_watcher(mut old_kicks_gone: bool) {
     let mut unread_ticks = 0;
     let mut prev_ids: Vec<u64> = Vec::new();
     // What the last look saw, for the event log (ecosystem 1a).
@@ -303,8 +317,14 @@ pub async fn run_watcher() {
                     );
                 }
             }
+            old_kicks_gone = old_kicks_gone || drop_old_kicks();
             // One session of a phone's that may have others (Stop camera).
-            for id in shared::take_session_kicks(&dir, now) {
+            let kicked = if old_kicks_gone {
+                shared::take_session_kicks(&dir, now)
+            } else {
+                Vec::new()
+            };
+            for id in kicked {
                 for s in pocketdesk_core::streaming::sessions::kick_session(id) {
                     tracing::info!(
                         device_id = s.device_id.as_deref().unwrap_or("<unannounced>"),

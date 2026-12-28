@@ -64,7 +64,7 @@ mod tests {
     fn families() -> Vec<(&'static str, Loop)> {
         vec![
             ("live_sessions (mirror, kicks, control, pairings)", || {
-                Box::pin(crate::live_sessions::run_watcher())
+                Box::pin(crate::live_sessions::run_watcher(true))
             }),
             ("offers (outbox)", || Box::pin(crate::offers::run_watcher())),
             ("links (links_out)", || {

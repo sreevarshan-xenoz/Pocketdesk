@@ -165,12 +165,10 @@ pub async fn run(config: Config) -> Result<()> {
     }
     // Sessions are numbered anew by each server: one an earlier server was
     // asked to end may be another phone's soon. Before any can connect.
-    if let Ok(dir) = crate::state::state_dir() {
-        pocketdesk_core::local::sessions::drop_session_kicks(&dir);
-    }
+    let old_kicks_gone = crate::live_sessions::drop_old_kicks();
     // R4 D2: mirror live streaming sessions to the state dir, notify the
     // desktop when one starts, and consume `pocketdesk kick` requests.
-    tokio::spawn(crate::live_sessions::run_watcher());
+    tokio::spawn(crate::live_sessions::run_watcher(old_kicks_gone));
     // A computer's privacy grab ends as this session is unlocked (PR #572
     // review I1); Windows is looked at by the watcher above.
     #[cfg(target_os = "linux")]
