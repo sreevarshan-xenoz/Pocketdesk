@@ -450,6 +450,8 @@ pub struct PocketdeskApp {
     /// The Logs page: it reads the log itself, when it changed (J1).
     logs: crate::logs_view::LogsView,
     refreshed: Option<Instant>,
+    /// What a phone planned for this computer's power, as last read.
+    power_read: Option<(Instant, Option<pocketdesk_core::local::power_later::Plan>)>,
     /// The pause as last read, and when (K2a review: once a second).
     pause_read: Option<(
         Instant,
@@ -604,6 +606,7 @@ impl PocketdeskApp {
             logs: Default::default(),
             refreshed: None,
             pause_read: None,
+            power_read: None,
             confirm_revoke: None,
             confirm_profile: None,
             confirm_remove_profile: None,
@@ -688,6 +691,55 @@ impl PocketdeskApp {
             self.start_control(ui);
         });
         ui.add_space(4.0);
+    }
+
+    /// What a phone planned for this computer's power ("Power off later"),
+    /// on every page, with Cancel: whoever sits here has the last word.
+    /// Read at most once a second, and at once after Cancel.
+    fn power_plan(&mut self) -> Option<pocketdesk_core::local::power_later::Plan> {
+        let now = now_unix();
+        let stale = self
+            .power_read
+            .as_ref()
+            .is_none_or(|(at, _)| at.elapsed() >= Duration::from_secs(1));
+        if stale {
+            let plan = pocketdesk_core::local::power_later::current(&self.state_dir, now);
+            self.power_read = Some((Instant::now(), plan));
+        }
+        let (_, plan) = self.power_read.as_ref()?;
+        plan.clone().filter(|plan| plan.stands(now))
+    }
+
+    fn power_bar(&mut self, ui: &mut egui::Ui, plan: &pocketdesk_core::local::power_later::Plan) {
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(model::power_plan_words(
+                    plan,
+                    &self.label(&plan.by),
+                    self.snapshot.running,
+                    now_unix(),
+                ))
+                .color(crate::theme::warn(ui))
+                .strong(),
+            );
+            if ui
+                .button("Cancel")
+                .on_hover_text("Leave this computer on")
+                .clicked()
+            {
+                let done =
+                    pocketdesk_core::local::power_later::cancel(&self.state_dir, Some(&plan.id));
+                self.power_read = None;
+                self.notice = crate::notice::Notice::outcome(match done {
+                    Ok(_) => Ok("Cancelled: this computer stays on.".to_string()),
+                    Err(e) => Err(format!("Could not cancel it: {e}")),
+                });
+            }
+        });
+        ui.add_space(4.0);
+        // The minutes count down with nobody touching the window.
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 
     /// Start server, or "Starting…" from a start until the server
@@ -5350,6 +5402,11 @@ impl eframe::App for PocketdeskApp {
             egui::Panel::top("stopped")
                 .frame(page_frame(ui, bar_margin(ui)))
                 .show(ui, |ui| self.stopped_bar(ui));
+        }
+        if let Some(plan) = self.power_plan() {
+            egui::Panel::top("power-later")
+                .frame(page_frame(ui, bar_margin(ui)))
+                .show(ui, |ui| self.power_bar(ui, &plan));
         }
         // PC10 review I2: a screen window sending this computer's
         // microphone says so here too, on every page, with Stop.
