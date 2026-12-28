@@ -157,25 +157,29 @@ fn end(id: &str, force: &Those) -> std::result::Result<Ended, String> {
         return Ok(Ended::Gone(String::new()));
     };
     let name = system::name(&first.runs);
-    // None of those there: it was opened again since, and is asked first.
-    let forced = its.iter().any(|p| force.contains(&(p.pid, p.started)));
-    if forced {
-        its.retain(|p| force.contains(&(p.pid, p.started)));
-        its.iter().for_each(system::kill);
+    let stayed = |p: &Process| force.contains(&(p.pid, p.started));
+    its.iter().filter(|p| stayed(p)).for_each(system::kill);
+    // Those opened since are asked first. Only what each began with: they
+    // close their own helpers.
+    let pids: HashSet<u32> = its.iter().map(|p| p.pid).collect();
+    let heads: Vec<&Process> = its
+        .iter()
+        .filter(|p| !stayed(p) && !pids.contains(&p.parent))
+        .collect();
+    system::ask_to_close(&heads);
+    let within = if its.iter().all(stayed) {
+        ENDS_IN
     } else {
-        // Only those it began with: they close their own helpers.
-        let pids: HashSet<u32> = its.iter().map(|p| p.pid).collect();
-        let heads: Vec<&Process> = its.iter().filter(|p| !pids.contains(&p.parent)).collect();
-        system::ask_to_close(&heads);
-    }
-    let until = Instant::now() + if forced { ENDS_IN } else { CLOSES_IN };
+        CLOSES_IN
+    };
+    let until = Instant::now() + within;
     loop {
         its.retain(system::runs_still);
         if its.is_empty() {
             return Ok(Ended::Gone(name));
         }
         if Instant::now() >= until {
-            return if forced {
+            return if its.iter().any(stayed) {
                 Err(format!("{name} could not be ended"))
             } else {
                 Ok(Ended::Open(

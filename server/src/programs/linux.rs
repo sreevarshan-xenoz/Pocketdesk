@@ -584,6 +584,31 @@ mod tests {
         assert!(!runs_still(&own.process));
     }
 
+    /// Forced while a second one was opened: that one is asked, and told of.
+    #[test]
+    fn one_opened_since_is_asked_as_the_other_is_forced() {
+        let first = Own::start("pdtesttwice", "trap '' TERM;");
+        let exe = first.dir.join("pdtesttwice");
+        let script = "trap '' TERM; \"$0\" <>\"$0.in\" >/dev/null 2>&1 & echo $!";
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", script])
+            .arg(&exe)
+            .output()
+            .unwrap();
+        let pid: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+        let second = (0..250).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            seen(pid).filter(|s| s.process.runs == first.process.runs)
+        });
+        let second = second.unwrap().process;
+        let stayed = Those::from([(first.process.pid, first.process.started)]);
+        let came = end(&first.id(), &stayed);
+        let (gone, open) = (!runs_still(&first.process), runs_still(&second));
+        kill(&second);
+        assert_eq!(came, Ok(Ended::Open(Those::from([(pid, second.started)]))));
+        assert!(gone && open);
+    }
+
     /// Its number gone to another process since: that one is left alone.
     #[test]
     fn only_the_very_process_is_ended() {
