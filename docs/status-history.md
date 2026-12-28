@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A press of − or "Undo changes" holds while the number beside it is being typed** (audit of #687 to #693). The box took its own text back as it lost the pointer, so the first press did nothing, in all 13 number boxes of the computer app's Settings, and Undo left that one number changed. **Checked:** −, + and Undo pressed with a pointer in a test that failed before.
 - 2026-12-28: **The Bluetooth design says that its Linux half is on main** (#672), not that it waits. Its first run with a real radio is still owed. Words only.
 - 2026-12-28: **The check of the Windows camera has a job of its own.** GitHub's Windows machine keeps cameras from desktop programs until told otherwise, which the server said rightly; the check turns that on now, builds once, and shows what the camera service logged when it fails. No code of the programs changed.
 - 2026-12-28: **The server starts Windows' media library once** (review of #694), not again for each camera. **Checked:** lint only here; CI makes a camera.
