@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A sound output can have any name.** One named as a part of the phone's sound page is known by there ("programs", "outputs") would have closed the app when the page opened. Outputs have names of their own in the list now.
 - 2026-12-28: **A late answer about one program is not taken for another's.** A change to a program's volume that the computer answered only after the phone had given up on it could be taken for the answer to the next program's change, and a refusal be lost. Each answer now names the program, a refusal too. The "Audio is off" answer is also no longer written to the log each time a phone asks, with whatever text it sent. **Checked:** tests of the answers and of which are taken.
 - 2026-12-28: **Three Linux checks say only what was tried** (review of #699). Privacy where the input devices are there but closed to the app, and "Unattended on GNOME" on KDE, are owed again; on Sway the picture comes by screencopy, not the portal.
 - 2026-12-28: **The contacts' search box and the list under it are named apart** (review of #699). Both went by one name on the Messages page, which a debug build of the app paints a warning over; the search itself worked. **Checked:** a test searches forty contacts letter by letter.
