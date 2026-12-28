@@ -1142,6 +1142,37 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// A bar that comes or goes around a page (what was done, the server that
+/// stopped) leaves the cursor in the box being typed in.
+#[test]
+fn a_bar_that_comes_or_goes_leaves_the_box_typed_in() {
+    let fixture = Fixture::new();
+    let mut app = fixture.open(Some(Tab::Settings));
+    find(&app).focus();
+    app.run_steps(2);
+    let mut typed = String::new();
+    let mut type_on = |app: &mut Harness<'static, PocketdeskApp>, after: &str| {
+        // As the keyboard types: to whatever has the cursor.
+        app.event(egui::Event::Text("w".into()));
+        app.run_steps(3);
+        typed.push('w');
+        let text = find(app).value();
+        assert_eq!(text.as_deref(), Some(typed.as_str()), "{after}");
+    };
+    type_on(&mut app, "at first");
+    app.state_mut().as_told(Some("Saved."));
+    app.run_steps(3);
+    type_on(&mut app, "a notice came");
+    app.state_mut().as_told(None);
+    app.run_steps(3);
+    type_on(&mut app, "the notice went");
+    assert!(app.query_by_label(crate::app::STOPPED_BAR).is_some());
+    app.state_mut().as_linked_to(LAPTOP, "Laptop");
+    app.run_steps(3);
+    assert!(app.query_by_label(crate::app::STOPPED_BAR).is_none());
+    type_on(&mut app, "the server started");
+}
+
 /// No box, list or switch of a page is only "edit" to a screen reader.
 #[test]
 fn every_box_has_a_name() {

@@ -936,6 +936,12 @@ impl PocketdeskApp {
         self.refreshed = Some(Instant::now() + Duration::from_secs(3600));
     }
 
+    /// The notice bar as it stands after a page said `text`, or gone.
+    #[cfg(test)]
+    pub fn as_told(&mut self, text: Option<&str>) {
+        self.notice = text.and_then(crate::notice::Notice::done);
+    }
+
     fn refresh(&mut self) {
         self.snapshot = model::snapshot(&self.state_dir, now_unix());
         self.config = Config::load().ok();
@@ -5368,17 +5374,23 @@ impl eframe::App for PocketdeskApp {
                 .request_repaint_after(std::time::Duration::from_millis(500));
         }
         let frame = page_frame(ui, page_margin(ui));
-        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
-            ui.heading(self.tab.name());
-            ui.label(RichText::new(self.tab.purpose()).color(crate::theme::muted(ui)));
-            ui.add_space(10.0);
-            if self.tab.scrolls_itself() {
-                self.page(ui);
-            } else {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| self.page(ui));
-            }
+        // An id of its own: egui counts what is drawn before a panel into the
+        // ids inside it, so a bar that came or went took the cursor out of
+        // the box being typed in.
+        let own = egui::UiBuilder::new().id(egui::Id::new("page"));
+        ui.scope_builder(own, |ui| {
+            egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+                ui.heading(self.tab.name());
+                ui.label(RichText::new(self.tab.purpose()).color(crate::theme::muted(ui)));
+                ui.add_space(10.0);
+                if self.tab.scrolls_itself() {
+                    self.page(ui);
+                } else {
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| self.page(ui));
+                }
+            });
         });
         // What a page said happened becomes the one notice (E5).
         let said = [
