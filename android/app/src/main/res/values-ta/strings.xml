@@ -1196,7 +1196,7 @@
     <string name="programs_open">அது சிக்கியிருக்கலாம், அல்லது சேமிக்காதவை பற்றி கணினியில் கேட்டுக்கொண்டிருக்கலாம். கட்டாயப்படுத்தினால் உடனே மூடப்படும்; அதில் சேமிக்காதவை இழக்கப்படும்.</string>
     <string name="programs_force">கட்டாயமாக மூடு</string>
     <string name="programs_failed">%1$s ஐ மூட முடியவில்லை: %2$s</string>
-    <string name="programs_silent">%1$s மூடப்பட்டதா என்று கணினி சொல்லவில்லை. அது இன்னும் இயங்குகிறதா என்பதைப் பட்டியல் காட்டும்.</string>
+    <string name="programs_silent">%1$s மூடப்பட்டதா என்று கணினி சொல்லவில்லை. உறுதிசெய்ய கணினியில் பாருங்கள்.</string>
     <string name="camera_channel">கணினி கேட்கும் படங்கள்</string>
     <string name="camera_channel_description">ஒரு கணினி இந்தத் தொலைபேசியிடம் படம் கேட்கும்போது கேமராவைத் தருகிறது</string>
     <string name="camera_ask_title">%1$s ஒரு படம் கேட்கிறது</string>

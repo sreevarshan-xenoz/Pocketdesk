@@ -73,4 +73,10 @@ data class Asking(val reply: ProgramsReply? = null, private val knows: Boolean =
         is ProgramsReply.Unreached -> copy(reply = reply?.then(now) ?: now)
         else -> Asking(reply?.then(now) ?: now, knows = true)
     }
+
+    /** The program [id] has ended: not shown again before the computer lists it anew. */
+    fun without(id: String): Asking {
+        val listed = reply as? ProgramsReply.Listed ?: return this
+        return copy(reply = ProgramsReply.Listed(listed.programs.filter { it.id != id }))
+    }
 }

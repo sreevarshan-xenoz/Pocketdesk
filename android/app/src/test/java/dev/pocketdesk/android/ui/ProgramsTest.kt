@@ -59,5 +59,9 @@ class ProgramsTest {
         repeat(9) { known = known.after(ProgramsReply.Silent) }
         assertEquals(true, known.goesOn)
         assertEquals(list, known.reply)
+        // What was ended stays away while nothing is heard, and is back once it is listed.
+        val ended = known.without("a").after(ProgramsReply.Unreached("away")).after(ProgramsReply.Silent)
+        assertEquals(ProgramsReply.Listed(emptyList()), ended.reply)
+        assertEquals(list, ended.after(list).reply)
     }
 }

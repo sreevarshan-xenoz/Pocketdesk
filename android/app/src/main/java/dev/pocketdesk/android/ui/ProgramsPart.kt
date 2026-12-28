@@ -51,7 +51,7 @@ private data class ToEnd(val program: Program, val force: Boolean)
 fun ProgramsPart(address: String, controlPort: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var reply by remember { mutableStateOf<ProgramsReply?>(null) }
+    var asking by remember(address, controlPort) { mutableStateOf(Asking()) }
     var sure by remember { mutableStateOf<ToEnd?>(null) }
     // The program being ended: one at a time.
     var ending by remember { mutableStateOf<String?>(null) }
@@ -59,12 +59,10 @@ fun ProgramsPart(address: String, controlPort: Int) {
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(address, controlPort, lifecycleOwner) {
-        var asking = Asking()
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (asking.goesOn) {
                 val now = withContext(Dispatchers.IO) { askPrograms(context, address, controlPort) }
                 asking = asking.after(now)
-                reply = asking.reply
                 delay(AGAIN_MS)
             }
         }
@@ -83,37 +81,32 @@ fun ProgramsPart(address: String, controlPort: Int) {
                 sure = ToEnd(it.program, force = true)
                 return@launch
             }
-            if (answer is ProgramsReply.Ended) {
-                (reply as? ProgramsReply.Listed)?.let { listed ->
-                    reply = ProgramsReply.Listed(listed.programs.filter { other -> other.id != it.program.id })
-                }
-            }
+            if (answer is ProgramsReply.Ended) asking = asking.without(it.program.id)
             said = context.whatCame(it.program.name, answer)
         }
     }
 
-    when (val now = reply) {
-        null, ProgramsReply.Silent, is ProgramsReply.Ended -> Unit
-        ProgramsReply.Off -> Note(stringResource(R.string.programs_off))
-        // The sheet says that the computer does not answer.
-        is ProgramsReply.Unreached -> Unit
-        is ProgramsReply.Refused -> Note(stringResource(R.string.programs_refused, context.plainErrorText(now.why)))
-        is ProgramsReply.Listed -> if (now.programs.isNotEmpty() || said != null) {
-            HorizontalDivider()
-            Text(
-                stringResource(R.string.programs_title),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.titled(),
-            )
-            (ending?.let { stringResource(R.string.programs_ending, it) } ?: said)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced())
-            }
-            Column {
-                now.programs.forEach { program ->
-                    ProgramRow(program, enabled = ending == null) { sure = ToEnd(program, force = false) }
-                }
+    val words = ending?.let { stringResource(R.string.programs_ending, it) } ?: said
+    val listed = (asking.reply as? ProgramsReply.Listed)?.programs.orEmpty()
+    if (listed.isNotEmpty() || words != null) {
+        HorizontalDivider()
+        Text(
+            stringResource(R.string.programs_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.titled(),
+        )
+        words?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.announced()) }
+        Column {
+            listed.forEach { program ->
+                ProgramRow(program, enabled = ending == null) { sure = ToEnd(program, force = false) }
             }
         }
+    }
+    when (val now = asking.reply) {
+        ProgramsReply.Off -> Note(stringResource(R.string.programs_off))
+        is ProgramsReply.Refused -> Note(stringResource(R.string.programs_refused, context.plainErrorText(now.why)))
+        // The sheet says that the computer does not answer.
+        null, ProgramsReply.Silent, is ProgramsReply.Unreached, is ProgramsReply.Ended, is ProgramsReply.Listed -> Unit
     }
     sure?.let { AskToEnd(it, onDismiss = { sure = null }, onEnd = { end(it) }) }
 }

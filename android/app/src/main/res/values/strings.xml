@@ -1261,7 +1261,7 @@
     <string name="programs_open">It may be stuck, or be asking on the computer about work not saved. Forced, it ends at once, and work not saved in it is lost.</string>
     <string name="programs_force">Force it</string>
     <string name="programs_failed">%1$s could not be ended: %2$s</string>
-    <string name="programs_silent">The computer did not say whether %1$s ended. The list shows whether it still runs.</string>
+    <string name="programs_silent">The computer did not say whether %1$s ended. Look at the computer to be sure.</string>
     <string name="camera_channel">Photos the computer asks for</string>
     <string name="camera_channel_description">Offers the camera when a computer asks this phone for a photo</string>
     <string name="camera_ask_title">%1$s asks for a photo</string>
