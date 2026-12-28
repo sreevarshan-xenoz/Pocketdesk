@@ -159,11 +159,12 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
                     .get("properties")?
                     .get(key)?
                     .as_str()
-                    .and_then(apps::shown)
+                    .filter(|said| apps::shown(said).is_some())
             };
             let program = said("application.process.binary");
             let name = said("application.name");
-            let id = program.clone().or_else(|| name.clone())?;
+            // Whole, not as shown: two long names may differ at their ends.
+            let id = program.or(name)?;
             let volume = input
                 .get("volume")?
                 .as_object()?
@@ -176,10 +177,8 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
             Some((
                 index,
                 Stream {
-                    name: name_of(name.as_deref(), program.as_deref())
-                        .unwrap_or(&id)
-                        .to_string(),
-                    id,
+                    name: apps::shown(name_of(name, program).unwrap_or(id))?,
+                    id: id.to_string(),
                     volume: volume.min(100),
                     muted: input.get("mute").and_then(Value::as_bool) == Some(true),
                     playing: input.get("corked").and_then(Value::as_bool) != Some(true),
@@ -293,6 +292,11 @@ mod tests {
         assert!(!streams[0].1.muted && streams[0].1.playing);
         assert!(streams[1].1.muted && !streams[1].1.playing);
         assert!(parse_streams("Sink Input #5").is_empty());
+        // Two whose names differ past what is shown are still two.
+        let long = |end: &str| json!({"application.process.binary": "x".repeat(70) + end});
+        let two = parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string());
+        assert_ne!(two[0].1.id, two[1].1.id);
+        assert_eq!(two[0].1.name, "x".repeat(64));
     }
 
     /// Live: a program's sound is found, turned down and muted, and one
