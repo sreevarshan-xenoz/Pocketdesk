@@ -251,6 +251,41 @@ fn it_is_black_without_a_phone_and_shows_the_next_one() {
 }
 
 #[test]
+fn a_phone_that_turns_is_never_black_between() {
+    let _alone = alone();
+    let name = r"\\.\pipe\pocketdesk-camera-test-turn";
+    let (flat, upright) = ([200, 100, 100], [60, 140, 120]);
+    let connect = serve(name);
+    let server = std::thread::spawn(move || {
+        let mut pipe = connect();
+        pipe.write_all(&wire::hello(1280, 720).unwrap()).unwrap();
+        pipe.write_all(&plain(1280, 720, flat)).unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        drop(pipe);
+        let mut pipe = serve(name)();
+        pipe.write_all(&wire::hello(720, 1280).unwrap()).unwrap();
+        pipe.write_all(&plain(720, 1280, upright)).unwrap();
+        pipe
+    });
+    let source = source(name);
+    let reader = reader(&source);
+    let turned = Picture::new(720, 1280, plain(720, 1280, upright)).unwrap();
+    let turned = turned.fitted(1280, 720).nv12().to_vec();
+    until(&reader, &plain(1280, 720, flat));
+    loop {
+        let now = next(&reader);
+        if now == turned {
+            break;
+        }
+        assert!(now == plain(1280, 720, flat), "the last picture stands");
+    }
+    drop(reader);
+    drop(server.join().unwrap());
+    // SAFETY: a live interface.
+    let _ = unsafe { source.Shutdown() };
+}
+
+#[test]
 fn its_events_come_as_media_foundation_asks() -> Result<()> {
     let _alone = alone();
     let source = source(r"\\.\pipe\pocketdesk-camera-test-none");

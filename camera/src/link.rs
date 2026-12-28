@@ -8,7 +8,7 @@ use std::os::windows::io::AsRawHandle;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
@@ -19,6 +19,13 @@ use crate::wire;
 
 /// How long until the pipe is tried again: no phone is a camera yet.
 const RETRY: Duration = Duration::from_millis(250);
+
+/// And until it is tried again just after it ended.
+const SOON: Duration = Duration::from_millis(20);
+
+/// How long the last picture stands once the pipe has ended: it ends for a
+/// moment when the phone turns, and is black when the phone has gone.
+const STANDS: Duration = Duration::from_secs(1);
 
 /// How long an empty pipe is left before it is looked at again.
 const LOOK: Duration = Duration::from_millis(2);
@@ -72,12 +79,18 @@ impl Link {
             std::thread::Builder::new()
                 .name("camera-link".into())
                 .spawn(move || {
+                    let mut ended: Option<Instant> = None;
                     while !shared.stopped() {
                         if read(pipe, &shared).is_some() {
-                            // It had pictures, and ended: none now.
-                            shared.put(None);
+                            ended = Some(Instant::now());
+                            std::thread::sleep(LOOK);
+                            continue;
                         }
-                        std::thread::sleep(RETRY);
+                        if ended.is_some_and(|at| at.elapsed() > STANDS) {
+                            shared.put(None);
+                            ended = None;
+                        }
+                        std::thread::sleep(if ended.is_some() { SOON } else { RETRY });
                     }
                 })?
         };
