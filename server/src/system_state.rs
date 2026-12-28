@@ -196,7 +196,7 @@ fn cpu_sample() -> Option<(u64, u64)> {
 }
 
 #[cfg(windows)]
-fn memory() -> Option<(u64, u64)> {
+pub(crate) fn memory() -> Option<(u64, u64)> {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut status = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
@@ -211,7 +211,7 @@ fn memory() -> Option<(u64, u64)> {
 }
 
 #[cfg(not(windows))]
-fn memory() -> Option<(u64, u64)> {
+pub(crate) fn memory() -> Option<(u64, u64)> {
     parse_meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
 }
 

@@ -1777,6 +1777,12 @@ mod reply_tests {
             super::power_later_body("sleep", 1_800),
             json!({"set": {"action": "sleep", "in_secs": 1_800}})
         );
+        // A look at the programs ends none.
+        assert_eq!(super::programs_body("", true), json!({}));
+        assert_eq!(
+            super::programs_body("a1", false),
+            json!({"end": "a1", "force": false})
+        );
         // Asked, then nothing heard; or never asked.
         assert!(super::lost_after_asking("Connection closed by peer"));
         assert!(super::lost_after_asking("Read error: reset"));
@@ -4186,6 +4192,7 @@ pub async fn send_power_command(
         port,
         "kdeconnect.pocketdesk.power",
         serde_json::json!({ "action": action }),
+        ANSWERS_IN,
     )
     .await
 }
@@ -4201,7 +4208,8 @@ pub async fn power_later(
     in_secs: u32,
 ) -> Result<serde_json::Value, String> {
     let body = power_later_body(&action, in_secs);
-    ask_or_silent(&address, port, "kdeconnect.pocketdesk.power_later", body).await
+    let kind = "kdeconnect.pocketdesk.power_later";
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN).await
 }
 
 fn power_later_body(action: &str, in_secs: u32) -> serde_json::Value {
@@ -4212,17 +4220,49 @@ fn power_later_body(action: &str, in_secs: u32) -> serde_json::Value {
     }
 }
 
+/// Ask which programs use the most of the computer (`end` empty), or to end
+/// the one it calls `end`, with `force` without asking it first. Its answer
+/// `{ok, error?, off?, programs?, open?}`, or `{silent: true}` from one that
+/// does not know of this.
+pub async fn programs(
+    address: String,
+    port: u16,
+    end: String,
+    force: bool,
+) -> Result<serde_json::Value, String> {
+    let body = programs_body(&end, force);
+    // One asked to close has four seconds, on a computer that may be slow.
+    let wait = if end.is_empty() {
+        ANSWERS_IN
+    } else {
+        ANSWERS_IN * 2
+    };
+    let kind = "kdeconnect.pocketdesk.programs";
+    ask_or_silent(&address, port, kind, body, wait).await
+}
+
+fn programs_body(end: &str, force: bool) -> serde_json::Value {
+    if end.is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "end": end, "force": force })
+    }
+}
+
+/// How long most answers may take.
+const ANSWERS_IN: Duration = Duration::from_secs(6);
+
 /// Ask with a packet of `kind`, which its answer has too, `body` with an id
-/// of its own; `{silent: true}` when it was asked and nothing came.
+/// of its own; `{silent: true}` when it was asked and nothing came in `wait`.
 async fn ask_or_silent(
     address: &str,
     port: u16,
     kind: &str,
     mut body: serde_json::Value,
+    wait: Duration,
 ) -> Result<serde_json::Value, String> {
     body["request"] = serde_json::json!(uuid::Uuid::new_v4().simple().to_string());
     let request = NetworkPacket::new(kind).with_body(body);
-    let wait = Duration::from_secs(6);
     let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
     let answered = match request_answer(address, port, &request, kind, wait, any).await {
         Ok(Some(body)) => return Ok(body),

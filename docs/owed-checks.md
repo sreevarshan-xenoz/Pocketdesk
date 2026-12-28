@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1620 open items.
+1625 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 249 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 254 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1008,6 +1008,14 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A Sleep plan made, the computer put to sleep by hand and woken after its time: it stays on; also when put to sleep for a few seconds after the warning came. (where: owner)
 - On the Windows PC with Pocketdesk's notifications turned off in Windows' settings: a Sleep plan is refused, and the phone says why. (where: owner)
 - An older computer: the phone says that it did not answer, and that one with 0.9.2 or older cannot plan this. (where: owner)
+
+**318. End a stuck program**
+
+- Off: the phone says where to turn it on; turned on with the sheet open, the list comes by itself. (where: owner)
+- On the Linux computer, a program that uses the processor (a game, a video) is near the top, by a name a person knows. (where: owner)
+- On the Windows PC, the list has the browser once, by its own name, and neither Explorer nor anything of Windows'. (where: owner)
+- On the Windows PC, Notepad with text not saved: "End" brings up its own question on the computer, and the phone says that it is still open; Cancel there leaves it. (where: owner)
+- On the Windows PC, a program that does not respond: "Not responding" and first in the list; "Force it" ends it, and the computer says who asked. (where: owner)
 
 ## A phone with a SIM
 

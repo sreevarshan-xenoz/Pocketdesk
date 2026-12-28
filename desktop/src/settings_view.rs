@@ -266,6 +266,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ("version_hints", VERSION_HINTS, Section::Phones),
     ("link_rules", "Links by site", Section::Phones),
     ("share_state", "This computer's state", Section::Phones),
+    ("end_programs", "End programs from phones", Section::Phones),
     ("phone_battery_alerts", "Phones' batteries", Section::Phones),
     (
         "charged_alert",
@@ -932,6 +933,7 @@ pub fn applies_live(key: &str) -> bool {
             | "deck_enabled"
             | "phone_command"
             | "share_state"
+            | "end_programs"
             | "home_assistant"
             | "mqtt_broker"
             | "mqtt_user"
@@ -2244,6 +2246,13 @@ impl SettingsForm {
                         ui,
                         &mut e.share_state,
                         "phones may see this computer's CPU, memory, disks, battery and uptime",
+                    );
+                });
+                row(ui, "end_programs", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.end_programs,
+                        "phones that may lock and sleep it see the programs that use the most here, and can end one",
                     );
                 });
                 row(ui, "phone_battery_alerts", |ui| {

@@ -107,11 +107,17 @@ fn program(pid: u32) -> Option<(String, String)> {
     named.ok()?;
     let path = String::from_utf16_lossy(&buffer[..len as usize]);
     let file = path.rsplit('\\').next().filter(|f| !f.is_empty())?;
-    let name = description(&path).unwrap_or_else(|| {
-        let stem = std::path::Path::new(file).file_stem();
-        stem.unwrap_or_default().to_string_lossy().into_owned()
-    });
-    Some((file.to_lowercase(), name))
+    Some((file.to_lowercase(), name_of(&path)?))
+}
+
+/// What to call the program at `path`: what its file says it is, or its
+/// file name without the ending.
+pub(crate) fn name_of(path: &str) -> Option<String> {
+    let file = path.rsplit('\\').next().filter(|f| !f.is_empty())?;
+    description(path).or_else(|| {
+        let stem = std::path::Path::new(file).file_stem()?;
+        Some(stem.to_string_lossy().into_owned())
+    })
 }
 
 /// The "File description" of the program at `path`, as its properties show.

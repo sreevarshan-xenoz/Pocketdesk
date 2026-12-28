@@ -2606,6 +2606,24 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePowerLa
     to_jstring(&mut env, json)
 }
 
+/// The programs that use the most of the computer (`end` empty), or the end
+/// of one: `{"ok": {ok, error?, off?, programs?, open?}}`, or `{"ok":
+/// {"silent": true}}` from a computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePrograms(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    end: JString<'_>,
+    force: jboolean,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let end = jstring_to_string(&mut env, &end);
+    let json = envelope(RUNTIME.block_on(api::programs(address, port as u16, end, force != 0)));
+    to_jstring(&mut env, json)
+}
+
 /// Open a terminal on the computer: its id.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalOpen(

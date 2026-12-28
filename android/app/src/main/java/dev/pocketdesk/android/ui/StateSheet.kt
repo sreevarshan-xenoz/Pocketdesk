@@ -38,7 +38,7 @@ private const val REFRESH_MS = 3_000L
 /**
  * How the computer is doing (F2): its CPU, memory and disks as bars, its
  * battery and how long it has been up, asked again every few seconds while
- * the sheet is open.
+ * the sheet is open, and under them the programs that use the most.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +137,8 @@ fun StateSheet(address: String, controlPort: Int, computer: String, onDismiss: (
                     }
                 }
             }
+            // Its own setting on the computer: with its state not shared too.
+            if (shown != null) ProgramsPart(address, controlPort)
         }
     }
 }

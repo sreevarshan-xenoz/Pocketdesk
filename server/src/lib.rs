@@ -89,6 +89,7 @@ pub mod plugins;
 pub mod pointer_space;
 pub mod power_later;
 pub mod privacy;
+pub mod programs;
 #[cfg(not(windows))]
 mod pw_out;
 pub mod quick_share;
