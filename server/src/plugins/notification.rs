@@ -1678,8 +1678,13 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
     })
 }
 
+/// A notification [`ask_with_button`] showed: the bus name of the server
+/// that did, and the id it gave. Another server's same id is another's.
+#[cfg(target_os = "linux")]
+pub(crate) type Asked = Mutex<Option<(String, u32)>>;
+
 /// Show a notification that stays, with one `button` (its name and label),
-/// noting its id in `shown`, and wait until it is pressed (true) or the
+/// noting it in `shown`, and wait until it is pressed (true) or the
 /// notification closed (false). An error when it was not shown: a server
 /// that shows no buttons is asked for nothing.
 #[cfg(target_os = "linux")]
@@ -1687,7 +1692,7 @@ pub(crate) async fn ask_with_button(
     summary: &str,
     body: &str,
     button: (&str, &str),
-    shown: &std::sync::atomic::AtomicU32,
+    shown: &Asked,
 ) -> Result<bool> {
     use futures_lite::StreamExt;
     let failed = |e: zbus::Error| pocketdesk_core::error::PocketdeskError::Other {
@@ -1710,8 +1715,8 @@ pub(crate) async fn ask_with_button(
         .map_err(failed)?;
     // Urgent: it stays on the screen, in Do Not Disturb too.
     let hints = std::collections::HashMap::from([("urgency", zbus::Variant::from(2u8))]);
-    let id: u32 = proxy
-        .call(
+    let reply = proxy
+        .call_method(
             "Notify",
             &(
                 "Pocketdesk",
@@ -1726,7 +1731,10 @@ pub(crate) async fn ask_with_button(
         )
         .await
         .map_err(failed)?;
-    shown.store(id, std::sync::atomic::Ordering::Relaxed);
+    let id: u32 = reply.body().deserialize().map_err(failed)?;
+    let server = reply.header().sender().map(|s| s.to_string());
+    let server = server.unwrap_or_else(|| "org.freedesktop.Notifications".to_string());
+    *shown.lock().unwrap_or_else(|e| e.into_inner()) = Some((server, id));
     loop {
         tokio::select! {
             // A press closes it too: the press is read first.
@@ -1764,15 +1772,25 @@ pub(crate) async fn ask_with_button(
     }
 }
 
-/// Close the notification [`ask_with_button`] showed as `id`; 0 is none.
+/// Close the notification [`ask_with_button`] showed, if its server is still
+/// there.
 #[cfg(target_os = "linux")]
-pub(crate) async fn close_shown(id: u32) {
-    if id == 0 {
+pub(crate) async fn close_asked(shown: &Asked) {
+    let asked = shown.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let Some((server, id)) = asked else {
         return;
-    }
-    if let Ok(proxy) = notifications_proxy().await {
+    };
+    if let Ok(conn) = notifications_bus().await {
         // One closed already is an error here, and fine.
-        let _ = proxy.call::<_, _, ()>("CloseNotification", &(id,)).await;
+        let _ = conn
+            .call_method(
+                Some(server.as_str()),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "CloseNotification",
+                &(id,),
+            )
+            .await;
     }
 }
 

@@ -8,7 +8,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pocketdesk_core::error::Result;
@@ -225,7 +225,10 @@ pub async fn run() {
                 continue;
             }
             Step::Act => {
-                if warned.as_ref().is_some_and(|(warning, _)| warning.seen()) {
+                if warned
+                    .as_ref()
+                    .is_some_and(|(warning, _)| warning.shown.seen())
+                {
                     carry_out(&dir, &plan).await;
                 } else {
                     tracing::warn!(
@@ -312,15 +315,41 @@ fn words(action: PowerAction, phone: &str, button: bool) -> (String, String) {
     (title, format!("Planned from {phone}.{way_out}"))
 }
 
+/// What of a warning is on the screen, or was.
+#[derive(Default)]
+struct Shown {
+    /// The words, or a notification.
+    seen: Arc<AtomicBool>,
+    /// The notification with the button.
+    #[cfg(target_os = "linux")]
+    asked: crate::plugins::notification::Asked,
+}
+
+impl Shown {
+    /// Whether the notification with the button is up.
+    fn asked(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self
+            .asked
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some();
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// Whether whoever is at the computer could have read it.
+    fn seen(&self) -> bool {
+        self.asked() || self.seen.load(Ordering::Relaxed)
+    }
+}
+
 /// A warning on this computer's screen: a notification with Cancel, and for
 /// a moment the words themselves, over whatever fills the screen.
 struct Warning {
     /// The plan it is of.
     plan: String,
-    /// What the notification server calls it; 0 until shown (Linux).
-    shown: Arc<AtomicU32>,
-    /// It is on the screen, or was: the notification or the words.
-    seen: Arc<AtomicBool>,
+    shown: Arc<Shown>,
     /// How long the computer had slept in all when it was given.
     asleep: Duration,
     task: tokio::task::JoinHandle<()>,
@@ -330,9 +359,8 @@ impl Warning {
     fn show(dir: &Path, plan: &Plan) -> Self {
         let phone = crate::state::phone_name(&plan.by);
         let (title, _) = words(plan.action, &phone, true);
-        let seen = Arc::new(AtomicBool::new(false));
-        crate::overlay::flash_seen(&title, Duration::from_secs(8), seen.clone());
-        let shown = Arc::new(AtomicU32::new(0));
+        let shown = Arc::new(Shown::default());
+        crate::overlay::flash_seen(&title, Duration::from_secs(8), shown.seen.clone());
         let (dir, id) = (dir.to_path_buf(), plan.id.clone());
         let cancel = move || {
             if matches!(power_later::cancel(&dir, Some(&id)), Ok(true)) {
@@ -342,31 +370,24 @@ impl Warning {
         };
         Self {
             plan: plan.id.clone(),
-            task: tokio::spawn(notice(
-                plan.action,
-                phone,
-                shown.clone(),
-                seen.clone(),
-                cancel,
-            )),
+            task: tokio::spawn(notice(plan.action, phone, shown.clone(), cancel)),
             shown,
-            seen,
             asleep: crate::platform::asleep(),
         }
     }
 
-    /// Whether whoever is at the computer could have read it.
-    fn seen(&self) -> bool {
-        // The notification server gave it an id (Linux).
-        self.seen.load(Ordering::Relaxed) || self.shown.load(Ordering::Relaxed) != 0
-    }
-
-    async fn take_down(self) {
+    async fn take_down(mut self) {
+        // One on its way to the screen could not be taken back: until it is
+        // there, or a moment. (On Windows the task ends as it shows.)
+        for _ in 0..40 {
+            if self.task.is_finished() || self.shown.asked() {
+                break;
+            }
+            let _ = tokio::time::timeout(Duration::from_millis(50), &mut self.task).await;
+        }
         self.task.abort();
         #[cfg(target_os = "linux")]
-        crate::plugins::notification::close_shown(self.shown.load(Ordering::Relaxed)).await;
-        #[cfg(not(target_os = "linux"))]
-        let _ = self.shown.load(Ordering::Relaxed);
+        crate::plugins::notification::close_asked(&self.shown.asked).await;
         #[cfg(windows)]
         let _ = tokio::task::spawn_blocking(crate::platform::remove_choice).await;
     }
@@ -380,12 +401,11 @@ const CANCEL: (&str, &str) = ("cancel", "Cancel");
 async fn notice(
     action: PowerAction,
     phone: String,
-    shown: Arc<AtomicU32>,
-    seen: Arc<AtomicBool>,
+    shown: Arc<Shown>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
     let (title, text) = words(action, &phone, true);
-    match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown).await {
+    match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown.asked).await {
         Ok(true) => cancel(),
         Ok(false) => {}
         Err(e) => {
@@ -393,7 +413,7 @@ async fn notice(
             let (title, text) = words(action, &phone, false);
             let _ = tokio::task::spawn_blocking(move || {
                 if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
-                    seen.store(true, Ordering::Relaxed);
+                    shown.seen.store(true, Ordering::Relaxed);
                 }
             })
             .await;
@@ -405,14 +425,13 @@ async fn notice(
 async fn notice(
     action: PowerAction,
     phone: String,
-    _shown: Arc<AtomicU32>,
-    seen: Arc<AtomicBool>,
+    shown: Arc<Shown>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
     let (title, text) = words(action, &phone, true);
     let _ = tokio::task::spawn_blocking(move || {
         if crate::platform::notify_choice(&title, &text, CANCEL, cancel) {
-            seen.store(true, Ordering::Relaxed);
+            shown.seen.store(true, Ordering::Relaxed);
         }
     })
     .await;
@@ -422,13 +441,12 @@ async fn notice(
 async fn notice(
     action: PowerAction,
     phone: String,
-    _shown: Arc<AtomicU32>,
-    seen: Arc<AtomicBool>,
+    shown: Arc<Shown>,
     _cancel: impl FnOnce() + Send + 'static,
 ) {
     let (title, text) = words(action, &phone, false);
     if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
-        seen.store(true, Ordering::Relaxed);
+        shown.seen.store(true, Ordering::Relaxed);
     }
 }
 
