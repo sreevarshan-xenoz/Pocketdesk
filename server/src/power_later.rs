@@ -199,6 +199,9 @@ pub async fn run() {
         }
         let now = now_unix();
         if let Some((warning, at)) = &mut warned {
+            if warning.shown.seen() {
+                at.came_up(now);
+            }
             at.slept |= crate::platform::asleep() > warning.asleep + Duration::from_secs(1);
         }
         let next = step(&plan, now, warned.as_ref().map(|(_, at)| *at));
@@ -210,6 +213,7 @@ pub async fn run() {
             Step::Warn => {
                 let at = Warned {
                     at_unix: now,
+                    seen: false,
                     looked_unix: now,
                     slept: false,
                 };
@@ -225,10 +229,7 @@ pub async fn run() {
                 continue;
             }
             Step::Act => {
-                if warned
-                    .as_ref()
-                    .is_some_and(|(warning, _)| warning.shown.seen())
-                {
+                if warned.as_ref().is_some_and(|(_, at)| at.seen) {
                     carry_out(&dir, &plan).await;
                 } else {
                     tracing::warn!(

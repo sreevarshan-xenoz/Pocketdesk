@@ -103,14 +103,27 @@ pub enum Step {
     Drop,
 }
 
-/// A warning that shows.
+/// A warning that was given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Warned {
+    /// When it was given, or since [`Warned::came_up`], when that was.
     pub at_unix: u64,
+    /// It has been on the screen: nothing is done without.
+    pub seen: bool,
     /// When the plan was last looked at since: every second.
     pub looked_unix: u64,
     /// The computer slept since, by its own clocks.
     pub slept: bool,
+}
+
+impl Warned {
+    /// It is on the screen at `now_unix`: its time counts from when it came.
+    pub fn came_up(&mut self, now_unix: u64) {
+        if !self.seen {
+            self.seen = true;
+            self.at_unix = now_unix;
+        }
+    }
 }
 
 /// Not looked at for longer than this, the computer slept meanwhile, on one
@@ -236,6 +249,7 @@ mod tests {
     fn warned(at_unix: u64, now_unix: u64) -> Option<Warned> {
         Some(Warned {
             at_unix,
+            seen: true,
             looked_unix: now_unix - 1,
             slept: false,
         })
@@ -251,6 +265,23 @@ mod tests {
     }
 
     #[test]
+    fn a_warning_slow_to_come_up_is_still_given_in_full() {
+        let plan = plan(10_000);
+        let mut late = Warned {
+            at_unix: 9_940,
+            seen: false,
+            looked_unix: 9_969,
+            slept: false,
+        };
+        late.came_up(9_970);
+        late.came_up(9_971);
+        late.looked_unix = 9_999;
+        assert_eq!(step(&plan, 10_000, Some(late)), Step::Wait(20));
+        late.looked_unix = 10_019;
+        assert_eq!(step(&plan, 10_020, Some(late)), Step::Act);
+    }
+
+    #[test]
     fn a_computer_that_slept_through_it_stays_on() {
         let plan = plan(10_000);
         assert_eq!(step(&plan, 10_005, None), Step::Drop, "never warned of");
@@ -262,6 +293,7 @@ mod tests {
         // Slept from half a minute before it, warned of already.
         let before = Warned {
             at_unix: 9_940,
+            seen: true,
             looked_unix: 9_970,
             slept: false,
         };
