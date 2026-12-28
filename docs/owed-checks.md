@@ -2,7 +2,7 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1610 open items.
+1612 open items.
 
 | Where | Items |
 |---|---|
@@ -13,7 +13,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 256 |
+| A Linux desktop (the Azure VM serves for some) | 258 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -1831,6 +1831,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Leave session with privacy on → release happens (phone app exit); also verify 10-min TTL auto-release by force-killing the phone app mid-grab. (where: linux)
 - Shield tears down with the grab: "Privacy: off" → the red frame disappears immediately; force-killing the phone app mid-grab → frame gone after the TTL auto-release. (where: linux)
 - Non-wlroots desktop (GNOME/KDE/X11, or `POCKETDESK_SCREENCOPY=0` headless): no shield is attempted — grab still works, no crash, no "shield engaged" log line. (where: linux)
+- Without `input` group: clean error, no crash. (where: linux) (2026-12-28, only where there is no `/dev/input` at all, a container: the phone was told "no grabbable input devices (check /dev/input permissions)", and the server went on. Devices that are there and may not be opened are owed.)
 
 **10. Audio control (Tier-3 #16)**
 
@@ -2251,6 +2252,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **254. Unattended on GNOME (mutter's own D-Bus, no dialog)**
 
 - A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: no dialog, the picture, taps and typed words arrive; a real desk is left).
+- On KDE with the switch on the capture goes through the portal as before, with no mutter call. (where: linux)
 - An older GNOME whose mutter has the ScreenCast API but no `org.gnome.Mutter.RemoteDesktop` (or refuses it): the same single log line and the portal's dialog. (where: linux)
 
 **256. A direct link (no shared network): this computer's own Wi-Fi, joined by the phone for Pocketdesk only**

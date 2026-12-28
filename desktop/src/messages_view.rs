@@ -617,7 +617,7 @@ impl MessagesView {
         };
         pane.add(
             crate::widgets::field(&mut self.contacts_query)
-                .id_salt("contacts")
+                .id_salt("contacts-query")
                 .hint_text("Search contacts")
                 .desired_width(240.0),
         );
