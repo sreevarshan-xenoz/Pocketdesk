@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import dev.pocketdesk.android.HostStore
+import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
 import kotlinx.coroutines.Dispatchers
@@ -113,8 +114,8 @@ private fun parseSinks(body: JSONObject): List<AudioSink> {
 
 /**
  * Desktop audio control (Tier-3 #16): volume + mute for the default output
- * and routing between sinks, over the KDE Connect control channel. The
- * server drives wpctl/pactl; this sheet is a thin remote panel.
+ * and routing between sinks, and each program's own volume, over the KDE
+ * Connect control channel. This sheet is a thin remote panel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,6 +142,14 @@ fun AudioControlSheet(
     var chosenPlayer by remember(address) { mutableStateOf(HostStore.player(context, address)) }
     // The newest read writes: a choice's read must not be undone by an older poll (O6 review).
     val mediaReads = remember { java.util.concurrent.atomic.AtomicInteger() }
+
+    // Each program's volume: null until the computer lists them (an older one never does).
+    val showApps = remember { Prefs.appVolumes(context) }
+    var apps by remember { mutableStateOf<List<AppVolume>?>(null) }
+    var appsError by remember { mutableStateOf<String?>(null) }
+    var appsKnown by remember { mutableStateOf(true) }
+    // As with the players: a read from before a change must not undo it.
+    val appReads = remember { java.util.concurrent.atomic.AtomicInteger() }
 
     /** [body] naming the chosen player, if one is. */
     fun withPlayer(body: JSONObject): JSONObject =
@@ -171,6 +180,37 @@ fun AudioControlSheet(
         playing = answer?.let { parsePlaying(it) }
         if (answer != null) players = parsePlayers(answer)
         mediaRead = answer != null
+    }
+
+    /** What the computer answers to [body] about its programs; what it refuses is said under them. */
+    suspend fun askApps(body: JSONObject): JSONObject? {
+        val answer = withContext(Dispatchers.IO) {
+            RustCore.audioControl(address, controlPort, body.toString())
+        }.getOrNull()?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
+        val worked = answer.optBoolean("ok", true)
+        appsError = if (worked) null else answer.optString("error").ifBlank { null }
+        return answer.takeIf { worked }
+    }
+
+    suspend fun refreshApps() {
+        if (!showApps || !appsKnown) return
+        val read = appReads.incrementAndGet()
+        val answer = askApps(JSONObject().put("action", "apps")) ?: return
+        if (read != appReads.get()) return
+        apps = AppVolumes.parse(answer)
+        appsKnown = apps != null
+    }
+
+    fun changeApp(body: JSONObject, done: () -> Unit = {}) {
+        appReads.incrementAndGet()
+        scope.launch {
+            askApps(body)
+            // Why it was refused stays until the next read.
+            val refused = appsError
+            refreshApps()
+            if (refused != null) appsError = refused
+            done()
+        }
     }
 
     fun mediaCommand(command: String) {
@@ -232,6 +272,7 @@ fun AudioControlSheet(
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
                 refreshMedia()
+                refreshApps()
                 delay(MEDIA_REFRESH_MS)
             }
         }
@@ -327,18 +368,44 @@ fun AudioControlSheet(
                             Text(stringResource(R.string.mute), style = MaterialTheme.typography.bodyLarge)
                             Switch(checked = s.muted, onCheckedChange = null)
                         }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                        Text(
-                            stringResource(R.string.output_device),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
                         // A device's own id (Windows' endpoint id, PulseAudio's
                         // sink name) is shown only to tell apart two devices
                         // with one name (E7: it had been under every device).
                         val sharedNames = s.sinks.groupBy { it.description }
                             .filter { (name, same) -> name.isNotBlank() && same.size > 1 }.keys
+                        val programs = apps
                         LazyColumn(modifier = Modifier.padding(bottom = 24.dp)) {
+                            if (programs != null || appsError != null) {
+                                item(key = "programs") {
+                                    ListHeading(stringResource(R.string.app_volumes))
+                                    val note = appsError
+                                        ?: stringResource(R.string.app_volumes_none).takeIf { programs?.isEmpty() == true }
+                                    if (note != null) {
+                                        Text(
+                                            note,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (appsError != null) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.padding(vertical = 4.dp).announced(),
+                                        )
+                                    }
+                                }
+                                items(programs.orEmpty(), key = { "program ${it.id}" }) { app ->
+                                    AppVolumeRow(
+                                        app,
+                                        onVolume = { v, done -> changeApp(AppVolumes.setVolume(app, v), done) },
+                                        onMuted = { m -> changeApp(AppVolumes.setMuted(app, m)) },
+                                    )
+                                }
+                                item(key = "after programs") {
+                                    HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+                                }
+                            }
+                            item(key = "outputs") { ListHeading(stringResource(R.string.output_device)) }
                             items(s.sinks, key = { it.name }) { sink ->
                                 ListItem(
                                     colors = onSheet(),
@@ -387,6 +454,17 @@ fun AudioControlSheet(
             }
         }
     }
+}
+
+/** What a part of the sheet's list is. */
+@Composable
+private fun ListHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp).titled(),
+    )
 }
 
 /**

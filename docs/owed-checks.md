@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1595 open items.
+1600 open items.
 
 | Where | Items |
 |---|---|
-| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 208 |
+| Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 223 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 225 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 261 |
+| A Linux desktop (the Azure VM serves for some) | 262 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -427,6 +427,11 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Sound: a tap anywhere on Mute's row or on an output's row works, and TalkBack says each as one switch or one choice. (where: here)
 - Deck: the buttons of a row are equally tall with a long name among them, and the desk panel's page names can be read in the dark. (where: here)
 - Power and a computer's "…" menu show an icon beside each choice, and TalkBack reads only the words. (where: here)
+
+**314. Each program's volume from the phone**
+
+- TalkBack reads each row as "Mute <program>", its state, and "Volume of <program>" with its value; on a small phone the list scrolls down to the outputs. (where: here)
+- "Each program's volume" off in the phone's Settings: the list is gone, the rest of the page as before. (where: here)
 
 ## Power, lock or server stop on the owner's Windows box: never run here (the owner's rule)
 
@@ -965,6 +970,11 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - "Let desktop apps access your camera" off in Windows' Settings: "Use as a camera" ends with a notification that says so. (where: owner)
 - Setup run again over a Pocketdesk whose camera was just in use: no error, no restart asked for, and the camera works afterwards; `Pocketdesk\camera` in Program Files holds one DLL, or two until the next setup. (where: owner)
 - A Windows 10 PC, and a copy from the zip: Settings shows the switch with why it cannot be used, and "Use as a camera" is greyed with the same words. (where: owner)
+
+**314. Each program's volume from the phone**
+
+- On Windows, with a browser playing and one more program open: both are listed by the names Windows' volume mixer gives them, "System sounds" too; a slider moves the mixer's, Mute mutes only that program, and a change made in the mixer shows on the phone within a few seconds. (where: owner)
+- A program playing to a second output (headphones chosen for it in Windows' settings) is listed and follows its slider. (where: owner)
 
 ## A phone with a SIM
 
@@ -2383,6 +2393,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The tray icon and its menu; the shortcuts the desktop asks about once still fire after the computer sleeps; the phone's music in the desktop's media controls. (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the phone's song with its buttons in GNOME's panel; the rest is left).
 - The Wi-Fi link and the Bluetooth fallback start and stop, and refused ones say why. (where: linux)
 - Orca reads the app's window. (where: linux) Half checked 2026-12-27 (GNOME 46, AT-SPI, what Orca reads from): every button, switch, box and list of the window is there with its name and state, and a press through it opens a page. Orca itself was not run.
+
+**314. Each program's volume from the phone**
+
+- The same on a Linux computer, against pavucontrol. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 
