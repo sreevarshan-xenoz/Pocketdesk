@@ -161,6 +161,10 @@ impl Work {
             if let Err(e) = given {
                 // Shut down meanwhile, or no memory: the program is told.
                 let _ = self.event(MEError, e.code(), &PROPVARIANT::default());
+                // And asks in vain no more.
+                let mut state = self.state();
+                state.running = false;
+                state.asked.clear();
                 return;
             }
         }
