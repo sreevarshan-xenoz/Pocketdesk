@@ -85,8 +85,19 @@ fn may_end(all: Vec<Seen>, uid: u32, own: u32) -> Vec<Process> {
 /// Whether `child` is more of its parent, of what runs others: Electron's
 /// own processes name no program.
 fn serves(child: &Process, parent: &Process) -> bool {
-    runs_others(&super::plain(file_of(&child.runs)))
-        && parent.runs.split('\0').next() == Some(child.runs.as_str())
+    let (child, its) = without_flatpak(&child.runs);
+    let (parent, of) = without_flatpak(&parent.runs);
+    runs_others(&super::plain(file_of(child)))
+        && parent.split('\0').next() == Some(child)
+        && its == of
+}
+
+/// What [`flatpak`] puts before the name.
+const FLATPAK: &str = "\0\0\0";
+
+/// `runs` without the Flatpak it is of, and that.
+fn without_flatpak(runs: &str) -> (&str, &str) {
+    runs.split_once(FLATPAK).unwrap_or((runs, ""))
 }
 
 fn seen(pid: u32) -> Option<Seen> {
@@ -141,7 +152,7 @@ fn flatpak(dir: &str, exe: &str) -> String {
         .flatten();
     let name = said.as_deref().and_then(|text| {
         let line = text.lines().find(|line| line.starts_with("name="))?;
-        Some(format!("\0\0{line}"))
+        Some(format!("{FLATPAK}{line}"))
     });
     name.unwrap_or_default()
 }
@@ -263,6 +274,7 @@ fn placed(runs: String, folder: impl Fn() -> Option<String>) -> String {
 /// What to call the program that `runs`: its file's name.
 pub(super) fn name(runs: &str) -> String {
     let name = |path: &str| file_of(path).to_string();
+    let (runs, _) = without_flatpak(runs);
     let words = match runs.split_once('\0') {
         Some((exe, line)) if line.starts_with('\0') => name(exe),
         Some((exe, program)) => format!("{} ({})", name(program), name(exe)),
@@ -422,6 +434,36 @@ mod tests {
         let mut seen = one(pid, parent, 7, exe);
         seen.process.runs = format!("{exe}\0{script}");
         seen
+    }
+
+    #[test]
+    fn a_flatpak_s_program_has_its_plain_name() {
+        let electron = "/app/lib/electron/electron";
+        let chat = format!("{electron}\0/app/chat.asar{FLATPAK}name=org.example.Chat");
+        assert_eq!(name(&chat), "chat.asar (electron)");
+        assert_eq!(
+            name(&format!("/app/bin/vlc{FLATPAK}name=org.example.Vlc")),
+            "vlc"
+        );
+        let of = |pid, parent, runs: &str| {
+            let mut seen = one(pid, parent, 7, electron);
+            seen.process.runs = runs.into();
+            seen
+        };
+        let all = vec![
+            of(10, 1, &chat),
+            of(11, 10, &format!("{electron}{FLATPAK}name=org.example.Chat")),
+            of(
+                12,
+                10,
+                &format!("{electron}{FLATPAK}name=org.example.Notes"),
+            ),
+        ];
+        let names: Vec<String> = may_end(all, 7, 99).iter().map(|p| name(&p.runs)).collect();
+        assert_eq!(
+            names,
+            ["chat.asar (electron)", "chat.asar (electron)", "electron"]
+        );
     }
 
     #[test]
