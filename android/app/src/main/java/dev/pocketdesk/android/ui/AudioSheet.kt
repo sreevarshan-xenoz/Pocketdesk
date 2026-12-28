@@ -182,33 +182,45 @@ fun AudioControlSheet(
         mediaRead = answer != null
     }
 
-    /** What the computer answers to [body] about its programs; what it refuses is said under them. */
-    suspend fun askApps(body: JSONObject): JSONObject? {
-        val answer = withContext(Dispatchers.IO) {
-            RustCore.audioControl(address, controlPort, body.toString())
-        }.getOrNull()?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return null
-        val worked = answer.optBoolean("ok", true)
-        appsError = if (worked) null else answer.optString("error").ifBlank { null }
-        return answer.takeIf { worked }
+    val refusedText = stringResource(R.string.audio_rejected)
+    val failedText = stringResource(R.string.audio_failed)
+
+    suspend fun askApps(body: JSONObject): AppAnswer = AppVolumes.answer(
+        withContext(Dispatchers.IO) { RustCore.audioControl(address, controlPort, body.toString()) },
+    )
+
+    /** Why a request about the programs came to nothing, to be said under them; null when it did not. */
+    fun whyNot(answer: AppAnswer): String? = when (answer) {
+        is AppAnswer.Told -> null
+        is AppAnswer.Refused -> answer.why ?: refusedText
+        is AppAnswer.Lost -> answer.why?.let { context.plainErrorText(it) } ?: failedText
     }
 
     suspend fun refreshApps() {
         if (!showApps || !appsKnown) return
         val read = appReads.incrementAndGet()
-        val answer = askApps(JSONObject().put("action", "apps")) ?: return
+        val answer = askApps(JSONObject().put("action", "apps"))
+        // Neither its programs nor its error, if a newer one was sent.
         if (read != appReads.get()) return
-        apps = AppVolumes.parse(answer)
-        appsKnown = apps != null
+        when (answer) {
+            is AppAnswer.Told -> {
+                appsError = null
+                apps = AppVolumes.parse(answer.body)
+                appsKnown = apps != null
+            }
+            is AppAnswer.Refused -> appsError = whyNot(answer)
+            // The next read is 2 s away; the card above says it too.
+            is AppAnswer.Lost -> Unit
+        }
     }
 
     fun changeApp(body: JSONObject, done: () -> Unit = {}) {
         appReads.incrementAndGet()
         scope.launch {
-            askApps(body)
-            // Why it was refused stays until the next read.
-            val refused = appsError
+            val why = whyNot(askApps(body))
             refreshApps()
-            if (refused != null) appsError = refused
+            // Why it was not done stays until the next read.
+            if (why != null) appsError = why
             done()
         }
     }
