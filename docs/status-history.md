@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A plan that cannot be removed is left alone for a while.** On a disk gone read-only the server read the plan again without end. It waits a quarter of a minute now, and still does not do what it cannot let go of. **Checked:** a test; from #702's review.
 - 2026-12-28: **A Cancel that comes too late says so.** The phone and the computer app said "cancelled" also when the computer had begun, or when the plan had just been changed for another. The computer now asks whether it may before it lets go of the plan, up to three seconds in which a Cancel still counts, and after that the answer is that it is too late. **Checked:** tests of both; from #702's review.
 - 2026-12-28: **A plan goes with the permission, at once and for good.** The power permission taken from a phone, or the phone unpaired, while the server was stopped, and given back before it started again, left the plan as it was. Whichever program saves the change drops the plan with it. **Checked:** a test of both; from #702's review.
 - 2026-12-28: **However short the sleep after the warning, the computer stays on.** Only one longer than ten seconds was noticed, by the time gone by. The computer's own clocks tell of any now: the one that goes on while it sleeps, and the one that does not. **Checked:** tests; compiled for Windows. **Not done:** a real sleep (checklist §317); from #702's review.

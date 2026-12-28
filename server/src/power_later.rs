@@ -29,6 +29,9 @@ const POWER_LATER: &str = "kdeconnect.pocketdesk.power_later";
 const FAR: u64 = 15;
 const NEAR: u64 = 1;
 
+/// How long to leave a plan that could not be removed. It is not done.
+const STUCK: Duration = Duration::from_secs(15);
+
 /// Told as a phone sets or cancels a plan, so [`run`] looks at once.
 static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
@@ -187,7 +190,7 @@ pub async fn run() {
                 "The planned {:?} is dropped: its phone may not",
                 plan.action
             );
-            let _ = power_later::cancel(&dir, Some(&plan.id));
+            let_go(&dir, &plan).await;
             continue;
         }
         let now = now_unix();
@@ -214,7 +217,7 @@ pub async fn run() {
                     "The planned {:?} is dropped: this computer slept through it",
                     plan.action
                 );
-                let _ = power_later::cancel(&dir, Some(&plan.id));
+                let_go(&dir, &plan).await;
                 continue;
             }
             Step::Act => {
@@ -225,7 +228,7 @@ pub async fn run() {
                         "The planned {:?} is dropped: this computer could show no warning",
                         plan.action
                     );
-                    let _ = power_later::cancel(&dir, Some(&plan.id));
+                    let_go(&dir, &plan).await;
                 }
                 continue;
             }
@@ -234,11 +237,25 @@ pub async fn run() {
     }
 }
 
+/// Remove `plan`; whether it was there. One that cannot be removed (a disk
+/// gone read-only) is left alone for a while, or [`run`] would find it again
+/// at once, without end.
+async fn let_go(dir: &Path, plan: &Plan) -> bool {
+    match power_later::cancel(dir, Some(&plan.id)) {
+        Ok(was) => was,
+        Err(e) => {
+            tracing::warn!("The planned {:?} could not be removed: {e}", plan.action);
+            tokio::time::sleep(STUCK).await;
+            false
+        }
+    }
+}
+
 /// Let go of `plan` to do it: a restart must not find it again. False when
 /// it was cancelled or replaced first, and is not to be done.
-fn begin(dir: &Path, plan: &Plan) -> bool {
+async fn begin(dir: &Path, plan: &Plan) -> bool {
     BEGUN.store(true, Ordering::SeqCst);
-    let begun = matches!(power_later::cancel(dir, Some(&plan.id)), Ok(true));
+    let begun = let_go(dir, plan).await;
     if !begun {
         BEGUN.store(false, Ordering::SeqCst);
     }
@@ -250,7 +267,7 @@ async fn carry_out(dir: &Path, plan: &Plan) {
     // Asked with the plan still there: that takes seconds at worst, and a
     // Cancel meanwhile counts.
     let may = power::may(plan.action).await;
-    if !begin(dir, plan) {
+    if !begin(dir, plan).await {
         return;
     }
     let done = match may {
@@ -455,17 +472,33 @@ mod tests {
         let plan = |action| power_later::set(&dir, action, 60, "phone", 1_000).unwrap();
         let first = plan(PowerAction::Sleep);
         assert_eq!(obey(&dir, Ask::Cancel, "phone").await, Ok(()));
-        assert!(!begin(&dir, &first), "cancelled in time: not done");
+        assert!(!begin(&dir, &first).await, "cancelled in time: not done");
         assert_eq!(obey(&dir, Ask::Cancel, "phone").await, Ok(()), "none");
         let replaced = plan(PowerAction::Sleep);
         let second = plan(PowerAction::Sleep);
-        assert!(!begin(&dir, &replaced), "not the one there now");
-        assert!(begin(&dir, &second));
+        assert!(!begin(&dir, &replaced).await, "not the one there now");
+        assert!(begin(&dir, &second).await);
         assert_eq!(
             obey(&dir, Ask::Cancel, "phone").await,
             Err(TOO_LATE.to_string())
         );
         BEGUN.store(false, Ordering::SeqCst);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_plan_that_cannot_be_removed_is_not_done_nor_tried_without_end() {
+        let dir = std::env::temp_dir().join(format!("pd-power-stuck-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join(pocketdesk_core::local::paths::POWER_LATER_FILE);
+        std::fs::create_dir_all(&dir).unwrap();
+        let plan = power_later::set(&dir, PowerAction::Sleep, 60, "phone", 1_000).unwrap();
+        // The lock cannot be taken: its folder is a file.
+        let gone = file.join("under");
+        let at = tokio::time::Instant::now();
+        assert!(!let_go(&gone, &plan).await);
+        assert_eq!(at.elapsed(), STUCK);
+        assert!(let_go(&dir, &plan).await);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
