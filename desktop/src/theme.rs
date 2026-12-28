@@ -192,6 +192,19 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         .inner
 }
 
+/// A [`card`] of a list, known by its own `key` there: as others come and go
+/// around it, a box in it keeps the cursor and a press ends on the button it
+/// began on. egui goes by the place in the list alone, so the rest of a reply
+/// went to the card that took it.
+pub fn card_of<R>(
+    ui: &mut egui::Ui,
+    key: impl std::hash::Hash + std::fmt::Debug,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let own = egui::UiBuilder::new().id(ui.id().with(key));
+    ui.scope_builder(own, |ui| card(ui, add)).inner
+}
+
 /// The app's dark look for what `ui` draws, whatever the theme: the bar over
 /// a screen's picture.
 pub fn dark(ui: &mut egui::Ui) {

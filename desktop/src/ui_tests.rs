@@ -1669,6 +1669,70 @@ fn a_notification_shows_its_app_s_icon() {
     assert!(app.query_by_label("Chat").is_some(), "the icon, named");
 }
 
+/// Draw until `label` shows, as the page reads its lists every few seconds.
+fn until(app: &mut Harness<'static, PocketdeskApp>, label: &str) {
+    for _ in 0..60 {
+        if app.query_by_label(label).is_some() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        app.run_steps(1);
+    }
+    panic!("{label} never came");
+}
+
+/// A notification that arrives above a reply being written leaves the cursor
+/// in it.
+#[test]
+fn a_reply_keeps_the_cursor_as_notifications_arrive() {
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    let note = |key: &str, at_unix: u64, said: &[&str]| {
+        let note = pocketdesk_core::local::phone_notes::PhoneNote {
+            device_id: PHONE.to_string(),
+            key: key.to_string(),
+            app: "Chat".to_string(),
+            title: format!("Ann {key}"),
+            text: "hi".to_string(),
+            at_unix,
+            actions: Vec::new(),
+            reply: true,
+            open: false,
+            messages: said
+                .iter()
+                .map(|text| pocketdesk_core::protocol::conversation::Message {
+                    from: "Ann".to_string(),
+                    text: text.to_string(),
+                    at_ms: 0,
+                    mine: false,
+                })
+                .collect(),
+        };
+        pocketdesk_core::local::phone_notes::keep(fixture.state(), note).expect("note");
+    };
+    note("first", 1, &["hi"]);
+    let mut app = fixture.open(Some(Tab::Notifications));
+    find(&app).focus();
+    app.run_steps(2);
+    app.event(egui::Event::Text("on my".into()));
+    app.run_steps(3);
+    // Another chat's, above it; then one more in its own chat.
+    note("second", 2, &[]);
+    until(&mut app, "Chat: Ann second");
+    app.event(egui::Event::Text(" way".into()));
+    app.run_steps(3);
+    note("first", 1, &["hi", "are you there?"]);
+    until(&mut app, "Ann: are you there?");
+    app.event(egui::Event::Text(" home".into()));
+    app.run_steps(3);
+    let texts: Vec<_> = app
+        .get_all_by_role(egui::accesskit::Role::TextInput)
+        .map(|box_| box_.value().unwrap_or_default())
+        .collect();
+    // Its chat went first as it said more; the cursor went with it.
+    assert_eq!(texts, ["on my way home", ""]);
+}
+
 /// L1: Clear on the Notifications page asks the phone to clear it.
 #[test]
 fn the_notifications_page_clears_on_the_phone() {
