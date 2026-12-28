@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A time of the clock is planned as it was picked.** On the phone, the next minute picked for tomorrow, or a late hour on the night the clocks go back, is a little over a day off; it was cut to a day and so set for another time. The computer takes up to 26 hours now. **Checked:** tests; from #702's review.
 - 2026-12-28: **"Stop camera" requests of an ended server go before any phone can connect.** They were dropped as the watcher first ran, which could be a moment after. **Checked:** tests; from #702's review.
 - 2026-12-28: **The warning's minute counts from when it is on the screen.** It counted from when it was asked for, so one slow to come up was shorter than the fifty seconds promised. **Checked:** a test; from #702's review.
 - 2026-12-28: **A cancelled plan takes its own warning with it, and no other.** The notification was closed by its number alone, which a notification server started again gives to another; and one cancelled in the moment its warning came stayed on the screen. **Checked:** tests, and in a throwaway Sway; compiled for Windows; from #702's review.

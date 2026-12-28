@@ -11,9 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use super::paths::POWER_LATER_FILE;
 
-/// The soonest and the latest a plan may be for, in seconds from now.
+/// The soonest and the latest a plan may be for, in seconds from now: the
+/// same time tomorrow, and an hour and a bit for the night the clocks go
+/// back.
 pub const SOONEST_SECS: u64 = 60;
-pub const LATEST_SECS: u64 = 24 * 60 * 60;
+pub const LATEST_SECS: u64 = 26 * 60 * 60;
 
 /// How long before it the computer warns.
 pub const WARN_SECS: u64 = 60;

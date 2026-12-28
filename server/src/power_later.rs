@@ -467,7 +467,7 @@ mod tests {
             json!({"action": "sleep"}),
             json!({"action": "explode", "in_secs": 1800}),
             json!({"action": "sleep", "in_secs": 59}),
-            json!({"action": "sleep", "in_secs": 86_401}),
+            json!({"action": "sleep", "in_secs": LATEST_SECS + 1}),
             json!({"action": "sleep", "in_secs": -5}),
             json!({"action": "sleep", "in_secs": "soon"}),
             json!("sleep"),

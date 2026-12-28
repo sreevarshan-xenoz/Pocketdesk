@@ -28,8 +28,8 @@ class PowerLaterTest {
         assertEquals("a second begun counts", 5_370, PowerLaterTime.until(now.plusNanos(1), 23, 30))
         assertEquals(9 * 3_600 - 30, PowerLaterTime.until(now, 7, 0))
         assertEquals(86_400 - 30, PowerLaterTime.until(now, 22, 0))
-        // Half a minute away is too soon to warn of: the next day's, as late as may be.
-        assertEquals(86_400, PowerLaterTime.until(now, 22, 1))
+        // Half a minute away is too soon to warn of: the next day's.
+        assertEquals(86_400 + 30, PowerLaterTime.until(now, 22, 1))
     }
 
     @Test
@@ -38,7 +38,7 @@ class PowerLaterTest {
         assertEquals(9 * 3_600, PowerLaterTime.until(at("2026-10-24T23:00:00"), 7, 0))
         // 29 March 2026: 2:00 becomes 3:00.
         assertEquals(7 * 3_600, PowerLaterTime.until(at("2026-03-28T23:00:00"), 7, 0))
-        // Nor more than the day the computer takes.
-        assertEquals(86_400, PowerLaterTime.until(at("2026-10-24T23:00:00"), 23, 0))
+        // At that very minute, the day after: an hour more than a day.
+        assertEquals(25 * 3_600, PowerLaterTime.until(at("2026-10-24T23:00:00"), 23, 0))
     }
 }

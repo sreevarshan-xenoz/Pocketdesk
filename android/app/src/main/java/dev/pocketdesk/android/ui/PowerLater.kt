@@ -46,8 +46,8 @@ object PowerLaterTime {
         val left = secs(now, today)
         if (left >= SOONEST_SECS) return left.toInt()
         val tomorrow = now.toLocalDate().plusDays(1).atTime(hour, minute).atZone(now.zone)
-        // The night the clocks go back is longer than the day a plan may be for.
-        return secs(now, tomorrow).coerceAtMost(LATEST_SECS).toInt()
+        // More than a day by a minute, or by the hour the clocks go back: the computer takes that.
+        return secs(now, tomorrow).toInt()
     }
 
     /** Whole seconds, the last one begun counted: a moment early would be the minute before. */
@@ -55,5 +55,4 @@ object PowerLaterTime {
         Duration.between(from, to).let { if (it.nano > 0) it.seconds + 1 else it.seconds }
 
     private const val SOONEST_SECS = 60L
-    private const val LATEST_SECS = 86_400L
 }
