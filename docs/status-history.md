@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The phone's terminal reads repeats without end as fast as other output** (audit of #693). A file of nothing but "repeat this 99999 times" became some 20 MB for the screen from each 16 KiB, on the link's own reader; one piece now repeats at most 16 screens full, and is given to the screen in parts. **Checked:** tests.
 - 2026-12-28: **A phone that may only look no longer presses a key by starting a session** (audit of #693). On GNOME and KDE without `/dev/uinput`, every session began with a move of nothing and a key that types nothing, so that the first tap is not lost; a view-only phone's did too, which woke a blanked screen. They are sent now once a device that may give input is in a session, before its first tap as before. **Checked:** tests. **Not done:** a GNOME or KDE desk again.
 - 2026-12-28: **A press of − or "Undo changes" holds while the number beside it is being typed** (audit of #687 to #693). The box took its own text back as it lost the pointer, so the first press did nothing, in all 13 number boxes of the computer app's Settings, and Undo left that one number changed. **Checked:** −, + and Undo pressed with a pointer in a test that failed before.
 - 2026-12-28: **The Bluetooth design says that its Linux half is on main** (#672), not that it waits. Its first run with a real radio is still owed. Words only.
