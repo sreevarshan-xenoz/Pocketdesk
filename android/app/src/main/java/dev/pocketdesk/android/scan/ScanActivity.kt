@@ -269,7 +269,9 @@ class ScanActivity : ComponentActivity() {
         val app = applicationContext
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date())
         lifecycleScope.launch {
-            val file = File(ScanFiles.folder(app), "Scan $name.pdf")
+            val file = runCatching { ScanFiles.fresh(ScanFiles.folder(app), "Scan $name") }.getOrElse {
+                return@launch notMade(it)
+            }
             try {
                 withContext(Dispatchers.Default) {
                     ScanRender.pdf(all, file) { done ->
@@ -295,11 +297,15 @@ class ScanActivity : ComponentActivity() {
             } catch (t: Throwable) {
                 ScanFiles.drop(file)
                 if (t is CancellationException) throw t
-                written = null
-                Log.w(TAG, "the scan was not made", t)
-                Toast.makeText(app, R.string.scan_not_made, Toast.LENGTH_LONG).show()
+                notMade(t)
             }
         }
+    }
+
+    private fun notMade(why: Throwable) {
+        written = null
+        Log.w(TAG, "the scan was not made", why)
+        Toast.makeText(applicationContext, R.string.scan_not_made, Toast.LENGTH_LONG).show()
     }
 
     companion object {

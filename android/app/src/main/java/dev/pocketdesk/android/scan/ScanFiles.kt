@@ -19,6 +19,16 @@ object ScanFiles {
 
     fun folder(context: Context) = File(context.filesDir, FOLDER).apply { mkdirs() }
 
+    /**
+     * A new, empty PDF in [folder] called [name], or "name (2)" and on: no
+     * two scans ever share one, not even two of the same second, of which
+     * the one given up would delete the other's.
+     */
+    fun fresh(folder: File, name: String): File =
+        generateSequence(1) { it + 1 }
+            .map { File(folder, if (it == 1) "$name$PDF" else "$name ($it)$PDF") }
+            .first { !note(it).exists() && it.createNewFile() }
+
     /** [pdf] of [pages] is about to be sent. */
     fun handOver(pdf: File, pages: List<ScanPage>) = note(pdf).writeText(ScanPage.write(pages))
 

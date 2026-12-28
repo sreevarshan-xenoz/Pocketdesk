@@ -86,6 +86,23 @@ class ScanTest {
     }
 
     @Test
+    fun twoScansOfOneSecondAreTwoFiles() {
+        val dir = java.nio.file.Files.createTempDirectory("scans").toFile()
+        try {
+            val first = ScanFiles.fresh(dir, "Scan 1")
+            val second = ScanFiles.fresh(dir, "Scan 1")
+            assertEquals(listOf("Scan 1.pdf", "Scan 1 (2).pdf"), listOf(first.name, second.name))
+            ScanFiles.drop(first)
+            assertTrue(second.isFile)
+            // One whose PDF is to be made again keeps its name for itself.
+            ScanFiles.handOver(first, emptyList())
+            assertEquals("Scan 1 (3).pdf", ScanFiles.fresh(dir, "Scan 1").name)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun aPlaceIsFoundInAPhotoWrittenOnItsSide() {
         // The top left as seen is the bottom left of a photo to be turned right.
         assertEquals(Spot(0f, 1f), ScanRender.asWritten(Spot(0f, 0f), 90))
