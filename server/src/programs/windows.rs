@@ -6,6 +6,9 @@ use std::time::Duration;
 use windows::Win32::Foundation::{
     CloseHandle, FILETIME, HANDLE, HWND, LPARAM, WAIT_OBJECT_0, WPARAM,
 };
+use windows::Win32::Security::{
+    GetLengthSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser,
+};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -15,8 +18,8 @@ use windows::Win32::System::ProcessStatus::{
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::SystemInformation::GetWindowsDirectoryW;
 use windows::Win32::System::Threading::{
-    GetProcessTimes, IsProcessCritical, OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    GetProcessTimes, IsProcessCritical, OpenProcess, OpenProcessToken, PROCESS_ACCESS_RIGHTS,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -75,6 +78,32 @@ impl Open {
             (false, _) => 0,
             (true, 0) => counters.WorkingSetSize as u64,
             (true, own) => own as u64,
+        }
+    }
+
+    /// The user it runs as: their security id's bytes.
+    fn user(&self) -> Option<Vec<u8>> {
+        let mut token = HANDLE::default();
+        // SAFETY: an open handle; the token is closed by `Open`.
+        unsafe { OpenProcessToken(self.0, TOKEN_QUERY, &mut token) }.ok()?;
+        let token = Open(token);
+        let mut size = 0;
+        // SAFETY: asked for the size alone.
+        let _ = unsafe { GetTokenInformation(token.0, TokenUser, None, 0, &mut size) };
+        if (size as usize) < size_of::<TOKEN_USER>() {
+            return None;
+        }
+        // Numbers of eight bytes, so that it lies as TOKEN_USER must.
+        let mut said = vec![0u64; (size as usize).div_ceil(8)];
+        let to = said.as_mut_ptr().cast();
+        // SAFETY: a buffer of at least the size it is told.
+        unsafe { GetTokenInformation(token.0, TokenUser, Some(to), size, &mut size) }.ok()?;
+        // SAFETY: filled with a TOKEN_USER above, whose id lies in the same
+        // buffer, as long as it says.
+        unsafe {
+            let id = (*said.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+            let length = GetLengthSid(id) as usize;
+            Some(std::slice::from_raw_parts(id.0.cast::<u8>(), length).to_vec())
         }
     }
 
@@ -171,15 +200,39 @@ fn may_end_windows_own(path: &str, folder: &str, has_window: bool) -> bool {
     !path.starts_with(folder) || (has_window && !path.starts_with(&format!("{folder}systemapps\\")))
 }
 
-/// The processes of this session that may be ended: not the desktop's, not
-/// Pocketdesk's nor what it runs for itself, and none that Windows needs or
-/// does not let this user end.
+/// `own` and what it was started by, up to the first: a terminal this server
+/// runs in would end it. A parent's number may be another's since, one that
+/// `started` later.
+fn line(own: u32, parents: &HashMap<u32, u32>, started: fn(u32) -> Option<u64>) -> HashSet<u32> {
+    let mut line = HashSet::from([own]);
+    let mut at = own;
+    while let Some(up) = parents.get(&at).copied()
+        && let (Some(before), Some(after)) = (started(up), started(at))
+        && before <= after
+        && line.insert(up)
+    {
+        at = up;
+    }
+    line
+}
+
+fn started(pid: u32) -> Option<u64> {
+    let open = Open::new(pid, PROCESS_QUERY_LIMITED_INFORMATION)?;
+    Some(open.times()?.0)
+}
+
+/// This user's processes of this session that may be ended: not the
+/// desktop's, not Pocketdesk's nor what it runs for itself, not what started
+/// it, and none that Windows needs or does not let this user end.
 pub(super) fn processes() -> Vec<Process> {
     let own = std::process::id();
-    let Some(session) = session_of(own) else {
+    let user = Open::new(own, PROCESS_QUERY_LIMITED_INFORMATION).and_then(|open| open.user());
+    let (Some(session), Some(user)) = (session_of(own), user) else {
         return Vec::new();
     };
     let all = snapshot();
+    let parents = all.iter().map(|(pid, parent, _)| (*pid, *parent)).collect();
+    let line = line(own, &parents, started);
     let ours: HashSet<u32> = all
         .iter()
         .filter(|(_, _, file)| file.to_lowercase().starts_with("pocketdesk"))
@@ -194,6 +247,7 @@ pub(super) fn processes() -> Vec<Process> {
             let name = &super::plain(file);
             *pid > 4
                 && !ours.contains(pid)
+                && !line.contains(pid)
                 && !(ours.contains(parent) && super::is_a_helper(name))
                 && !super::is_the_desktops(name)
                 && session_of(*pid) == Some(session)
@@ -203,7 +257,11 @@ pub(super) fn processes() -> Vec<Process> {
             let (started, cpu) = process.times()?;
             let path = process.path()?;
             let its = windows.get(&pid);
-            if process.critical() || !may_end_windows_own(&path, &folder, its.is_some()) {
+            // One that may do all could end other users' programs too.
+            if process.user().as_ref() != Some(&user)
+                || process.critical()
+                || !may_end_windows_own(&path, &folder, its.is_some())
+            {
                 return None;
             }
             Some(Process {
@@ -331,6 +389,36 @@ mod tests {
         assert!(!may("C:\\Windows\\System32\\spoolsv.exe", false));
         assert!(!may("C:\\Windows\\SystemApps\\Shell\\shell.exe", true));
         assert!(may("C:\\WindowsGames\\game.exe", false));
+    }
+
+    #[test]
+    fn what_started_this_server_is_no_program_to_end() {
+        let parents = HashMap::from([(9, 8), (8, 7), (7, 6), (6, 5)]);
+        // 6 was the number of another when 7 started.
+        let of = |pid: u32| {
+            let all = [(9, 90), (8, 80), (7, 70), (6, 75), (5, 1)];
+            all.into_iter().find(|(p, _)| *p == pid).map(|(_, at)| at)
+        };
+        assert_eq!(line(9, &parents, of), HashSet::from([9, 8, 7]));
+        assert_eq!(line(5, &parents, of), HashSet::from([5]));
+    }
+
+    #[test]
+    fn a_process_of_this_user_s_says_so() {
+        let of = |pid| {
+            Open::new(pid, PROCESS_QUERY_LIMITED_INFORMATION)
+                .unwrap()
+                .user()
+        };
+        let mut child = std::process::Command::new("cmd.exe")
+            .args(["/c", "ping -n 20 127.0.0.1 >nul"])
+            .spawn()
+            .unwrap();
+        let (mine, its) = (of(std::process::id()), of(child.id()));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(mine.as_ref().is_some_and(|id| id.len() >= 8));
+        assert_eq!(mine, its);
     }
 
     #[test]
