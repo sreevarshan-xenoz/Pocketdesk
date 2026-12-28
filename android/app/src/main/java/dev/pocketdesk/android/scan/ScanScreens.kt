@@ -207,6 +207,7 @@ fun ScanPages(
     computer: String,
     finding: Boolean,
     written: Int?,
+    returned: Boolean,
     onEdit: (Int) -> Unit,
     onTurn: (Int) -> Unit,
     onRemove: (Int) -> Unit,
@@ -251,7 +252,7 @@ fun ScanPages(
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
             Text(
-                stringResource(R.string.scan_goes_to, computer),
+                if (returned) stringResource(R.string.scan_returned, computer) else stringResource(R.string.scan_goes_to, computer),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),

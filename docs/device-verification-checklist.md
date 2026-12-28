@@ -4288,3 +4288,4 @@ Built 2026-12-28. "Scan paper" in a computer's menu on the phone. Finding, strai
 - [ ] Three pages, one turned and one removed: the PDF has the other two in order. (where: owner)
 - [ ] The phone turned while the page is looked for, and Back out of the camera app on the first page: nothing lost, nothing left open. (where: owner)
 - [ ] The computer away when Send is pressed: the usual transfer notification, and it goes on the retry. (where: owner)
+- [ ] The computer away for good after Send: "Scan paper" opened later shows the same pages, and Send puts them there. (where: owner)

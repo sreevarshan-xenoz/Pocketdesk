@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.service.TransferService
@@ -24,7 +25,9 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,6 +49,12 @@ class ScanActivity : ComponentActivity() {
 
     /** The new photo the page is being looked for in. */
     private var finding by mutableStateOf<File?>(null)
+
+    /** The pages are of a scan that never reached the computer. */
+    private var returned by mutableStateOf(false)
+
+    /** The PDF is the transfer service's, and the photos stay until it arrived. */
+    private var handed = false
 
     /** Pages written so far, while the PDF is made. */
     private var written by mutableStateOf<Int?>(null)
@@ -72,7 +81,9 @@ class ScanActivity : ComponentActivity() {
         if (address.isEmpty() || port <= 0) return finish()
         if (savedInstanceState != null) {
             taking = savedInstanceState.getString(KEY_TAKING)?.let(::File)
-            pages = ScanPage.read(savedInstanceState.getString(KEY_PAGES).orEmpty())
+            // Photos left for hours are gone.
+            pages = ScanPage.read(savedInstanceState.getString(KEY_PAGES).orEmpty()).filter { it.photo.isFile }
+            returned = savedInstanceState.getBoolean(KEY_RETURNED)
             ScanPage.read(savedInstanceState.getString(KEY_EDITING).orEmpty()).firstOrNull()?.let {
                 editing = savedInstanceState.getInt(KEY_EDITING_AT) to it
             }
@@ -100,6 +111,7 @@ class ScanActivity : ComponentActivity() {
                         computer = HostStore.shownName(this, address),
                         finding = finding != null,
                         written = written,
+                        returned = returned,
                         onEdit = { editing = it to pages[it] },
                         onTurn = { i -> pages = pages.mapIndexed { at, p -> if (at == i) p.copy(turns = (p.turns + 1) % 4) else p } },
                         onRemove = ::drop,
@@ -110,8 +122,16 @@ class ScanActivity : ComponentActivity() {
                 }
             }
         }
-        // Straight to the camera; not again when Android made this anew.
-        if (savedInstanceState == null) photo()
+        when {
+            // Android made this anew while the PDF was made: that one stopped.
+            savedInstanceState != null -> if (savedInstanceState.getBoolean(KEY_SENDING)) send()
+            else -> {
+                if (!TransferService.busy()) pages = ScanFiles.takeBack(ScanFiles.folder(this))
+                returned = pages.isNotEmpty()
+                // Else straight to the camera.
+                if (!returned) photo()
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -119,6 +139,8 @@ class ScanActivity : ComponentActivity() {
         outState.putString(KEY_TAKING, taking?.path)
         outState.putString(KEY_FINDING, finding?.path)
         outState.putString(KEY_PAGES, ScanPage.write(pages))
+        outState.putBoolean(KEY_RETURNED, returned)
+        outState.putBoolean(KEY_SENDING, written != null)
         editing?.let { (at, page) ->
             outState.putInt(KEY_EDITING_AT, at)
             outState.putString(KEY_EDITING, ScanPage.write(listOf(page)))
@@ -127,7 +149,7 @@ class ScanActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing && written == null) (pages.map { it.photo } + listOfNotNull(editing?.second?.photo, finding)).forEach { it.delete() }
+        if (isFinishing && !handed && written == null) (pages.map { it.photo } + listOfNotNull(editing?.second?.photo, finding)).forEach { it.delete() }
     }
 
     private fun photo() {
@@ -142,12 +164,8 @@ class ScanActivity : ComponentActivity() {
 
     private fun launchCamera() {
         val now = System.currentTimeMillis()
-        val dir = folder(this)
-        dir.listFiles()?.let { files ->
-            val mine = (pages.map { it.photo } + listOfNotNull(editing?.second?.photo)).toSet()
-            val old = ScanPage.stale((files.toSet() - mine).map { it.name to it.lastModified() }, now)
-            files.filter { it.name in old }.forEach { it.delete() }
-        }
+        val dir = ScanFiles.folder(this)
+        ScanFiles.sweep(dir, (pages.map { it.photo } + listOfNotNull(editing?.second?.photo)).toSet(), now)
         val file = File(dir, "photo-$now.jpg")
         taking = file
         runCatching { take.launch(FileProvider.getUriForFile(this, ClipboardImages.authority(this), file)) }.onFailure {
@@ -205,23 +223,32 @@ class ScanActivity : ComponentActivity() {
         val app = applicationContext
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date())
         lifecycleScope.launch {
-            val made = withContext(Dispatchers.Default) {
-                runCatching {
-                    val file = File(folder(app), "Scan $name.pdf")
-                    runCatching { ScanRender.pdf(all, file) { done -> runOnUiThread { written = done } } }
-                        .onFailure { file.delete() }
-                        .getOrThrow()
+            val file = File(ScanFiles.folder(app), "Scan $name.pdf")
+            try {
+                withContext(Dispatchers.Default) {
+                    ScanRender.pdf(all, file) { done ->
+                        ensureActive()
+                        runOnUiThread { written = done }
+                    }
+                }
+                // Android lets only an app in front begin a transfer: one
+                // left meanwhile sends as soon as it is back.
+                lifecycle.withStarted {
+                    ScanFiles.handOver(file, all)
                     TransferService.start(
                         app,
                         address,
                         port,
                         listOf(FileProvider.getUriForFile(app, ClipboardImages.authority(app), file)),
                     )
+                    handed = true
                 }
-            }
-            written = null
-            made.onSuccess { finish() }.onFailure {
-                Log.w(TAG, "the scan was not made", it)
+                finish()
+            } catch (t: Throwable) {
+                ScanFiles.drop(file)
+                if (t is CancellationException) throw t
+                written = null
+                Log.w(TAG, "the scan was not made", t)
                 Toast.makeText(app, R.string.scan_not_made, Toast.LENGTH_LONG).show()
             }
         }
@@ -236,11 +263,11 @@ class ScanActivity : ComponentActivity() {
         private const val KEY_PAGES = "pages"
         private const val KEY_EDITING = "editing"
         private const val KEY_EDITING_AT = "editing_at"
+        private const val KEY_RETURNED = "returned"
+        private const val KEY_SENDING = "sending"
 
         /** The long side of the photo as shown and looked at. */
         const val PREVIEW = 1600
-
-        private fun folder(context: Context) = File(context.cacheDir, "scans").apply { mkdirs() }
 
         fun intent(context: Context, address: String, port: Int): Intent =
             Intent(context, ScanActivity::class.java).putExtra(EXTRA_ADDRESS, address).putExtra(EXTRA_PORT, port)

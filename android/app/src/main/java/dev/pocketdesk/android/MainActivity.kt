@@ -1,5 +1,7 @@
 package dev.pocketdesk.android
 
+import androidx.lifecycle.lifecycleScope
+import dev.pocketdesk.android.scan.ScanFiles
 import dev.pocketdesk.android.ui.plainErrorText
 
 import android.Manifest
@@ -51,6 +53,8 @@ import dev.pocketdesk.android.ui.Navigation
 import dev.pocketdesk.android.ui.Route
 import dev.pocketdesk.android.ui.SettingsScreen
 import dev.pocketdesk.android.ui.theme.PocketdeskTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -363,6 +367,8 @@ class MainActivity : ComponentActivity() {
             takeShortcut(intent)
             takeBluetoothSetting(intent)
             dev.pocketdesk.android.shortcuts.Shortcuts.refresh(this)
+            // Photos of paper left by a scan that was swiped away.
+            lifecycleScope.launch(Dispatchers.IO) { ScanFiles.sweep(ScanFiles.folder(applicationContext)) }
         } else {
             pairLink.value = savedInstanceState.getString(STATE_PAIR_LINK)
             pairLinkScanned.value = savedInstanceState.getBoolean(STATE_PAIR_SCANNED)

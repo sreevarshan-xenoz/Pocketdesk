@@ -31,8 +31,45 @@ class ScanTest {
     fun oldPhotosGoAndTodaysScansStay() {
         val hour = 3_600_000L
         val files = listOf("photo-1.jpg" to 0L, "photo-2.jpg" to 9 * hour, "Scan 1.pdf" to 0L)
-        assertEquals(listOf("photo-1.jpg"), ScanPage.stale(files, 10 * hour))
-        assertEquals(listOf("photo-1.jpg", "photo-2.jpg", "Scan 1.pdf"), ScanPage.stale(files, 72 * hour))
+        assertEquals(listOf("photo-1.jpg"), ScanFiles.stale(files, 10 * hour))
+        assertEquals(listOf("photo-1.jpg", "photo-2.jpg", "Scan 1.pdf"), ScanFiles.stale(files, 72 * hour))
+    }
+
+    @Test
+    fun aScanThatNeverArrivedComesBackAndOneThatDidLeavesNothing() {
+        val dir = java.nio.file.Files.createTempDirectory("scans").toFile()
+        try {
+            val now = 1_000_000_000_000L
+            val hour = 3_600_000L
+            fun file(name: String, hoursAgo: Long) = File(dir, name).apply {
+                writeText("x")
+                setLastModified(now - hoursAgo * hour)
+            }
+            val page = ScanPage(file("photo-1.jpg", 20), Quad.WHOLE, turns = 1)
+            file("photo-2.jpg", 20)
+            val mine = file("photo-3.jpg", 20)
+            val pdf = file("Scan 1.pdf", 20)
+            ScanFiles.handOver(pdf, listOf(page))
+            File(dir, "Scan 1.pages").setLastModified(now - 20 * hour)
+
+            ScanFiles.sweep(dir, setOf(mine), now)
+            assertEquals(setOf("photo-1.jpg", "photo-3.jpg", "Scan 1.pages", "Scan 1.pdf"), dir.list()!!.toSet())
+
+            assertEquals(listOf(page), ScanFiles.takeBack(dir))
+            assertEquals("made again when sent", setOf("photo-1.jpg", "photo-3.jpg"), dir.list()!!.toSet())
+            assertEquals(emptyList<ScanPage>(), ScanFiles.takeBack(dir))
+
+            ScanFiles.handOver(pdf, listOf(page))
+            ScanFiles.arrived(pdf)
+            assertEquals(setOf("photo-3.jpg"), dir.list()!!.toSet())
+
+            ScanFiles.handOver(pdf, listOf(page))
+            assertEquals("its photo is gone", emptyList<ScanPage>(), ScanFiles.takeBack(dir))
+            ScanFiles.sweep(dir, nowMs = now + 72 * hour)
+            assertEquals(emptySet<String>(), dir.list()!!.toSet())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test
