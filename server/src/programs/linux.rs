@@ -121,7 +121,10 @@ fn seen(pid: u32) -> Option<Seen> {
             pid,
             parent: stat.parent,
             started: stat.started,
-            runs: runs(exe, &arguments) + &flatpak(&dir, exe),
+            runs: placed(runs(exe, &arguments), || {
+                let folder = std::fs::read_link(format!("{dir}/cwd")).ok()?;
+                Some(folder.to_string_lossy().into_owned())
+            }) + &flatpak(&dir, exe),
             cpu: Duration::from_millis(stat.ticks.saturating_mul(1_000) / ticks),
             memory: pages * page,
             stuck: false,
@@ -236,6 +239,24 @@ fn runs(exe: &str, arguments: &[String]) -> String {
         String::new()
     } else {
         exe.to_string()
+    }
+}
+
+/// `runs` with its script by its whole path, from the `folder` it is run in:
+/// the `main.py` of two folders are two programs.
+fn placed(runs: String, folder: impl Fn() -> Option<String>) -> String {
+    match runs.split_once('\0') {
+        // A line of commands, a path already whole, or Windows' own.
+        Some((_, script)) if script.starts_with(['\0', '/']) || script.contains('\\') => runs,
+        Some((exe, script)) => match folder() {
+            Some(folder) if script == "." => format!("{exe}\0{folder}"),
+            Some(folder) => {
+                let script = script.trim_start_matches("./");
+                format!("{exe}\0{}/{script}", folder.trim_end_matches('/'))
+            }
+            None => runs,
+        },
+        None => runs,
     }
 }
 
@@ -401,6 +422,29 @@ mod tests {
         let mut seen = one(pid, parent, 7, exe);
         seen.process.runs = format!("{exe}\0{script}");
         seen
+    }
+
+    #[test]
+    fn one_script_name_in_two_folders_is_two_programs() {
+        let of = |runs: &str, folder: &str| placed(runs.into(), || Some(folder.into()));
+        let (one, two) = (of("/py\0main.py", "/a"), of("/py\0./main.py", "/b/"));
+        assert_eq!(
+            (one.as_str(), two.as_str()),
+            ("/py\0/a/main.py", "/py\0/b/main.py")
+        );
+        assert_eq!(
+            of("/electron\0.", "/home/me/app"),
+            "/electron\0/home/me/app"
+        );
+        for whole in [
+            "/vlc",
+            "/py\0/a/main.py",
+            "/py\0\0print()",
+            "/wine\0C:\\a.exe",
+        ] {
+            assert_eq!(of(whole, "/b"), whole);
+        }
+        assert_eq!(placed("/py\0main.py".into(), || None), "/py\0main.py");
     }
 
     #[test]

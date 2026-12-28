@@ -210,7 +210,7 @@ pub(super) fn processes() -> Vec<Process> {
                 pid,
                 parent,
                 started,
-                runs: path,
+                runs: runs(path, pid),
                 cpu: Duration::from_nanos(cpu.saturating_mul(100)),
                 memory: process.memory(),
                 stuck: its.is_some_and(|(_, stuck)| *stuck),
@@ -218,23 +218,71 @@ pub(super) fn processes() -> Vec<Process> {
         })
         .collect();
     // One whose program may not be ended may not either.
-    let mut may = super::joined(may, |child, _| is_the_web_view(child));
+    let mut may = super::joined(may, serves);
     may.retain(|p| !is_the_web_view(p));
     may
 }
 
-/// Edge's engine, which many programs show their pages with.
-fn is_the_web_view(process: &Process) -> bool {
-    let file = process.runs.rsplit('\\').next();
-    file.is_some_and(|file| file.eq_ignore_ascii_case("msedgewebview2.exe"))
+/// What a process of the program at `path` runs: for what runs others
+/// (Python, Java) that very process, since what it runs is not told.
+fn runs(path: String, pid: u32) -> String {
+    const RUNNERS: &[&str] = &[
+        "cscript",
+        "electron",
+        "java",
+        "javaw",
+        "node",
+        "perl",
+        "powershell",
+        "pwsh",
+        "py",
+        "python",
+        "pythonw",
+        "pyw",
+        "ruby",
+        "rubyw",
+        "wscript",
+    ];
+    if RUNNERS.contains(&super::plain(file_of(&path)).as_str()) {
+        format!("{path}\0{pid}")
+    } else {
+        path
+    }
 }
 
-/// What to call the program at `path`: what its file says it is, or its
-/// file's name.
-pub(super) fn name(path: &str) -> String {
-    crate::platform::app_volume_windows::name_of(path)
+/// The path in what [`runs`] says, and its file's name.
+fn path_of(runs: &str) -> &str {
+    runs.split('\0').next().unwrap_or(runs)
+}
+
+fn file_of(runs: &str) -> &str {
+    let path = path_of(runs);
+    path.rsplit('\\').next().unwrap_or(path)
+}
+
+/// Whether `child` is more of its parent: Edge's engine, or one more of what
+/// runs others (a virtual environment's Python starts the real one).
+fn serves(child: &Process, parent: &Process) -> bool {
+    let more = child.runs.contains('\0') && parent.runs.contains('\0');
+    is_the_web_view(child)
+        || (more && file_of(&child.runs).eq_ignore_ascii_case(file_of(&parent.runs)))
+}
+
+/// Edge's engine, which many programs show their pages with.
+fn is_the_web_view(process: &Process) -> bool {
+    file_of(&process.runs).eq_ignore_ascii_case("msedgewebview2.exe")
+}
+
+/// What to call the program that `runs`: what its file says it is, or its
+/// file's name; with the number of one that runs others, to tell it by.
+pub(super) fn name(runs: &str) -> String {
+    let name = crate::platform::app_volume_windows::name_of(path_of(runs))
         .and_then(|name| crate::audio_control::shown(&name))
-        .unwrap_or_else(|| "A program".to_string())
+        .unwrap_or_else(|| "A program".to_string());
+    match runs.split_once('\0') {
+        Some((_, pid)) => format!("{name} ({pid})"),
+        None => name,
+    }
 }
 
 /// `process`, open with `rights`, if its number is still its own.
@@ -286,12 +334,40 @@ mod tests {
     }
 
     #[test]
+    fn what_runs_others_is_one_program_for_each_tree() {
+        let of = |pid, parent, path: &str| Process {
+            pid,
+            parent,
+            started: 1,
+            runs: runs(path.into(), pid),
+            cpu: Duration::ZERO,
+            memory: 0,
+            stuck: false,
+        };
+        let (venv, python) = ("C:\\me\\Scripts\\python.exe", "C:\\Python\\Python.exe");
+        let all = vec![
+            of(10, 1, venv),
+            of(11, 10, python),
+            of(20, 1, python),
+            of(30, 20, "C:\\me\\tool.exe"),
+            of(31, 20, "C:\\Edge\\msedgewebview2.exe"),
+        ];
+        let runs: Vec<String> = super::super::joined(all, serves)
+            .into_iter()
+            .map(|p| p.runs)
+            .collect();
+        let (first, second) = (format!("{venv}\0{}", 10), format!("{python}\0{}", 20));
+        let tool = "C:\\me\\tool.exe";
+        assert_eq!(runs, [&first, &first, &second, tool, &second]);
+    }
+
+    #[test]
     fn neither_this_test_nor_the_desktop_is_listed() {
         let own = std::process::id();
         for process in processes() {
             assert_ne!(process.pid, own);
-            let file = process.runs.rsplit('\\').next().unwrap().to_lowercase();
-            assert!(!is_the_desktops(&super::super::plain(&file)), "{file}");
+            let file = file_of(&process.runs);
+            assert!(!is_the_desktops(&super::super::plain(file)), "{file}");
         }
     }
 

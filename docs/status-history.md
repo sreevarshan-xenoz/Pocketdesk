@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Two Python programs are two in the programs' list.** On Windows every process of one Python, Java or PowerShell was one row, so forcing one job ended them all; each is its own now, told apart by its number. On Linux a script counts with its folder, so two `main.py` are two. **Checked:** tests, the Windows one under Wine; from an audit of #703.
 - 2026-12-28: **"Force it" ends only what stayed open.** A program closed at the computer and opened again before the phone forced it was ended with work never asked about. The computer keeps which processes stayed open, and asks a new one first. **Checked:** a test with programs of its own; from an audit of #703.
 - 2026-12-28: **A phone cannot end the screen lock.** On X11 the end of a lock unlocks the computer, and "End a stuck program" left out only the locks it had a name for. It leaves out whatever is called a lock or screen saver now, and the desktops of Pantheon, Phosh, Deepin and others. **Checked:** a test; from an audit of #703.
 - 2026-12-28: **The tests of "End a stuck program" run on Ubuntu 26.04.** They ended a renamed copy of `sleep`, which there is one program with many names and quits at one it does not know. It is a copy of the shell now. **Checked:** with that `coreutils` here, and the tests.

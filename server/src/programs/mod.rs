@@ -2,7 +2,7 @@
 //! programs use the most of this computer and ends one
 //! (`kdeconnect.pocketdesk.programs`), while the owner's `end_programs`
 //! setting is on (off by default). A program is all the processes of one
-//! executable; only the user's own are listed, and never Pocketdesk's or
+//! executable, or for what runs others (Python, Java) of one of those; only the user's own are listed, and never Pocketdesk's or
 //! the desktop's. It is asked to close first, and is only forced when the
 //! phone asks again.
 //!
@@ -44,7 +44,7 @@ struct Process {
     /// When it started, in the system's own units: with `pid`, which it is.
     started: u64,
     /// What it runs: the executable's path, and for what runs others
-    /// (Python, Wine) the program run.
+    /// (Python, Wine) the program run, or which process it is.
     runs: String,
     /// The CPU time it has had.
     cpu: Duration,
