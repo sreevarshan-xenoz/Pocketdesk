@@ -338,6 +338,13 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Paper to the computer as a PDF, from its card's menu. -->
+        <activity
+            android:name=".scan.ScanActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/scan_title" />
+
         <!-- F6 part 2: opened by a tap on the computer's camera ask; starts the
              camera in the cast service, with its notification, and closes. -->
         <activity

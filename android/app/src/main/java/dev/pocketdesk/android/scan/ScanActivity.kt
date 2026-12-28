@@ -1,0 +1,253 @@
+package dev.pocketdesk.android.scan
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
+import dev.pocketdesk.android.HostStore
+import dev.pocketdesk.android.R
+import dev.pocketdesk.android.service.TransferService
+import dev.pocketdesk.android.ui.ClipboardImages
+import dev.pocketdesk.android.ui.theme.PocketdeskTheme
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Paper to the computer as a PDF: the phone's camera app takes each page,
+ * the page is found and straightened here, and all of them go as one file.
+ * Nothing leaves the phone but that file, to the computer it was opened for.
+ */
+class ScanActivity : ComponentActivity() {
+    private var address = ""
+    private var port = 0
+
+    /** The photo the camera app is taking. */
+    private var taking: File? = null
+    private var pages by mutableStateOf<List<ScanPage>>(emptyList())
+
+    /** The page whose corners are shown; [pages]' size for one just taken. */
+    private var editing by mutableStateOf<Pair<Int, ScanPage>?>(null)
+
+    /** The new photo the page is being looked for in. */
+    private var finding by mutableStateOf<File?>(null)
+
+    /** Pages written so far, while the PDF is made. */
+    private var written by mutableStateOf<Int?>(null)
+
+    private val take = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val photo = taking
+        taking = null
+        if (taken && photo != null) {
+            look(photo)
+        } else {
+            photo?.delete()
+            if (pages.isEmpty() && editing == null) finish()
+        }
+    }
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera() else gone(R.string.camera_denied)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        address = intent.getStringExtra(EXTRA_ADDRESS).orEmpty()
+        port = intent.getIntExtra(EXTRA_PORT, 0)
+        if (address.isEmpty() || port <= 0) return finish()
+        if (savedInstanceState != null) {
+            taking = savedInstanceState.getString(KEY_TAKING)?.let(::File)
+            pages = ScanPage.read(savedInstanceState.getString(KEY_PAGES).orEmpty())
+            ScanPage.read(savedInstanceState.getString(KEY_EDITING).orEmpty()).firstOrNull()?.let {
+                editing = savedInstanceState.getInt(KEY_EDITING_AT) to it
+            }
+        }
+        savedInstanceState?.getString(KEY_FINDING)?.let { look(File(it)) }
+        setContent {
+            PocketdeskTheme(alwaysDark = editing != null) {
+                val shown = editing
+                if (shown != null) {
+                    ScanCorners(
+                        page = shown.second,
+                        onChange = { editing = shown.first to it },
+                        onAgain = {
+                            editing = null
+                            shown.second.photo.delete()
+                            drop(shown.first)
+                            photo()
+                        },
+                        onKeep = { keep(shown.first, shown.second) },
+                        onBack = { leaveCorners(shown.first, shown.second) },
+                    )
+                } else {
+                    ScanPages(
+                        pages = pages,
+                        computer = HostStore.shownName(this, address),
+                        finding = finding != null,
+                        written = written,
+                        onEdit = { editing = it to pages[it] },
+                        onTurn = { i -> pages = pages.mapIndexed { at, p -> if (at == i) p.copy(turns = (p.turns + 1) % 4) else p } },
+                        onRemove = ::drop,
+                        onAdd = ::photo,
+                        onSend = ::send,
+                        onBack = ::finish,
+                    )
+                }
+            }
+        }
+        // Straight to the camera; not again when Android made this anew.
+        if (savedInstanceState == null) photo()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_TAKING, taking?.path)
+        outState.putString(KEY_FINDING, finding?.path)
+        outState.putString(KEY_PAGES, ScanPage.write(pages))
+        editing?.let { (at, page) ->
+            outState.putInt(KEY_EDITING_AT, at)
+            outState.putString(KEY_EDITING, ScanPage.write(listOf(page)))
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing && written == null) (pages.map { it.photo } + listOfNotNull(editing?.second?.photo, finding)).forEach { it.delete() }
+    }
+
+    private fun photo() {
+        // The app holds the camera permission (its QR scanner), so Android
+        // asks it to be granted before another app's camera may be used.
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCamera()
+        } else {
+            askCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchCamera() {
+        val now = System.currentTimeMillis()
+        val dir = folder(this)
+        dir.listFiles()?.let { files ->
+            val mine = (pages.map { it.photo } + listOfNotNull(editing?.second?.photo)).toSet()
+            val old = ScanPage.stale((files.toSet() - mine).map { it.name to it.lastModified() }, now)
+            files.filter { it.name in old }.forEach { it.delete() }
+        }
+        val file = File(dir, "photo-$now.jpg")
+        taking = file
+        runCatching { take.launch(FileProvider.getUriForFile(this, ClipboardImages.authority(this), file)) }.onFailure {
+            Log.w(TAG, "no camera app", it)
+            taking = null
+            gone(R.string.camera_none)
+        }
+    }
+
+    /** Say [why], and close when there is nothing to come back to. */
+    private fun gone(why: Int) {
+        Toast.makeText(this, why, Toast.LENGTH_LONG).show()
+        if (pages.isEmpty() && editing == null) finish()
+    }
+
+    private fun look(photo: File) {
+        finding = photo
+        lifecycleScope.launch {
+            val quad = withContext(Dispatchers.Default) {
+                runCatching { ScanRender.find(ScanRender.preview(photo, PREVIEW)) }
+                    .onFailure { Log.w(TAG, "the photo could not be looked at", it) }
+            }
+            finding = null
+            if (quad.isFailure) {
+                photo.delete()
+                gone(R.string.scan_bad_photo)
+            } else {
+                editing = pages.size to ScanPage(photo, quad.getOrNull() ?: Quad.WHOLE)
+            }
+        }
+    }
+
+    private fun keep(at: Int, page: ScanPage) {
+        pages = if (at < pages.size) pages.mapIndexed { i, p -> if (i == at) page else p } else pages + page
+        editing = null
+    }
+
+    private fun drop(at: Int) {
+        pages.getOrNull(at)?.photo?.delete()
+        pages = pages.filterIndexed { i, _ -> i != at }
+    }
+
+    /** Back from the corners: a new page goes, one there before stays as it was. */
+    private fun leaveCorners(at: Int, page: ScanPage) {
+        editing = null
+        if (at < pages.size) return
+        page.photo.delete()
+        if (pages.isEmpty()) finish()
+    }
+
+    private fun send() {
+        if (written != null || pages.isEmpty()) return
+        written = 0
+        val all = pages
+        val app = applicationContext
+        val name = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.ROOT).format(Date())
+        lifecycleScope.launch {
+            val made = withContext(Dispatchers.Default) {
+                runCatching {
+                    val file = File(folder(app), "Scan $name.pdf")
+                    runCatching { ScanRender.pdf(all, file) { done -> runOnUiThread { written = done } } }
+                        .onFailure { file.delete() }
+                        .getOrThrow()
+                    TransferService.start(
+                        app,
+                        address,
+                        port,
+                        listOf(FileProvider.getUriForFile(app, ClipboardImages.authority(app), file)),
+                    )
+                }
+            }
+            written = null
+            made.onSuccess { finish() }.onFailure {
+                Log.w(TAG, "the scan was not made", it)
+                Toast.makeText(app, R.string.scan_not_made, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "Pocketdesk"
+        private const val EXTRA_ADDRESS = "address"
+        private const val EXTRA_PORT = "port"
+        private const val KEY_TAKING = "taking"
+        private const val KEY_FINDING = "finding"
+        private const val KEY_PAGES = "pages"
+        private const val KEY_EDITING = "editing"
+        private const val KEY_EDITING_AT = "editing_at"
+
+        /** The long side of the photo as shown and looked at. */
+        const val PREVIEW = 1600
+
+        private fun folder(context: Context) = File(context.cacheDir, "scans").apply { mkdirs() }
+
+        fun intent(context: Context, address: String, port: Int): Intent =
+            Intent(context, ScanActivity::class.java).putExtra(EXTRA_ADDRESS, address).putExtra(EXTRA_PORT, port)
+
+        /** Whether this phone can: it has a camera, and the owner left it on. */
+        fun offered(context: Context): Boolean =
+            dev.pocketdesk.android.Prefs.scanPaper(context) &&
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+}

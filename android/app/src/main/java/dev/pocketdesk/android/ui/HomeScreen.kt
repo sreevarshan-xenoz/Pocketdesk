@@ -74,6 +74,7 @@ import dev.pocketdesk.android.ComputerName
 import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.PeerVersion
 import dev.pocketdesk.android.R
+import dev.pocketdesk.android.scan.ScanActivity
 import dev.pocketdesk.android.ui.theme.Space
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.discovery.FoundComputer
@@ -638,6 +639,7 @@ fun HomeScreen(
                         onSound = { onSound(host) },
                         onCast = { onCast(host) },
                         onCamera = { onCamera(host) },
+                        onScan = { context.startActivity(ScanActivity.intent(context, host.address, host.controlPort)) },
                         onPhoneSound = { onPhoneSound(host) },
                         onConnect = {
                             if (!Prefs.offerWake(context)) {
@@ -1128,6 +1130,7 @@ private fun HostCard(
     onSound: () -> Unit,
     onCast: () -> Unit,
     onCamera: () -> Unit,
+    onScan: () -> Unit,
     onPhoneSound: () -> Unit,
     onWake: () -> Unit,
     onWakeSettings: () -> Unit,
@@ -1199,6 +1202,7 @@ private fun HostCard(
                             peek = Prefs.peek(context),
                             phoneSound = dev.pocketdesk.android.cast.CastSoundRule.offeredAlone(android.os.Build.VERSION.SDK_INT),
                             hasWake = hasWake,
+                            scan = ScanActivity.offered(context),
                         )
                         fun run(action: CardMenu.Action) {
                             menu = false
@@ -1211,6 +1215,7 @@ private fun HostCard(
                                 CardMenu.Action.COMMAND -> onCommand()
                                 CardMenu.Action.CAST -> onCast()
                                 CardMenu.Action.CAMERA -> onCamera()
+                                CardMenu.Action.SCAN -> onScan()
                                 CardMenu.Action.PHONE_SOUND -> onPhoneSound()
                                 CardMenu.Action.EARLIER_COPY -> onHistory()
                                 CardMenu.Action.CHECK -> onCheck()
@@ -1422,6 +1427,7 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.COMMAND -> R.string.command_menu
     CardMenu.Action.CAST -> R.string.cast_button
     CardMenu.Action.CAMERA -> R.string.card_show_camera
+    CardMenu.Action.SCAN -> R.string.card_scan
     CardMenu.Action.PHONE_SOUND -> R.string.card_phone_sound
     CardMenu.Action.EARLIER_COPY -> R.string.card_send_earlier_copy
     CardMenu.Action.CHECK -> R.string.doctor_title
@@ -1441,6 +1447,7 @@ private fun cardMenuIcon(action: CardMenu.Action): LlGlyph = when (action) {
     CardMenu.Action.COMMAND -> LlIcons.Terminal
     CardMenu.Action.CAST -> LlIcons.Phone
     CardMenu.Action.CAMERA -> LlIcons.Camera
+    CardMenu.Action.SCAN -> LlIcons.File
     CardMenu.Action.PHONE_SOUND -> LlIcons.Music
     CardMenu.Action.EARLIER_COPY -> LlIcons.Clipboard
     CardMenu.Action.CHECK -> LlIcons.Wifi

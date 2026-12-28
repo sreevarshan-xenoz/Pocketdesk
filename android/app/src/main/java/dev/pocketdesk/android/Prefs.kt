@@ -27,6 +27,7 @@ object Prefs {
     private const val KEY_VOLUME_KEYS = "volume_keys"
     private const val KEY_APP_VOLUMES = "app_volumes"
     private const val KEY_VOICE_TYPING = "voice_typing"
+    private const val KEY_SCAN_PAPER = "scan_paper"
     private const val KEY_VOICE_TYPING_SERVICE = "voice_typing_service"
     private const val KEY_KEEP_FILE_DATES = "keep_file_dates"
     private const val KEY_DOWNLOAD_TREE = "download_tree"
@@ -862,6 +863,15 @@ object Prefs {
 
     fun setVoiceTypingService(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_VOICE_TYPING_SERVICE, enabled) }
+        bump()
+    }
+
+    /** "Scan paper" in a computer's menu. On by default. */
+    fun scanPaper(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_SCAN_PAPER, true)
+
+    fun setScanPaper(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_SCAN_PAPER, enabled) }
         bump()
     }
 

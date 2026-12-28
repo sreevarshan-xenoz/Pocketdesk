@@ -315,6 +315,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             }
 
             SettingsGroup(SettingsTopic.FILES, open) {
+                SettingSwitch(
+                    stringResource(R.string.settings_scan_paper),
+                    stringResource(R.string.settings_scan_paper_summary),
+                    Prefs.scanPaper(context),
+                    { Prefs.setScanPaper(context, it) },
+                )
                 // F3: a photo the computer asks for; the listener keeps its link.
                 val cameraNeedsAccess = Prefs.cameraAsks(context) &&
                     !dev.pocketdesk.android.notify.PhoneNotificationPrefs.accessGranted(context)

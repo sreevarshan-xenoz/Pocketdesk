@@ -1,0 +1,122 @@
+package dev.pocketdesk.android.scan
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScanTest {
+    @Test
+    fun aCornerStaysInThePhotoAndNeverFoldsThePage() {
+        val whole = Quad.WHOLE
+        assertEquals(Spot(0f, 1f), whole.moved(3, Spot(-2f, 9f)).corners[3])
+        assertEquals("over the far corner", whole, whole.moved(0, Spot(0.99f, 0.99f)))
+        assertTrue(whole.convex())
+    }
+
+    @Test
+    fun pagesComeBackAfterTheCameraAppWasInFront() {
+        val pages = listOf(
+            ScanPage(File("/cache/scans/photo-1.jpg"), Quad.WHOLE, turns = 3, clean = false),
+            ScanPage(File("/cache/scans/a photo|2.jpg"), Quad.WHOLE.moved(0, Spot(0.2f, 0.123f))),
+        )
+        assertEquals(pages, ScanPage.read(ScanPage.write(pages)))
+        assertEquals(emptyList<ScanPage>(), ScanPage.read(ScanPage.write(emptyList())))
+        assertEquals("one that is no page", listOf(pages[0]), ScanPage.read(ScanPage.write(pages.take(1)) + "\nnonsense"))
+    }
+
+    @Test
+    fun oldPhotosGoAndTodaysScansStay() {
+        val hour = 3_600_000L
+        val files = listOf("photo-1.jpg" to 0L, "photo-2.jpg" to 9 * hour, "Scan 1.pdf" to 0L)
+        assertEquals(listOf("photo-1.jpg"), ScanPage.stale(files, 10 * hour))
+        assertEquals(listOf("photo-1.jpg", "photo-2.jpg", "Scan 1.pdf"), ScanPage.stale(files, 72 * hour))
+    }
+
+    @Test
+    fun aPlaceIsFoundInAPhotoWrittenOnItsSide() {
+        // The top left as seen is the bottom left of a photo to be turned right.
+        assertEquals(Spot(0f, 1f), ScanRender.asWritten(Spot(0f, 0f), 90))
+        assertEquals(Spot(1f, 1f), ScanRender.asWritten(Spot(0f, 0f), 180))
+        assertEquals(Spot(1f, 0f), ScanRender.asWritten(Spot(0f, 0f), 270))
+        assertEquals(Spot(0.2f, 0.3f), ScanRender.asWritten(Spot(0.2f, 0.3f), 0))
+    }
+
+    @Test
+    fun aPageNearlyASheetIsOne() {
+        fun page(across: Float, down: Float) =
+            Quad(listOf(Spot(0f, 0f), Spot(across, 0f), Spot(across, down), Spot(0f, down)))
+        assertEquals(1838 to 2600, page(0.70f, 1f).pageSize(4000, 4000, 2600))
+        assertEquals("on its side", 2600 to 1838, page(1f, 0.70f).pageSize(4000, 4000, 2600))
+        assertEquals("a receipt keeps its own", 300 to 1000, page(0.3f, 1f).pageSize(1000, 1000, 2600))
+    }
+
+    @Test
+    fun aSheetSeenFromAnAngleHasItsOwnShape() {
+        val turn = 0.4
+        val tilt = 40 * Math.PI / 180
+        val seen = listOf(-105.0 to -148.5, 105.0 to -148.5, 105.0 to 148.5, -105.0 to 148.5).map { (x, y) ->
+            val across = x * Math.cos(turn) - y * Math.sin(turn)
+            val down = x * Math.sin(turn) + y * Math.cos(turn)
+            val away = 520 - down * Math.sin(tilt)
+            Spot(
+                (0.5 + across / away * Quad.PHONE_FOCAL * 4000 / 3000).toFloat(),
+                (0.5 + down * Math.cos(tilt) / away * Quad.PHONE_FOCAL).toFloat(),
+            )
+        }
+        assertEquals(1838 to 2600, Quad(seen).pageSize(6000, 8000, 2600))
+    }
+
+    @Test
+    fun paperBecomesWhiteAndInkStaysDark() {
+        val w = 240
+        val h = 320
+        // Yellow light falling off to the right, ink a fifth as bright, a red stamp.
+        fun light(x: Int) = 1f - 0.6f * x / w
+        fun rgb(r: Float, g: Float, b: Float) =
+            0xFF shl 24 or (r.toInt() shl 16) or (g.toInt() shl 8) or b.toInt()
+        val pixels = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            val l = light(x)
+            when {
+                y % 16 in 4..6 && x % 11 < 6 -> rgb(40 * l, 38 * l, 30 * l)
+                x in 100..130 && y in 200..230 -> rgb(220 * l, 40 * l, 40 * l)
+                else -> rgb(240 * l, 230 * l, 180 * l)
+            }
+        }
+        PageClean.clean(pixels, w, h)
+        fun at(x: Int, y: Int) = List(3) { pixels[y * w + x] shr (16 - 8 * it) and 0xFF }
+        for (x in listOf(8, 120, 232)) {
+            assertTrue("paper at $x: ${at(x, 96)}", at(x, 96).all { it > 245 })
+            assertTrue("ink at $x: ${at(x / 11 * 11 + 2, 101)}", at(x / 11 * 11 + 2, 101).all { it < 40 })
+        }
+        val (r, g, b) = at(115, 215)
+        assertTrue("the stamp: $r $g $b", r > 200 && g < 60 && b < 80)
+        assertTrue(pixels.all { it ushr 24 == 0xFF })
+    }
+
+    @Test
+    fun aPdfSaysWhereEachOfItsPartsIs() {
+        val out = ByteArrayOutputStream()
+        val pictures = listOf(byteArrayOf(1, 2, 3), ByteArray(2000) { it.toByte() })
+        PdfPages(out).use { pdf ->
+            pdf.page(pictures[0], 1838, 2600)
+            pdf.page(pictures[1], 2600, 1300)
+        }
+        val bytes = out.toByteArray()
+        val text = String(bytes, Charsets.ISO_8859_1)
+        assertTrue(text.startsWith("%PDF-1.4\n") && text.endsWith("%%EOF\n"))
+        assertTrue("/MediaBox [0 0 595.15 841.89]" in text)
+        assertTrue("/MediaBox [0 0 841.89 420.95]" in text)
+        assertTrue("/Count 2 /Kids [5 0 R 8 0 R]" in text)
+        val table = text.substringAfterLast("startxref\n").substringBefore("\n").toInt()
+        assertTrue(text.startsWith("xref\n0 9\n", table))
+        val offsets = text.substring(table).lines().drop(3).take(8).map { it.take(10).toInt() }
+        offsets.forEachIndexed { i, offset -> assertTrue("object ${i + 1}", text.startsWith("${i + 1} 0 obj\n", offset)) }
+        val begins = text.indexOf("stream\n", offsets[5]) + 7
+        assertArrayEquals(pictures[1], bytes.copyOfRange(begins, begins + 2000))
+    }
+}
