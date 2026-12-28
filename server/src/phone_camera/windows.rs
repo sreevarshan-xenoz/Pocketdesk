@@ -246,6 +246,12 @@ async fn give(
         tokio::select! {
             biased;
             _ = hello.changed() => return Ok(()),
+            // It says nothing more: it has gone, though no picture was there
+            // to notice by.
+            _ = pipe.readable() => match pipe.try_read(&mut [0]) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => continue,
+                _ => return Ok(()),
+            },
             _ = news.changed() => {}
             () = tokio::time::sleep(AGAIN) => {}
         }
@@ -468,7 +474,8 @@ mod tests {
         assert!(File::open(&door.pipe).is_err(), "gone");
     }
 
-    /// Who found the pipe but was given no key gets nothing.
+    /// Who found the pipe but was given no key gets nothing, and those that
+    /// leave while there is no picture make room.
     #[test]
     fn a_reader_without_the_secret_gets_nothing() {
         let door = wire::door(&wire::key(&[8; 48])).unwrap();
@@ -482,6 +489,9 @@ mod tests {
         let mut got = Vec::new();
         let _ = open(&other).read_to_end(&mut got);
         assert!(got.is_empty());
+        for _ in 0..3 * READERS {
+            assert_eq!(hello(&mut open(&door)), Some((64, 48)));
+        }
         latest.put((64, 48), picture(1));
         let mut one = open(&door);
         assert_eq!(hello(&mut one), Some((64, 48)));
