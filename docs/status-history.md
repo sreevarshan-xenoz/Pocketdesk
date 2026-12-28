@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A webcam that cannot start says why in every case.** A screen share paused as the computer asked, and going on a moment later, had the webcam turned away with no word. **Not done:** seen on a phone; from #701's review.
 - 2026-12-28: **"Keep" waits for a photo that can be read.** In Scan paper, a photo that could not be read said so and still let Keep be pressed, which put a broken page in the scan. **Checked:** the scan's screens on an emulated Android; from #701's review.
 - 2026-12-28: **"Later…" in the phone's Power.** Sleep, hibernate, restart or shut down in 15 or 30 minutes, in one or two hours, or at a time of the clock; Power shows the plan there is, with "Cancel it". A computer whose Pocketdesk is too old says nothing, and the phone says so. **Checked:** tests of the answers and of the time, on the nights the clocks change too; the menu, a plan and a cancel on an emulated Android. **Not done:** on a phone (checklist §317).
 - 2026-12-28: **The computer app says what a phone planned for its power.** On every page: what, in how long, and from which phone, with Cancel. **Checked:** a test on two pages, with the server stopped and running, and of Cancel.
