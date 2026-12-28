@@ -4306,3 +4306,13 @@ Built 2026-12-28. "Later…" in a computer's Power on the phone. On the Windows 
 - [ ] A Sleep plan made, the computer put to sleep by hand and woken after its time: it stays on; also when put to sleep for a few seconds after the warning came. (where: owner)
 - [ ] On the Windows PC with Pocketdesk's notifications turned off in Windows' settings: a Sleep plan is refused, and the phone says why. (where: owner)
 - [ ] An older computer: the phone says that it did not answer, and that one with 0.9.2 or older cannot plan this. (where: owner)
+
+## 318. End a stuck program
+
+Built 2026-12-28. "End programs from phones" in the computer app's Settings on, then "How it is doing" in the computer's menu on the phone. On both computers, end only a program opened for this, with nothing unsaved in it.
+
+- [ ] Off: the phone says where to turn it on; turned on with the sheet open, the list comes by itself. (where: owner)
+- [ ] On the Linux computer, a program that uses the processor (a game, a video) is near the top, by a name a person knows. (where: owner)
+- [ ] On the Windows PC, the list has the browser once, by its own name, and neither Explorer nor anything of Windows'. (where: owner)
+- [ ] On the Windows PC, Notepad with text not saved: "End" brings up its own question on the computer, and the phone says that it is still open; Cancel there leaves it. (where: owner)
+- [ ] On the Windows PC, a program that does not respond: "Not responding" and first in the list; "Force it" ends it, and the computer says who asked. (where: owner)

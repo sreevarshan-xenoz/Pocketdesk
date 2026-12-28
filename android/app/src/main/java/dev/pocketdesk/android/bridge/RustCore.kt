@@ -288,6 +288,7 @@ object RustCore {
     private external fun nativeStopMic(): String
     private external fun nativeSendPowerCommand(address: String, port: Int, action: String): String
     private external fun nativePowerLater(address: String, port: Int, action: String, inSecs: Int): String
+    private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
         port: Int,
@@ -1646,6 +1647,14 @@ object RustCore {
      */
     fun powerLater(address: String, port: Int, action: String = "", inSecs: Int = 0): Result<String> =
         envelope(nativePowerLater(address, port, action, inSecs))
+
+    /**
+     * The programs that use the most of the computer, or with [end] (one's id) the end of that one,
+     * by [force] without asking it to close. The answer's JSON, `{"silent":true}` from a computer
+     * that does not know of this. Blocks a few seconds.
+     */
+    fun programs(address: String, port: Int, end: String = "", force: Boolean = false): Result<String> =
+        envelope(nativePrograms(address, port, end, force))
 
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =

@@ -1777,6 +1777,12 @@ mod reply_tests {
             super::power_later_body("sleep", 1_800),
             json!({"set": {"action": "sleep", "in_secs": 1_800}})
         );
+        // A look at the programs ends none.
+        assert_eq!(super::programs_body("", true), json!({}));
+        assert_eq!(
+            super::programs_body("a1", false),
+            json!({"end": "a1", "force": false})
+        );
         // Asked, then nothing heard; or never asked.
         assert!(super::lost_after_asking("Connection closed by peer"));
         assert!(super::lost_after_asking("Read error: reset"));
@@ -4209,6 +4215,28 @@ fn power_later_body(action: &str, in_secs: u32) -> serde_json::Value {
         "" => serde_json::json!({}),
         "cancel" => serde_json::json!({ "cancel": true }),
         _ => serde_json::json!({ "set": { "action": action, "in_secs": in_secs } }),
+    }
+}
+
+/// Ask which programs use the most of the computer (`end` empty), or to end
+/// the one it calls `end`, with `force` without asking it first. Its answer
+/// `{ok, error?, off?, programs?, open?}`, or `{silent: true}` from one that
+/// does not know of this.
+pub async fn programs(
+    address: String,
+    port: u16,
+    end: String,
+    force: bool,
+) -> Result<serde_json::Value, String> {
+    let body = programs_body(&end, force);
+    ask_or_silent(&address, port, "kdeconnect.pocketdesk.programs", body).await
+}
+
+fn programs_body(end: &str, force: bool) -> serde_json::Value {
+    if end.is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "end": end, "force": force })
     }
 }
 
