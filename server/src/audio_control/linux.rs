@@ -228,32 +228,42 @@ pub fn apps() -> Result<Value, String> {
 /// Change every stream of the program `app`.
 pub fn change_app(app: &str, change: Change) -> Result<(), String> {
     let mut found = false;
-    let mut failed = None;
+    let mut failed = Vec::new();
     for (index, stream) in streams()? {
         if stream.id != app {
             continue;
         }
-        let index = index.to_string();
+        let at = index.to_string();
         let done = match change {
             Change::Volume(percent) => run(
                 "pactl",
-                &["set-sink-input-volume", &index, &format!("{percent}%")],
+                &["set-sink-input-volume", &at, &format!("{percent}%")],
             ),
             Change::Muted(muted) => run(
                 "pactl",
-                &["set-sink-input-mute", &index, if muted { "1" } else { "0" }],
+                &["set-sink-input-mute", &at, if muted { "1" } else { "0" }],
             ),
         };
         match done {
             Ok(_) => found = true,
-            // A stream may end between the list and the change.
-            Err(e) => failed = Some(e),
+            Err(e) => failed.push((index, e)),
         }
     }
-    match failed {
-        _ if found => Ok(()),
-        Some(e) => Err(e),
-        None => Err(apps::GONE.to_string()),
+    if !failed.is_empty() {
+        // One that ended between the list and the change is no failure; one
+        // still there was not changed.
+        let there = streams()?;
+        if let Some((_, e)) = failed
+            .into_iter()
+            .find(|(index, _)| there.iter().any(|(i, _)| i == index))
+        {
+            return Err(e);
+        }
+    }
+    if found {
+        Ok(())
+    } else {
+        Err(apps::GONE.to_string())
     }
 }
 
