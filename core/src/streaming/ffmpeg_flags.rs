@@ -132,6 +132,11 @@ fn resolve_program(program: &OsStr) -> Option<PathBuf> {
     })
 }
 
+/// Whether `program` can be run from here.
+pub fn is_here(program: &str) -> bool {
+    resolve_program(OsStr::new(program)).is_some()
+}
+
 /// Whether an answer remembered at `then` for the binary stamped `was` still
 /// holds at `now`, when the binary is stamped `is`: the same file, unchanged,
 /// and asked less than `ttl` ago.

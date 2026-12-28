@@ -5,7 +5,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// What the server and that DLL agree on: the class and the pipe.
+/// What the server and that DLL agree on: the class, the key and the pipe.
 #[path = "../../../camera/src/wire.rs"]
 pub mod wire;
 
@@ -25,7 +25,21 @@ pub fn can_be_here() -> Result<(), &'static str> {
     match *here {
         Some((_, Ok(()))) => Ok(()),
         Some((at, no)) if at.elapsed() < AGAIN => no,
-        _ => here.insert((Instant::now(), look())).1,
+        _ => {
+            let ffmpeg = || crate::streaming::ffmpeg_flags::is_here("ffmpeg");
+            here.insert((Instant::now(), look().and_then(|()| decoder(ffmpeg()))))
+                .1
+        }
+    }
+}
+
+/// The phone's pictures come as H.264, which the `ffmpeg` program decodes:
+/// said before a phone's owner is asked, not after they agreed.
+fn decoder(ffmpeg: bool) -> Result<(), &'static str> {
+    if ffmpeg {
+        Ok(())
+    } else {
+        Err("The phone's camera needs FFmpeg. Install it, then start Pocketdesk again.")
     }
 }
 
@@ -120,7 +134,9 @@ mod tests {
             assert!(judge(build, arm, registered).unwrap_err().contains(says));
         }
         #[cfg(target_os = "linux")]
-        assert_eq!(can_be_here(), Ok(()));
+        assert_eq!(look(), Ok(()));
+        assert_eq!(decoder(true), Ok(()));
+        assert!(decoder(false).unwrap_err().contains("FFmpeg"));
     }
 
     #[cfg(windows)]

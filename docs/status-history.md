@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Without FFmpeg, the webcam says so before the phone is asked** (audit of #694). The phone's owner agreed first, and only then the computer found it cannot decode the picture. Settings and the greyed button now say it. **Checked:** a test.
 - 2026-12-28: **A size the busy camera missed is not lost** (audit). When a phone turned while the camera's queue was full, its new size was dropped and what followed was drawn at the old one. **Checked:** a test.
 - 2026-12-28: **A camera stream that failed says it is stopped** (audit of #694). After an error it still took requests for pictures that nobody would answer. **Checked:** by reading; the camera's tests under Wine.
 - 2026-12-28: **A camera source that was shut down is not given again** (audit of #694). A program that ended the source itself, not through its activation, got the dead one the next time. **Checked:** a test under Wine.
