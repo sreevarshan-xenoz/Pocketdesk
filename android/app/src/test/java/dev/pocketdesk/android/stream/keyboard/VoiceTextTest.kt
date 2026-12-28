@@ -33,6 +33,8 @@ class VoiceTextTest {
     @Test
     fun aPhraseIsNeverEnter() {
         assertEquals("rm all of it", VoiceText().phrase("rm all\nof\r\n it\n"))
+        assertEquals("rm all of it", VoiceText().phrase("rm\u2028all\u0085of\u001b it\u0003"))
+        assertNull(VoiceText().phrase("\u001b"))
     }
 
     @Test

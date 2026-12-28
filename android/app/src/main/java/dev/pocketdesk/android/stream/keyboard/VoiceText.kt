@@ -18,7 +18,7 @@ class VoiceText {
      */
     fun phrase(said: String?): String? {
         // Never a line of its own: in a terminal that would be Enter.
-        val words = said?.trim()?.replace(BLANKS, " ")?.takeIf { it.isNotEmpty() } ?: return null
+        val words = said?.replace(BLANKS, " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val before = last
         last = words.last()
         val spaced = before != null && !unspaced(before) && !unspaced(words.first()) && words.first() !in CLOSING
@@ -31,7 +31,8 @@ class VoiceText {
     }
 
     companion object {
-        private val BLANKS = Regex("\\s+")
+        /** Line and control characters too: a terminal would act on them. */
+        private val BLANKS = Regex("[\\s\\p{Cc}\\p{Z}]+")
         private const val CLOSING = ".,;:!?)…。、，！？"
 
         /** Of a script that is written without spaces between words. */
