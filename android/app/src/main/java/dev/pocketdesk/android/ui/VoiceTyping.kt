@@ -21,12 +21,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.stream.keyboard.KeyboardSession
 import dev.pocketdesk.android.stream.keyboard.VoiceText
+import kotlinx.coroutines.flow.first
 
 /**
  * Speech typed on the computer: the phone's own recognizer listens, and each
@@ -58,6 +61,10 @@ class VoiceTyping internal constructor(
     var problem by mutableStateOf<Int?>(null)
         private set
 
+    /** The phone is asking its owner for the microphone, and hides the keyboard for it. */
+    var asking = false
+        private set
+
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var words = VoiceText()
@@ -71,18 +78,24 @@ class VoiceTyping internal constructor(
         hearing = ""
         when {
             micShared() -> stopped(R.string.voice_mic_shared)
-            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> {
+                asking = true
                 askPermission()
+            }
             else -> listen()
         }
     }
 
+    /** The answer; nothing once its row was closed, for then no Stop would be in sight. */
     internal fun permission(granted: Boolean) {
+        if (!asking) return
+        asking = false
         if (granted) start() else stopped(R.string.mic_permission_denied)
     }
 
     /** Stop, and give the keys back. */
     fun close() {
+        asking = false
         release()
         shown = false
         problem = null
@@ -207,6 +220,7 @@ class VoiceTyping internal constructor(
 fun rememberVoiceTyping(keyboard: KeyboardSession, micShared: Boolean = false): VoiceTyping? {
     val context = LocalContext.current
     if (!Prefs.voiceTyping(context)) return null
+    val window = LocalWindowInfo.current
     val shared by rememberUpdatedState(micShared)
     var reply by remember { mutableStateOf<Boolean?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { reply = it }
@@ -220,7 +234,13 @@ fun rememberVoiceTyping(keyboard: KeyboardSession, micShared: Boolean = false): 
     }
     // After the question itself has gone, which pauses the screen.
     LaunchedEffect(reply) {
-        reply?.let(voice::permission)
+        reply?.let {
+            // The question hid the keyboard, which its row stands above; it
+            // opens only for a window in use again.
+            snapshotFlow { window.isWindowFocused }.first { it }
+            if (voice.asking) keyboard.open()
+            voice.permission(it)
+        }
         reply = null
     }
     LifecycleResumeEffect(voice) {

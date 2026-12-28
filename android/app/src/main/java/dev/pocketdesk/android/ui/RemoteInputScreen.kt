@@ -342,7 +342,8 @@ fun RemoteInputScreen(
         when {
             !keyboardOpen -> imeSeen = false
             imeVisible -> imeSeen = true
-            imeSeen -> {
+            // Not for the question voice typing asks.
+            imeSeen && voice?.asking != true -> {
                 keyboardOpen = false
                 imeSeen = false
                 keyboard.close()

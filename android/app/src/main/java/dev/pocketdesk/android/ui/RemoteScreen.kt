@@ -174,23 +174,6 @@ fun RemoteScreen(
             keyboard.close()
         }
     }
-    // The bar follows the IME: once the keyboard has shown, its going away
-    // (Back, or the IME's own hide key) closes the bar too.
-    val imeVisible = WindowInsets.isImeVisible
-    var imeSeen by remember { mutableStateOf(false) }
-    LaunchedEffect(keyboardOpen, imeVisible) {
-        when {
-            !keyboardOpen -> imeSeen = false
-            imeVisible -> imeSeen = true
-            imeSeen -> {
-                // Back or the IME's own hide key: close fully, so the sink
-                // stops taking hardware keys.
-                keyboardOpen = false
-                imeSeen = false
-                keyboard.close()
-            }
-        }
-    }
     // On a TV a remote drives: its arrows are a trackpad's, and there is no
     // second pane to touch.
     val tv = remember(context) { context.isTelevision() }
@@ -575,6 +558,24 @@ fun RemoteScreen(
     val micShare = rememberMicShare(address, port, controlPort) { micErrorRes = it }
     val voice = rememberVoiceTyping(keyboard, micShared = micShare.on)
     LaunchedEffect(keyboardOpen) { if (!keyboardOpen) voice?.close() }
+    // The bar follows the IME: once the keyboard has shown, its going away
+    // (Back, or the IME's own hide key) closes the bar too,
+    // but not for the question voice typing asks.
+    val imeVisible = WindowInsets.isImeVisible
+    var imeSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardOpen, imeVisible) {
+        when {
+            !keyboardOpen -> imeSeen = false
+            imeVisible -> imeSeen = true
+            imeSeen && voice?.asking != true -> {
+                // Back or the IME's own hide key: close fully, so the sink
+                // stops taking hardware keys.
+                keyboardOpen = false
+                imeSeen = false
+                keyboard.close()
+            }
+        }
+    }
 
     // Tier-3 #15 remainder: phone-side blackout / pocket mode. The session
     // keeps streaming underneath; the phone shows a black, touch-consuming
