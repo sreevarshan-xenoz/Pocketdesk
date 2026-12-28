@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Terminal: a repeat of nothing is not counted.** "Repeat the last character" before any character used up what one piece of output may repeat, so a later real repeat in it could be cut short. **Checked:** a test with sixteen such codes before a real one.
 - 2026-12-28: **Without FFmpeg, the webcam says so before the phone is asked** (audit of #694). The phone's owner agreed first, and only then the computer found it cannot decode the picture. Settings and the greyed button now say it. **Checked:** a test.
 - 2026-12-28: **A size the busy camera missed is not lost** (audit). When a phone turned while the camera's queue was full, its new size was dropped and what followed was drawn at the old one. **Checked:** a test.
 - 2026-12-28: **A camera stream that failed says it is stopped** (audit of #694). After an error it still took requests for pictures that nobody would answer. **Checked:** by reading; the camera's tests under Wine.

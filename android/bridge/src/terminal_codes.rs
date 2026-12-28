@@ -239,7 +239,7 @@ impl Codes {
                 let times = times
                     .min(usize::from(rows) * usize::from(cols))
                     .min(self.repeats);
-                if std::str::from_utf8(&self.last).is_ok() {
+                if !self.last.is_empty() && std::str::from_utf8(&self.last).is_ok() {
                     self.repeats -= times;
                     out.extend(self.last.repeat(times));
                 }
@@ -304,6 +304,8 @@ mod tests {
         assert_eq!(rows("[█\x1b[32m\x1b[3b]"), ["[████]"]);
         assert_eq!(rows("a\x1b[b"), ["aa"], "once with no number");
         assert_eq!(rows("\x1b[5bx"), ["x"], "nothing to repeat");
+        let nothing = "\x1b[80b".repeat(16);
+        assert_eq!(rows(&(nothing + "a\x1b[3b")), ["aaaa"], "nor is it counted");
         // No more than the screen holds.
         assert_eq!(rows("\x1b[H.\x1b[4000000000b\x1b[H").len(), 4);
     }
