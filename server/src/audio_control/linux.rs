@@ -164,7 +164,10 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
             let program = said("application.process.binary");
             let name = said("application.name");
             // Whole, not as shown: two long names may differ at their ends.
-            let id = program.or(name)?;
+            let id = match (program, name) {
+                (Some(program), Some(name)) if runs_others(program) => format!("{program}/{name}"),
+                _ => program.or(name)?.to_string(),
+            };
             let volume = input
                 .get("volume")?
                 .as_object()?
@@ -177,8 +180,8 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
             Some((
                 index,
                 Stream {
-                    name: apps::shown(name_of(name, program).unwrap_or(id))?,
-                    id: id.to_string(),
+                    name: apps::shown(name_of(name, program).unwrap_or(&id))?,
+                    id,
                     volume: volume.min(100),
                     muted: input.get("mute").and_then(Value::as_bool) == Some(true),
                     playing: input.get("corked").and_then(Value::as_bool) != Some(true),
@@ -186,6 +189,13 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
             ))
         })
         .collect()
+}
+
+/// Whether `program` is what runs other programs: each is one of its own.
+fn runs_others(program: &str) -> bool {
+    ["wine", "python", "java", "electron", "node"]
+        .iter()
+        .any(|runner| program.starts_with(runner))
 }
 
 /// What a person knows a program by: the name it gives itself, unless that
@@ -296,6 +306,17 @@ mod tests {
             name_of(Some("WEBRTC VoiceEngine"), Some("chromium-browser")),
             Some("chromium-browser")
         );
+        // Two games in Wine are two, and one game's streams are one.
+        let game = |name: &str| json!({"application.name": name, "application.process.binary": "wine64-preloader"});
+        let games = [
+            input(1, game("a.exe")),
+            input(2, game("b.exe")),
+            input(3, game("a.exe")),
+        ];
+        let games = parse_streams(&json!(games).to_string());
+        assert_ne!(games[0].1.id, games[1].1.id);
+        assert_eq!(games[0].1.id, games[2].1.id);
+        assert_eq!(games[1].1.name, "b.exe");
         // Two whose names differ past what is shown are still two.
         let long = |end: &str| json!({"application.process.binary": "x".repeat(70) + end});
         let two = parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string());
