@@ -1678,13 +1678,36 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
     })
 }
 
+/// The session's notification server now, by its own name on the bus, when it
+/// shows buttons: asked each time, since another may have taken its place.
+#[cfg(target_os = "linux")]
+async fn button_server() -> Result<String> {
+    let reply = notifications_proxy()
+        .await?
+        .call_method("GetCapabilities", &())
+        .await
+        .map_err(bus_failed)?;
+    let caps: Vec<String> = reply.body().deserialize().map_err(bus_failed)?;
+    let server = reply.header().sender().map(|s| s.to_string());
+    match server {
+        Some(server) if crate::toast_answers::DbusCaps::from_list(&caps).actions => Ok(server),
+        _ => Err(pocketdesk_core::error::PocketdeskError::Other {
+            detail: "the notification server shows no buttons".to_string(),
+        }),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn bus_failed(e: zbus::Error) -> pocketdesk_core::error::PocketdeskError {
+    pocketdesk_core::error::PocketdeskError::Other {
+        detail: format!("D-Bus call failed: {e}"),
+    }
+}
+
 /// Whether [`ask_with_button`] can show one here.
 #[cfg(target_os = "linux")]
 pub(crate) async fn shows_buttons() -> bool {
-    match notifications_proxy().await {
-        Ok(proxy) => server_caps(&proxy).await.actions,
-        Err(_) => false,
-    }
+    button_server().await.is_ok()
 }
 
 /// A notification [`ask_with_button`] showed: the bus name of the server
@@ -1704,15 +1727,16 @@ pub(crate) async fn ask_with_button(
     shown: &Asked,
 ) -> Result<bool> {
     use futures_lite::StreamExt;
-    let failed = |e: zbus::Error| pocketdesk_core::error::PocketdeskError::Other {
-        detail: format!("D-Bus call failed: {e}"),
-    };
-    let proxy = notifications_proxy().await?;
-    if !server_caps(&proxy).await.actions {
-        return Err(pocketdesk_core::error::PocketdeskError::Other {
-            detail: "the notification server shows no buttons".to_string(),
-        });
-    }
+    let failed = bus_failed;
+    let server = button_server().await?;
+    let proxy: zbus::Proxy<'static> = zbus::Proxy::new(
+        &notifications_bus().await?,
+        server.clone(),
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await
+    .map_err(failed)?;
     // Listening before it is shown: a press at once is heard.
     let mut invoked = proxy
         .receive_signal("ActionInvoked")
@@ -1741,8 +1765,6 @@ pub(crate) async fn ask_with_button(
         .await
         .map_err(failed)?;
     let id: u32 = reply.body().deserialize().map_err(failed)?;
-    let server = reply.header().sender().map(|s| s.to_string());
-    let server = server.unwrap_or_else(|| "org.freedesktop.Notifications".to_string());
     *shown.lock().unwrap_or_else(|e| e.into_inner()) = Some((server, id));
     loop {
         tokio::select! {
@@ -1779,6 +1801,21 @@ pub(crate) async fn ask_with_button(
             else => return Ok(false),
         }
     }
+}
+
+/// Whether the server that showed it is still there, and so its button.
+#[cfg(target_os = "linux")]
+pub(crate) async fn still_asked(shown: &Asked) -> bool {
+    let asked = shown.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let (Some((server, _)), Ok(conn)) = (asked, notifications_bus().await) else {
+        return false;
+    };
+    let there = async {
+        let bus = zbus::fdo::DBusProxy::new(&conn).await.ok()?;
+        let name = zbus::names::BusName::try_from(server).ok()?;
+        bus.name_has_owner(name).await.ok()
+    };
+    there.await.unwrap_or(false)
 }
 
 /// Close the notification [`ask_with_button`] showed, if its server is still

@@ -209,7 +209,7 @@ pub async fn run() {
                 let quiet = crate::overlay::Fallback::Quiet;
                 crate::overlay::flash(&warning.title, Duration::from_secs(8), quiet);
             }
-            at.slept |= crate::platform::asleep() > warning.asleep + Duration::from_secs(1);
+            at.slept |= warning.slept();
         }
         let next = step(&plan, now, warned.as_ref().map(|(_, at)| *at));
         if let Some((_, at)) = &mut warned {
@@ -236,14 +236,21 @@ pub async fn run() {
                 continue;
             }
             Step::Act => {
-                if warned.as_ref().is_some_and(|(_, at)| at.seen) {
-                    carry_out(&dir, &plan).await;
-                } else {
-                    tracing::warn!(
-                        "The planned {:?} is dropped: this computer could show no warning with Cancel",
-                        plan.action
-                    );
-                    let_go(&dir, &plan).await;
+                // Asked with the plan still there: that takes seconds at
+                // worst, and a Cancel meanwhile counts.
+                let may = power::may(plan.action).await;
+                match &warned {
+                    Some((warning, at)) if at.seen && warning.stands().await => {
+                        carry_out(&dir, &plan, may).await;
+                    }
+                    _ => {
+                        tracing::warn!(
+                            "The planned {:?} is dropped: its warning with Cancel is not on the \
+                             screen, or this computer slept since",
+                            plan.action
+                        );
+                        let_go(&dir, &plan).await;
+                    }
                 }
                 continue;
             }
@@ -286,11 +293,8 @@ async fn begin(dir: &Path, plan: &Plan) -> bool {
     begun
 }
 
-/// Do what `plan` says, unless it is cancelled before this moment's end.
-async fn carry_out(dir: &Path, plan: &Plan) {
-    // Asked with the plan still there: that takes seconds at worst, and a
-    // Cancel meanwhile counts.
-    let may = power::may(plan.action).await;
+/// Do what `plan` says as the computer `may`, unless it was cancelled.
+async fn carry_out(dir: &Path, plan: &Plan, may: std::result::Result<(), String>) {
     if !begin(dir, plan).await {
         return;
     }
@@ -396,6 +400,21 @@ impl Warning {
             shown,
             asleep: crate::platform::asleep(),
         }
+    }
+
+    /// Whether the computer slept since; its two clocks are read a moment
+    /// apart.
+    fn slept(&self) -> bool {
+        crate::platform::asleep() > self.asleep + Duration::from_millis(250)
+    }
+
+    /// Whether it still counts, as its plan is about to be done.
+    async fn stands(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        let there = crate::plugins::notification::still_asked(&self.shown.asked).await;
+        #[cfg(not(target_os = "linux"))]
+        let there = self.shown.up();
+        there && !self.slept()
     }
 
     async fn take_down(mut self) {

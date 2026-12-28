@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The warning must still stand when its plan is done.** On Linux the computer asks the very notification server that shows the warning whether it has buttons, each time, and looks whether that server is still there before it acts; and it looks for a sleep once more, however short. **Checked:** tests, and in a throwaway Sway with the server ended after the warning; from #702's second review.
 - 2026-12-28: **A permission taken away outlives a file that cannot be deleted.** The plan went with its file alone. The trust store now keeps which plan lost its right, in the same write as the permission. **Checked:** a test; from #702's second review.
 - 2026-12-28: **No plan without a warning that can be cancelled.** A computer whose notifications are off, or have no buttons, went down after a warning with no Cancel in it. Such a computer takes no plan now, and the phone says why; if the warning with Cancel does not come up at its time, the computer stays on. **Checked:** in a throwaway Sway with and without notifications; compiled for Windows; from #702's review.
 - 2026-12-28: **The checks of "Power off later" say Sleep on the Windows PC.** The phone offers Shut down first, and nothing may shut that PC down; a short sleep after the warning is a check too. From #702's review.
