@@ -32,6 +32,12 @@ const NEAR: u64 = 1;
 /// Told as a phone sets or cancels a plan, so [`run`] looks at once.
 static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
 
+/// A plan is being done, its time for a Cancel over: set before the plan is
+/// let go, so whoever then finds none knows why.
+static BEGUN: AtomicBool = AtomicBool::new(false);
+
+const TOO_LATE: &str = "it is too late: the computer is already doing it";
+
 /// What a phone asks: to see the plan, to set one, or to cancel it.
 #[derive(Debug, PartialEq, Eq)]
 enum Ask {
@@ -101,11 +107,14 @@ async fn obey(dir: &Path, ask: Ask, device_id: &str) -> std::result::Result<(), 
             // Refused now, not at its hour, when it can be known.
             power::may(action).await?;
             let plan = power_later::set(dir, action, secs, device_id, now_unix()).map_err(kept)?;
+            BEGUN.store(false, Ordering::SeqCst);
             tracing::info!("Planned: {:?} in {secs} s", plan.action);
         }
         Ask::Cancel => {
             if power_later::cancel(dir, None).map_err(kept)? {
                 tracing::info!("The planned power action was cancelled from a phone");
+            } else if BEGUN.load(Ordering::SeqCst) {
+                return Err(TOO_LATE.to_string());
             }
         }
     }
@@ -209,17 +218,14 @@ pub async fn run() {
                 continue;
             }
             Step::Act => {
-                // Forgotten first: a restart must not find it again. One
-                // cancelled this moment is not done.
-                if matches!(power_later::cancel(&dir, Some(&plan.id)), Ok(true)) {
-                    if warned.as_ref().is_some_and(|(warning, _)| warning.seen()) {
-                        carry_out(&plan).await;
-                    } else {
-                        tracing::warn!(
-                            "The planned {:?} is dropped: this computer could show no warning",
-                            plan.action
-                        );
-                    }
+                if warned.as_ref().is_some_and(|(warning, _)| warning.seen()) {
+                    carry_out(&dir, &plan).await;
+                } else {
+                    tracing::warn!(
+                        "The planned {:?} is dropped: this computer could show no warning",
+                        plan.action
+                    );
+                    let _ = power_later::cancel(&dir, Some(&plan.id));
                 }
                 continue;
             }
@@ -228,12 +234,37 @@ pub async fn run() {
     }
 }
 
-async fn carry_out(plan: &Plan) {
-    tracing::info!("Executing the planned power action: {:?}", plan.action);
-    let done = match power::may(plan.action).await {
-        Ok(()) => power::perform(plan.action).await,
+/// Let go of `plan` to do it: a restart must not find it again. False when
+/// it was cancelled or replaced first, and is not to be done.
+fn begin(dir: &Path, plan: &Plan) -> bool {
+    BEGUN.store(true, Ordering::SeqCst);
+    let begun = matches!(power_later::cancel(dir, Some(&plan.id)), Ok(true));
+    if !begun {
+        BEGUN.store(false, Ordering::SeqCst);
+    }
+    begun
+}
+
+/// Do what `plan` says, unless it is cancelled before this moment's end.
+async fn carry_out(dir: &Path, plan: &Plan) {
+    // Asked with the plan still there: that takes seconds at worst, and a
+    // Cancel meanwhile counts.
+    let may = power::may(plan.action).await;
+    if !begin(dir, plan) {
+        return;
+    }
+    let done = match may {
+        Ok(()) => {
+            tracing::info!("Executing the planned power action: {:?}", plan.action);
+            power::perform(plan.action).await
+        }
         refused => refused,
     };
+    // One that shuts down goes on after this returns.
+    let going = matches!(plan.action, PowerAction::Shutdown | PowerAction::Restart);
+    if done.is_err() || !going {
+        BEGUN.store(false, Ordering::SeqCst);
+    }
     if let Err(why) = done {
         tracing::warn!("The planned {:?} failed: {why}", plan.action);
         let _ = tokio::task::spawn_blocking(move || {
@@ -414,6 +445,28 @@ mod tests {
             said.body,
             json!({"ok": false, "request": "r1", "plan": null, "error": "no"})
         );
+    }
+
+    #[tokio::test]
+    async fn a_cancel_that_comes_too_late_says_so() {
+        let dir = std::env::temp_dir().join(format!("pd-power-begun-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let plan = |action| power_later::set(&dir, action, 60, "phone", 1_000).unwrap();
+        let first = plan(PowerAction::Sleep);
+        assert_eq!(obey(&dir, Ask::Cancel, "phone").await, Ok(()));
+        assert!(!begin(&dir, &first), "cancelled in time: not done");
+        assert_eq!(obey(&dir, Ask::Cancel, "phone").await, Ok(()), "none");
+        let replaced = plan(PowerAction::Sleep);
+        let second = plan(PowerAction::Sleep);
+        assert!(!begin(&dir, &replaced), "not the one there now");
+        assert!(begin(&dir, &second));
+        assert_eq!(
+            obey(&dir, Ask::Cancel, "phone").await,
+            Err(TOO_LATE.to_string())
+        );
+        BEGUN.store(false, Ordering::SeqCst);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

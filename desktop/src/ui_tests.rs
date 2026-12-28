@@ -1623,6 +1623,33 @@ fn a_planned_shutdown_is_said_on_every_page_and_cancelled() {
     assert!(app.query_by_label(words).is_none());
 }
 
+/// Cancel is of the plan on show: of one replaced meanwhile, it does not
+/// say that the computer stays on.
+#[test]
+fn a_plan_changed_meanwhile_is_not_said_to_be_cancelled() {
+    use pocketdesk_core::local::power_later::{self, PowerAction};
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), "phone", "Pixel");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_secs();
+    let set = |secs| {
+        power_later::set(fixture.state(), PowerAction::Sleep, secs, "phone", now).expect("written")
+    };
+    let mut app = fixture.open(None);
+    app.state_mut().as_shown_plan(set(1_790));
+    app.run_steps(3);
+    let newer = set(3_590);
+    app.get_by_label("Cancel").click();
+    app.run_steps(2);
+    assert_eq!(power_later::load(fixture.state()), Some(newer));
+    assert!(
+        app.query_by_label_contains("Not cancelled").is_some(),
+        "said as it is"
+    );
+}
+
 /// K2a: the Overview pauses for an hour, says so, and resumes.
 #[test]
 fn the_overview_pauses_and_resumes() {

@@ -732,7 +732,11 @@ impl PocketdeskApp {
                     pocketdesk_core::local::power_later::cancel(&self.state_dir, Some(&plan.id));
                 self.power_read = None;
                 self.notice = crate::notice::Notice::outcome(match done {
-                    Ok(_) => Ok("Cancelled: this computer stays on.".to_string()),
+                    Ok(true) => Ok("Cancelled: this computer stays on.".to_string()),
+                    Ok(false) => Err(
+                        "Not cancelled: that plan has just been changed, or is being done."
+                            .to_string(),
+                    ),
                     Err(e) => Err(format!("Could not cancel it: {e}")),
                 });
             }
@@ -986,6 +990,12 @@ impl PocketdeskApp {
         self.snapshot.running = true;
         self.snapshot.linked_computers = vec![(id.to_string(), name.to_string())];
         self.refreshed = Some(Instant::now() + Duration::from_secs(3600));
+    }
+
+    /// The plan on show as `plan`, whatever the file says by now.
+    #[cfg(test)]
+    pub fn as_shown_plan(&mut self, plan: pocketdesk_core::local::power_later::Plan) {
+        self.power_read = Some((Instant::now() + Duration::from_secs(3600), Some(plan)));
     }
 
     /// The notice bar as it stands after a page said `text`, or gone.
