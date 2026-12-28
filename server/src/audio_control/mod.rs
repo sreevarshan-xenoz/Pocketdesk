@@ -7,7 +7,6 @@
 //! the Core Audio endpoint APIs. Both answer with the same JSON shapes.
 
 mod apps;
-#[cfg(windows)]
 pub(crate) use apps::shown;
 pub use apps::{Change, changed, requested};
 

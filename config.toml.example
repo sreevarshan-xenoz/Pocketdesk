@@ -358,6 +358,9 @@ video_quality = "balanced"
 # Tell a paired phone that asks how this computer is doing: CPU, memory, disks,
 # battery, uptime.
 # share_state = true
+# Let a phone with the Power permission see which of my programs use the most of
+# this computer (under "How it is doing"), and end one that is stuck.
+# end_programs = false
 # Let a phone with Input add a screen of its own shape (Sway and Hyprland).
 # virtual_screens = true
 # Let my other computers (paired both ways, with the Input permission) borrow
