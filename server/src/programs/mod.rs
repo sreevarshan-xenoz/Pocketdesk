@@ -183,6 +183,8 @@ fn is_the_desktops(name: &str) -> bool {
     const BEGINNINGS: &[&str] = &[
         "pocketdesk",
         "dbus",
+        "deepin-kwin",
+        "deepin-wm",
         "fcitx",
         "gdm",
         "goa-",
@@ -198,8 +200,21 @@ fn is_the_desktops(name: &str) -> bool {
         "swaybar",
         "systemd-",
         "xdg-",
+        "xmonad",
     ];
-    is_the_session(name) || BEGINNINGS.iter().any(|b| name.starts_with(b))
+    is_the_session(name) || is_a_lock(name) || BEGINNINGS.iter().any(|b| name.starts_with(b))
+}
+
+/// Whether a program of this [`plain`] name may be a screen lock, by the
+/// words in it: there are more than a list has, and on X11 the end of one
+/// unlocks the computer.
+fn is_a_lock(name: &str) -> bool {
+    ["screensaver", "lockscreen", "screenlock", "locker"]
+        .iter()
+        .any(|word| name.contains(word))
+        || name
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word.ends_with("lock") && !word.ends_with("clock"))
 }
 
 /// The programs a session stands on: on Linux what started one of these is
@@ -227,6 +242,7 @@ fn is_the_session(name: &str) -> bool {
         "cage",
         "cinnamon",
         "cinnamon-session",
+        "compiz",
         "cosmic-comp",
         "cosmic-panel",
         "cosmic-session",
@@ -234,6 +250,7 @@ fn is_the_session(name: &str) -> bool {
         "dwl",
         "enlightenment",
         "fluxbox",
+        "gala",
         "gamescope",
         "gamescope-session",
         "gjs",
@@ -266,10 +283,14 @@ fn is_the_session(name: &str) -> bool {
         "marco",
         "mate-panel",
         "mate-session",
+        "metacity",
+        "miriway",
         "muffin",
         "mutter",
         "niri",
         "openbox",
+        "phoc",
+        "phosh",
         "plasma_session",
         "plasmashell",
         "pulseaudio",
@@ -289,6 +310,7 @@ fn is_the_session(name: &str) -> bool {
         "wayfire",
         "waylock",
         "weston",
+        "wingpanel",
         "wireplumber",
         "xfce4-panel",
         "xfce4-session",
@@ -673,10 +695,21 @@ mod tests {
             "startx",
             "gdm-wayland-session",
             "swaylock",
+            "xsecurelock",
+            "light-locker",
+            "mate-screensaver",
+            "cinnamon-screensaver-main.py",
+            "betterlockscreen",
+            "xss-lock",
+            "xmonad-x86_64-linux",
         ] {
             assert!(is_the_desktops(name), "{name}");
         }
-        for name in ["firefox", "code", "steam", "notepad", "pdftotext"] {
+        let others = ["blockbench", "gnome-clocks", "alarm-clock", "clockify"];
+        for name in ["firefox", "code", "steam", "notepad", "pdftotext"]
+            .into_iter()
+            .chain(others)
+        {
             assert!(!is_the_desktops(name), "{name}");
         }
     }
