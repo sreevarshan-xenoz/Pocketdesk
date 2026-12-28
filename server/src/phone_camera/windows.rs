@@ -456,7 +456,12 @@ mod tests {
         drop(one);
         latest.put((64, 48), picture(3));
         while read(&mut two) != 3 {}
-        assert!(latest.sent() >= 6);
+        // Counted once written, which its reader may see first.
+        let since = Instant::now();
+        while latest.sent() < 6 {
+            assert!(since.elapsed() < Duration::from_secs(5), "all are counted");
+            std::thread::sleep(Duration::from_millis(5));
+        }
         // A picture of another size is never sent.
         latest.put((48, 64), picture(9));
         latest.put((64, 48), picture(4));
