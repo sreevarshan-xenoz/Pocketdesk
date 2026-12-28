@@ -15,18 +15,18 @@ sealed interface PowerLaterReply {
     /** It will not, with its reason when it gave one. */
     data class Refused(val why: String?) : PowerLaterReply
 
-    /** It said nothing: a Pocketdesk that does not know of plans. */
-    data object TooOld : PowerLaterReply
+    /** It said nothing: a Pocketdesk that does not know of plans, or a word lost. */
+    data object Silent : PowerLaterReply
 
     /** This, or what [look] finds when nothing was said: it may have been done and its word lost. */
-    fun orLook(look: () -> PowerLaterReply): PowerLaterReply = if (this == TooOld) look() else this
+    fun orLook(look: () -> PowerLaterReply): PowerLaterReply = if (this == Silent) look() else this
 
     companion object {
         /** Reads `kdeconnect.pocketdesk.power_later`'s answer: `{ok, error?, plan}`, or the bridge's `{silent}`. */
         fun read(json: String): PowerLaterReply = runCatching {
             val reply = JSONObject(json)
             when {
-                reply.optBoolean("silent") -> TooOld
+                reply.optBoolean("silent") -> Silent
                 reply.optBoolean("ok") -> Now(plan(reply.optJSONObject("plan")))
                 else -> Refused(reply.optString("error").ifBlank { null })
             }

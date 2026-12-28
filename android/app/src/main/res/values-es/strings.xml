@@ -904,7 +904,7 @@
     <string name="power_later_cancelled">Cancelado. El equipo sigue encendido.</string>
     <string name="power_later_warned">Un minuto antes, el equipo avisa, con Cancelar.</string>
     <string name="power_later_warned_ends">Un minuto antes, el equipo avisa, con Cancelar. Después se cierran los programas abiertos en él, y lo que no esté guardado se puede perder.</string>
-    <string name="power_later_too_old">El Pocketdesk de este equipo es demasiado antiguo para programarlo. Actualízalo.</string>
+    <string name="power_later_silent">El equipo no respondió. Uno con Pocketdesk 0.9.2 o anterior no puede programarlo: actualízalo.</string>
     <string name="power_plan_sleep">Se suspende a las %1$s</string>
     <string name="power_plan_hibernate">Hiberna a las %1$s</string>
     <string name="power_plan_restart">Se reinicia a las %1$s</string>

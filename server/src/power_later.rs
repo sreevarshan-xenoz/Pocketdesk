@@ -108,6 +108,11 @@ pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSen
 async fn obey(dir: &Path, ask: Ask, device_id: &str) -> std::result::Result<(), String> {
     let kept = |e: std::io::Error| format!("the computer could not keep the plan: {e}");
     match ask {
+        // Nothing planned, but not for a Cancel: a phone that heard no answer
+        // to its own looks for one.
+        Ask::Look if BEGUN.load(Ordering::SeqCst) && power_later::load(dir).is_none() => {
+            return Err(TOO_LATE.to_string());
+        }
         Ask::Look => return Ok(()),
         Ask::Set(action, secs) => {
             // Refused now, not at its hour, when it can be known.
@@ -587,6 +592,10 @@ mod tests {
         assert_eq!(
             obey(&dir, Ask::Cancel, "phone").await,
             Err(TOO_LATE.to_string())
+        );
+        assert!(
+            obey(&dir, Ask::Look, "phone").await.is_err(),
+            "nor by a look"
         );
         BEGUN.store(false, Ordering::SeqCst);
         let _ = std::fs::remove_dir_all(&dir);

@@ -255,7 +255,7 @@ private fun planPower(context: Context, address: String, controlPort: Int, actio
         is PowerLaterReply.Now -> reply.plan?.let { context.planned(it) }
             ?: context.getString(R.string.power_failed, context.plainErrorText(null))
         is PowerLaterReply.Refused -> context.getString(R.string.power_failed, context.plainErrorText(reply.why))
-        PowerLaterReply.TooOld -> context.getString(R.string.power_later_too_old)
+        PowerLaterReply.Silent -> context.getString(R.string.power_later_silent)
     }
 
 private fun cancelPowerPlan(context: Context, address: String, controlPort: Int): String =
@@ -264,7 +264,7 @@ private fun cancelPowerPlan(context: Context, address: String, controlPort: Int)
         is PowerLaterReply.Now -> reply.plan?.let { context.planned(it) }
             ?: context.getString(R.string.power_later_cancelled)
         is PowerLaterReply.Refused -> context.getString(R.string.power_failed, context.plainErrorText(reply.why))
-        PowerLaterReply.TooOld -> context.getString(R.string.power_later_too_old)
+        PowerLaterReply.Silent -> context.getString(R.string.power_later_silent)
     }
 
 /** "Shuts down at 23:30", as this phone writes a time. */

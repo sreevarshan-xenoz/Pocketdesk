@@ -898,7 +898,7 @@
     <string name="power_later_cancelled">ரத்து செய்யப்பட்டது. கணினி இயங்கிக்கொண்டே இருக்கும்.</string>
     <string name="power_later_warned">ஒரு நிமிடத்திற்கு முன் கணினி எச்சரிக்கும்; அங்கே ரத்து செய்யலாம்.</string>
     <string name="power_later_warned_ends">ஒரு நிமிடத்திற்கு முன் கணினி எச்சரிக்கும்; அங்கே ரத்து செய்யலாம். பிறகு அதில் திறந்துள்ள நிரல்கள் மூடப்படும், சேமிக்காத வேலை இழக்கப்படலாம்.</string>
-    <string name="power_later_too_old">இந்தக் கணினியின் Pocketdesk இதைத் திட்டமிட மிகவும் பழையது. அதைப் புதுப்பிக்கவும்.</string>
+    <string name="power_later_silent">கணினி பதில் தரவில்லை. Pocketdesk 0.9.2 அல்லது அதற்கு முந்தையது இதைத் திட்டமிட முடியாது; அதைப் புதுப்பிக்கவும்.</string>
     <string name="power_plan_sleep">%1$s மணிக்கு உறங்கும்</string>
     <string name="power_plan_hibernate">%1$s மணிக்கு ஆழ்உறக்கம் கொள்ளும்</string>
     <string name="power_plan_restart">%1$s மணிக்கு மறுதொடங்கும்</string>

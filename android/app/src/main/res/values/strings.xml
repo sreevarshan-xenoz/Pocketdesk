@@ -907,7 +907,7 @@
     <string name="power_later_cancelled">Cancelled. The computer stays on.</string>
     <string name="power_later_warned">A minute before, the computer warns, with Cancel.</string>
     <string name="power_later_warned_ends">A minute before, the computer warns, with Cancel. Then the programs open on it close, and work not saved in them may be lost.</string>
-    <string name="power_later_too_old">This computer\'s Pocketdesk is too old to plan this. Update it.</string>
+    <string name="power_later_silent">This computer did not answer. One with Pocketdesk 0.9.2 or older cannot plan this: update it.</string>
     <string name="power_plan_sleep">Goes to sleep at %1$s</string>
     <string name="power_plan_hibernate">Hibernates at %1$s</string>
     <string name="power_plan_restart">Restarts at %1$s</string>

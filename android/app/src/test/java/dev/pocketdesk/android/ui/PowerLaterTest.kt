@@ -14,15 +14,15 @@ class PowerLaterTest {
         )
         assertEquals(PowerLaterReply.Now(null), PowerLaterReply.read("""{"ok":true,"plan":null}"""))
         assertEquals(PowerLaterReply.Refused("no"), PowerLaterReply.read("""{"ok":false,"error":"no","plan":null}"""))
-        assertEquals(PowerLaterReply.TooOld, PowerLaterReply.read("""{"silent":true}"""))
+        assertEquals(PowerLaterReply.Silent, PowerLaterReply.read("""{"silent":true}"""))
         assertEquals(PowerLaterReply.Refused(null), PowerLaterReply.read("nonsense"))
     }
 
     @Test
     fun `no word is asked about once more, any other is taken`() {
         val now = PowerLaterReply.Now(PowerPlan(PowerAction.SLEEP, 60))
-        assertEquals(now, PowerLaterReply.TooOld.orLook { now })
-        assertEquals(PowerLaterReply.TooOld, PowerLaterReply.TooOld.orLook { PowerLaterReply.TooOld })
+        assertEquals(now, PowerLaterReply.Silent.orLook { now })
+        assertEquals(PowerLaterReply.Silent, PowerLaterReply.Silent.orLook { PowerLaterReply.Silent })
         assertEquals(now, now.orLook { error("not asked") })
     }
 

@@ -4305,4 +4305,4 @@ Built 2026-12-28. "Later…" in a computer's Power on the phone. On the Windows 
 - [ ] On the Windows PC, Sleep (never the Shut down that is chosen at first) "At a time" two minutes off: the warning comes with Cancel, over a full-screen window too, and Cancel on it leaves the computer on. (where: owner)
 - [ ] A Sleep plan made, the computer put to sleep by hand and woken after its time: it stays on; also when put to sleep for a few seconds after the warning came. (where: owner)
 - [ ] On the Windows PC with Pocketdesk's notifications turned off in Windows' settings: a Sleep plan is refused, and the phone says why. (where: owner)
-- [ ] An older computer: the phone says that its Pocketdesk is too old to plan this. (where: owner)
+- [ ] An older computer: the phone says that it did not answer, and that one with 0.9.2 or older cannot plan this. (where: owner)
