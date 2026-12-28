@@ -38,6 +38,8 @@ pub(crate) struct Node {
     size: (usize, usize),
     id: Arc<AtomicU32>,
     stop: Arc<AtomicBool>,
+    /// PipeWire let it go (it was restarted, say): no app can see it.
+    gone: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -53,9 +55,11 @@ impl Node {
     ) -> io::Result<Self> {
         let id = Arc::new(AtomicU32::new(NO_ID));
         let stop = Arc::new(AtomicBool::new(false));
+        let gone = Arc::new(AtomicBool::new(false));
         let (opened_tx, opened_rx) = mpsc::channel::<Result<(), String>>();
         let thread = {
-            let (name, id, stop) = (name.to_string(), id.clone(), stop.clone());
+            let (name, id) = (name.to_string(), id.clone());
+            let (stop, gone) = (stop.clone(), gone.clone());
             std::thread::Builder::new()
                 .name("camera-node".into())
                 .spawn(move || {
@@ -63,12 +67,14 @@ impl Node {
                     if let Err(e) = run(&name, size, fps, &latest, &id, &stop, &opened_tx) {
                         let _ = opened_tx.send(Err(e));
                     }
+                    gone.store(true, Ordering::Release);
                 })?
         };
         let node = Self {
             size: (width, height),
             id,
             stop,
+            gone,
             thread: Some(thread),
         };
         match opened_rx.recv_timeout(OPEN_WAIT) {
@@ -86,6 +92,11 @@ impl Node {
     /// size it was published at.
     pub(crate) fn resize(&self, width: usize, height: usize) -> bool {
         self.size == (width, height)
+    }
+
+    /// Whether it is no longer there, though nobody took it away.
+    pub(crate) fn gone(&self) -> bool {
+        self.gone.load(Ordering::Acquire)
     }
 
     /// Its id in PipeWire, once given.
@@ -194,7 +205,12 @@ fn run(
             .iterate(pipewire::loop_::Timeout::Finite(TICK));
         id.store(stream.node_id(), Ordering::Release);
         let decoded = latest.count();
-        if decoded != sent_up_to && matches!(stream.state(), StreamState::Streaming) {
+        let state = stream.state();
+        if matches!(state, StreamState::Error(_) | StreamState::Unconnected) {
+            tracing::warn!(?state, "PipeWire let the phone's camera go");
+            break;
+        }
+        if decoded != sent_up_to && matches!(state, StreamState::Streaming) {
             sent_up_to = decoded;
             let _ = stream.trigger_process();
         }

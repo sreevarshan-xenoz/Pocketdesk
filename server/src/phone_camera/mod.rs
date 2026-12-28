@@ -524,6 +524,10 @@ pub struct PhoneCamera {
     /// When its decoder was found stopped, while it waits to restart.
     died: Option<Instant>,
     restarts: Restarts,
+    /// When the published camera was found gone, while it waits to be
+    /// published again, and the times it was.
+    lost: Option<Instant>,
+    republished: Restarts,
     #[cfg(any(target_os = "linux", windows))]
     node: Option<node::Node>,
 }
@@ -541,6 +545,8 @@ impl PhoneCamera {
             start_decoder: Decoder::start,
             died: None,
             restarts: Restarts::default(),
+            lost: None,
+            republished: Restarts::default(),
             #[cfg(any(target_os = "linux", windows))]
             node: None,
         }
@@ -558,6 +564,7 @@ impl PhoneCamera {
         };
         self.decoder = None;
         self.died = None;
+        self.lost = None;
         self.latest.clear();
         if let Err(e) = self.publish(w, h) {
             self.close();
@@ -614,6 +621,7 @@ impl PhoneCamera {
         data: &[u8],
         now: Instant,
     ) -> io::Result<bool> {
+        self.keep_published(now)?;
         match self.lifecycle.frame(keyframe, seq, now) {
             Step::Decode => match self.decoder.as_mut().map(|d| d.feed(data)) {
                 Some(Fed::Queued) => Ok(false),
@@ -629,6 +637,35 @@ impl PhoneCamera {
                 Ok(false)
             }
         }
+    }
+
+    /// Publish the camera again if it went by itself, as when PipeWire is
+    /// restarted, after a wait as the decoder's; an error once it kept
+    /// going, and the cast should end: no app here can see it.
+    fn keep_published(&mut self, now: Instant) -> io::Result<()> {
+        #[cfg(any(target_os = "linux", windows))]
+        if self.node.as_ref().is_some_and(node::Node::gone) {
+            self.node = None;
+            self.lost = Some(now);
+        }
+        let (Some(lost), Some((width, height))) = (self.lost, self.lifecycle.size()) else {
+            return Ok(());
+        };
+        match self.republished.ask(lost, now) {
+            Restart::Wait => {}
+            Restart::GiveUp => {
+                self.close();
+                return Err(io::Error::other("PipeWire kept letting it go"));
+            }
+            Restart::Now => match self.publish(width, height) {
+                Ok(()) => self.lost = None,
+                Err(e) => {
+                    tracing::warn!(error = %e, "The phone's camera could not be published again");
+                    self.lost = Some(now);
+                }
+            },
+        }
+        Ok(())
     }
 
     /// The decoder stopped: collect it, and start another after its
