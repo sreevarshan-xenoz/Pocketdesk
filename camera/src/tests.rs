@@ -183,7 +183,13 @@ fn com_gets_the_camera_from_the_dll_and_lets_the_dll_go() {
         );
         assert!(source.GetStreamAttributes(1).is_err());
         assert_eq!(DllCanUnloadNow(), S_FALSE);
+        // One shut down by itself is not given again.
+        source.Shutdown().unwrap();
+        let next: IMFMediaSourceEx = activate.ActivateObject().unwrap();
+        assert_ne!(source, next);
+        assert!(next.GetCharacteristics().is_ok());
         activate.ShutdownObject().unwrap();
+        assert!(next.GetCharacteristics().is_err());
         assert_eq!(
             source.GetCharacteristics().unwrap_err().code(),
             MF_E_SHUTDOWN
