@@ -79,6 +79,9 @@ class ScanTest {
         assertEquals(Spot(1f, 1f), ScanRender.asWritten(Spot(0f, 0f), 180))
         assertEquals(Spot(1f, 0f), ScanRender.asWritten(Spot(0f, 0f), 270))
         assertEquals(Spot(0.2f, 0.3f), ScanRender.asWritten(Spot(0.2f, 0.3f), 0))
+        // Mirrored too: the top left as seen is the top right, or is where it was.
+        assertEquals(Spot(1f, 0f), ScanRender.asWritten(Spot(0f, 0f), 0, mirrored = true))
+        assertEquals(Spot(0f, 0f), ScanRender.asWritten(Spot(0f, 0f), 270, mirrored = true))
     }
 
     @Test

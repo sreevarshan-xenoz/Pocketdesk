@@ -21,7 +21,7 @@ object ScanRender {
     private const val QUALITY = 82
 
     /** [photo] upright, no side over [side] pixels. */
-    fun preview(photo: File, side: Int): Bitmap = turned(read(photo, side), upright(photo))
+    fun preview(photo: File, side: Int): Bitmap = upright(photo).let { turned(read(photo, side), it.degrees, it.mirrored) }
 
     /** Where the page is in [picture], or null when none stands out. */
     fun find(picture: Bitmap): Quad? {
@@ -39,11 +39,11 @@ object ScanRender {
     fun render(page: ScanPage, cap: Int = PAGE): Bitmap {
         val photo = read(page.photo, if (cap >= PAGE) Int.MAX_VALUE else cap * 2)
         // The page is where it is in the upright photo; the pixels are as the camera wrote them.
-        val degrees = upright(page.photo)
+        val (degrees, mirrored) = upright(page.photo)
         val across = if (degrees % 180 == 0) photo.width else photo.height
         val down = if (degrees % 180 == 0) photo.height else photo.width
         val (width, height) = page.quad.pageSize(across, down, cap, focal(page.photo))
-        val from = page.quad.corners.map { asWritten(it, degrees) }
+        val from = page.quad.corners.map { asWritten(it, degrees, mirrored) }
             .flatMap { listOf(it.x * photo.width, it.y * photo.height) }.toFloatArray()
         val to = floatArrayOf(0f, 0f, width.toFloat(), 0f, width.toFloat(), height.toFloat(), 0f, height.toFloat())
         val matrix = Matrix()
@@ -77,16 +77,22 @@ object ScanRender {
         }
     }
 
-    /** A place in the upright photo, in the photo as written, which is shown turned by [degrees]. */
-    internal fun asWritten(spot: Spot, degrees: Int): Spot = when (degrees) {
-        90 -> Spot(spot.y, 1f - spot.x)
-        180 -> Spot(1f - spot.x, 1f - spot.y)
-        270 -> Spot(1f - spot.y, spot.x)
-        else -> spot
+    /** A place in the upright photo, in the photo as written, which is shown [mirrored] and then turned by [degrees]. */
+    internal fun asWritten(spot: Spot, degrees: Int, mirrored: Boolean = false): Spot {
+        val turned = when (degrees) {
+            90 -> Spot(spot.y, 1f - spot.x)
+            180 -> Spot(1f - spot.x, 1f - spot.y)
+            270 -> Spot(1f - spot.y, spot.x)
+            else -> spot
+        }
+        return if (mirrored) Spot(1f - turned.x, turned.y) else turned
     }
 
-    private fun upright(photo: File): Int =
-        runCatching { ExifInterface(photo).rotationDegrees }.getOrDefault(0)
+    /** How a photo as written is to be shown: [mirrored] first, as some front cameras write it, then turned. */
+    private data class Upright(val degrees: Int, val mirrored: Boolean)
+
+    private fun upright(photo: File): Upright =
+        runCatching { ExifInterface(photo).let { Upright(it.rotationDegrees, it.isFlipped) } }.getOrDefault(Upright(0, false))
 
     /** The lens's focal length by the photo's long side, as the camera wrote it. */
     private fun focal(photo: File): Float {
@@ -122,9 +128,12 @@ object ScanRender {
         )
     }
 
-    private fun turned(picture: Bitmap, degrees: Int): Bitmap {
-        if (degrees % 360 == 0) return picture
-        val turn = Matrix().apply { postRotate(degrees.toFloat()) }
+    private fun turned(picture: Bitmap, degrees: Int, mirrored: Boolean = false): Bitmap {
+        if (degrees % 360 == 0 && !mirrored) return picture
+        val turn = Matrix().apply {
+            if (mirrored) postScale(-1f, 1f)
+            postRotate(degrees.toFloat())
+        }
         return Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, turn, true)
     }
 }
