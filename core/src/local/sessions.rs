@@ -168,6 +168,13 @@ pub fn take_session_kicks(state_dir: &Path, now_unix: u64) -> Vec<u64> {
         .collect()
 }
 
+/// Drop every [`request_kick_session`] there is, as a server starts.
+pub fn drop_session_kicks(state_dir: &Path) {
+    for path in kick_files(state_dir, "session") {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 /// The request to end `target`, a file of its own in `kicks/`.
 fn leave_kick(state_dir: &Path, target: &str, extension: &str, now_unix: u64) -> io::Result<()> {
     let dir = state_dir.join(KICKS_DIR);
@@ -456,6 +463,12 @@ mod tests {
         assert!(take_device_kicks(&dir, 1_010).is_empty());
         assert_eq!(take_session_kicks(&dir, 1_010), vec![7], "8 is stale");
         assert!(take_session_kicks(&dir, 1_010).is_empty(), "taken once");
+        // Those for an earlier server go as one starts, and no other request.
+        request_kick_session(&dir, 1, 1_000).unwrap();
+        request_kick_device(&dir, "phone", 1_000).unwrap();
+        drop_session_kicks(&dir);
+        assert!(take_session_kicks(&dir, 1_010).is_empty());
+        assert_eq!(take_device_kicks(&dir, 1_010), ["phone"]);
     }
 
     #[test]

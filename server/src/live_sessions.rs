@@ -277,6 +277,11 @@ pub async fn run_watcher() {
     let mut prev_content = String::new();
     let mut last_write = std::time::Instant::now() - MIRROR_HEARTBEAT;
     let mut last_sweep = std::time::Instant::now();
+    // Sessions are numbered anew by each server: one an earlier server was
+    // asked to end may be another phone's by now.
+    if let Ok(dir) = crate::state::state_dir() {
+        shared::drop_session_kicks(&dir);
+    }
     loop {
         tokio::time::sleep(Duration::from_secs(1)).await;
         let sweep = last_sweep.elapsed() >= crate::inbox::SWEEP;
