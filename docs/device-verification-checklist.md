@@ -320,7 +320,7 @@ is still filling in is dimmed. What to confirm on a real phone:
 - [ ] Shield tears down with the grab: "Privacy: off" → the red frame disappears immediately; force-killing the phone app mid-grab → frame gone after the TTL auto-release. (where: linux)
 - [ ] Non-wlroots desktop (GNOME/KDE/X11, or `POCKETDESK_SCREENCOPY=0` headless): no shield is attempted — grab still works, no crash, no "shield engaged" log line. (where: linux)
 - [ ] "Lock PC" / session-notification "Lock desktop" → screen locks (loginctl path).
-- [ ] Without `input` group: clean error, no crash. (where: linux)
+- [x] Without `input` group: clean error, no crash. (where: linux) (2026-12-28, a container with no `/dev/input` at all: the phone was told "no grabbable input devices (check /dev/input permissions)", and the server went on.)
 
 ## 10. Audio control (Tier-3 #16)
 
@@ -2948,10 +2948,10 @@ Owed:
 Built 2026-10-24. Unit-tested: the idle seconds from when the compositor said idle. The Linux code was type-checked and linted for `x86_64-unknown-linux-gnu` against the locked wayland-protocols; CI builds it.
 Owed:
 - [x] Sway (headless): with the phone's "Lock this computer when it leaves" on and the keyboard untouched, the phone gone (Wi-Fi off, its link ended) locked the computer once, at the set 2 minutes, the idle time from `ext-idle-notify-v1` (version 1 there) (Azure VM, Ubuntu 24.04, 2026-10-24). Found: a phone that left while the computer had data for it stayed linked for over 15 minutes (fixed in U1's own PR, `TCP_USER_TIMEOUT`).
-- [ ] Sway: touched meanwhile, it does not lock. (where: linux)
+- [x] Sway: touched meanwhile, it does not lock. (where: linux) (2026-12-28, a throwaway headless Sway, set to 2 minutes after the phone had gone, with no restart: a key every 14 s for 140 s and it was not locked; left alone from then it locked once, about two minutes later.)
 - [ ] Hyprland, the same; and a video playing (an idle inhibitor) not keeping it from locking where the compositor offers version 2. (where: linux)
-- [ ] A compositor without `ext-idle-notify-v1`: never locks, as before. (where: linux)
-- [ ] V5: the desktop app's Settings shows "Lock after the phone leaves" on Linux, and a change there is taken without a restart. (where: linux)
+- [x] A compositor without `ext-idle-notify-v1`: never locks, as before. (where: linux) (2026-12-28, a throwaway Weston: not locked 150 s after the phone left, set to 2 minutes.)
+- [x] V5: the desktop app's Settings shows "Lock after the phone leaves" on Linux, and a change there is taken without a restart. (where: linux) (2026-12-28, the app on a throwaway GNOME: shown, changed and saved; a change to the file is taken by a running server, seen on Sway.)
 
 ## 214. Driving another computer from Windows (shared input)
 
@@ -3382,6 +3382,7 @@ Built 2026-10-31. The wheel goes in 120ths of a notch (`wheel120`) from a comput
 - [x] Two throwaway servers on the Linux laptop's loopback, the second injecting into a headless sway (its virtual pointer), a `wev` filling its output: a whole notch up from a sender before fine scrolling gave source wheel, `axis` -15 and `value120` -120; four quarter notches down gave source continuous and `axis` 3.75 each, no `value120`; two half notches right continuous `axis` 7.5 each, no `value120` (the ignored live test `a_touchpads_fine_scroll_lands_in_120ths`). (where: linux)
       (2026-11-01, after review I1; a GTK4 window in the same sway read the notch as one wheel step and every fine turn as surface pixels: see the status history.)
 - [ ] Firefox and a GTK app under Sway or Hyprland without uinput: a slow two-finger scroll moves the page about as far as the same scroll on a laptop's own touchpad, with no jump at notch boundaries. (where: linux)
+      (2026-12-28, Chromium in a throwaway Sway: a notch 120 px, 40 turns of a twentieth or 8 of a quarter 360 px, down and up, none the wrong way; Firefox and a touchpad by hand are owed.)
 - [x] X11 (an Xorg session without uinput, through XTEST): the wheel scrolls up and down the right way, a click a notch. (2026-12-27, a throwaway X11: up, down, left and right one event a notch, the three buttons at the place tapped.)
 - [ ] KDE Plasma through the portal: a slow touchpad scroll from the window or the phone moves a few pixels at a time (`NotifyPointerAxis` pixels, 3.75 a quarter notch), the right way. (where: linux)
 - [x] GNOME through the portal: a slow touchpad scroll still scrolls, a notch once the turns make one. (Headless 2026-11-01, by the probe into `wev`: four turns of a quarter notch made one `value120` 120 notch; a real touchpad by hand is owed.) (where: linux)
@@ -3448,11 +3449,11 @@ Built 2026-11-01, off by default (`gnome_unattended`; Settings → Connection). 
 - [x] The first-input race on a real session: a pointer move sent before an app has bound the seat's pointer is lost to that app until the next time the pointer enters it (seen with `wev` started before the session); check a click right after a session starts lands in a window the pointer was already over. (2026-12-27, a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: the race was real there too and is fixed, the first tap and the first key both land.)
 - [ ] A real GNOME desk (Ubuntu 24.04 or newer, Fedora 41 or newer) with the switch on and no one at the desk: a paired phone starts a session with no dialog, the picture and a tap and a typed word arrive, the screen-sharing indicator shows while it runs and goes when the phone leaves, and nothing is left in `~/.local/state/pocketdesk` for it (no restore token). (where: linux) Half checked 2026-12-27 (a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone: no dialog, the picture, taps and typed words arrive; a real desk is left).
 - [x] The same with two monitors: `monitor_index` 1 records the second one (the logical monitor at its corner), and an absolute click lands on it. (2026-12-27, a throwaway GNOME 46, PipeWire 1.0.5 and a stand-in phone on two screens.)
-- [ ] With the switch off, or on KDE or Sway with it on, the capture goes through the portal as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (where: linux)
+- [x] With the switch off, or on KDE or Sway with it on, the capture goes through the portal as before (no mutter call in `busctl --user monitor org.gnome.Mutter.ScreenCast`). (where: linux) (2026-12-28, a throwaway GNOME with it off: the portal alone, no mutter call; a throwaway Sway with it on: its own screencopy as before, no mutter call. KDE not tried.)
 - [x] With `gnome-shell` stopped in the container (mutter's names gone) and the switch on: the log said once "Unattended GNOME capture through mutter did not start (… ServiceUnknown …): using the screen-sharing portal", and the portal path ran after it. (where: linux)
 - [ ] An older GNOME whose mutter has the ScreenCast API but no `org.gnome.Mutter.RemoteDesktop` (or refuses it): the same single log line and the portal's dialog. (where: linux)
 - [ ] The "Allow Remote Interaction" off case through the portal on a real GNOME: the server logs "Portal input not taken" once, and another computer's window onto this one (Settings → Other computers → Show its screen) goes view-only without a reconnect; the phone is no longer offered the pen. (where: second computer)
-- [ ] The desktop app's Settings → Connection shows "Unattended on GNOME" on Linux only, off by default, and a session started after turning it on takes the new path with no server restart. (where: linux)
+- [x] The desktop app's Settings → Connection shows "Unattended on GNOME" on Linux only, off by default, and a session started after turning it on takes the new path with no server restart. (where: linux) (2026-12-28, the app on a throwaway GNOME: off at first, turned on and saved there, and the next session was recorded through mutter with no server restart. That other systems leave it out is by the code alone.)
 
 ## 255. The phone's location for this computer's apps (GeoClue, Linux)
 
