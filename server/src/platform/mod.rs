@@ -121,6 +121,33 @@ pub fn notify_tagged(
     windows::notify_tagged(summary, body, tag, answers, app, pictures)
 }
 
+/// How long this computer has slept or hibernated in all since it started,
+/// by the clock that counts then and the one that does not; nothing where
+/// they cannot be read.
+pub fn asleep() -> std::time::Duration {
+    #[cfg(target_os = "linux")]
+    {
+        let read = |clock| {
+            let mut at = libc::timespec {
+                tv_sec: 0,
+                tv_nsec: 0,
+            };
+            // SAFETY: writes only to `at`.
+            (unsafe { libc::clock_gettime(clock, &mut at) } == 0)
+                .then(|| std::time::Duration::new(at.tv_sec as u64, at.tv_nsec as u32))
+        };
+        // The one that stands still first: read later, the other is no less.
+        match (read(libc::CLOCK_MONOTONIC), read(libc::CLOCK_BOOTTIME)) {
+            (Some(awake), Some(all)) => all.saturating_sub(awake),
+            _ => std::time::Duration::ZERO,
+        }
+    }
+    #[cfg(windows)]
+    return windows::asleep();
+    #[cfg(not(any(windows, target_os = "linux")))]
+    std::time::Duration::ZERO
+}
+
 /// Show a toast that stays, with one `button` (its name and label), and run
 /// `pressed` when it is; [`remove_choice`] takes it back. One at a time.
 #[cfg(windows)]

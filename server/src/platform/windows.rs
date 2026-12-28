@@ -14,12 +14,14 @@ use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey,
     RegCreateKeyExW, RegDeleteKeyValueW, RegDeleteTreeW, RegSetValueExW,
 };
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::Threading::{
     CreateEventW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, OpenProcess, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     QueryFullProcessImageNameW, SetEvent, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
+use windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
@@ -687,6 +689,18 @@ pub(super) fn remove_tagged(tag: &str) {
     if let Err(e) = removed {
         tracing::debug!("could not remove the toast {tag}: {e}");
     }
+}
+
+/// See [`super::asleep`].
+pub(super) fn asleep() -> std::time::Duration {
+    let mut awake = 0u64;
+    // SAFETY: writes only to `awake`, in tenths of a microsecond.
+    if !unsafe { QueryUnbiasedInterruptTime(&mut awake) }.as_bool() {
+        return std::time::Duration::ZERO;
+    }
+    // SAFETY: takes nothing.
+    let all = std::time::Duration::from_millis(unsafe { GetTickCount64() });
+    all.saturating_sub(std::time::Duration::from_nanos(awake.saturating_mul(100)))
 }
 
 /// The toast with a choice on screen now, kept for its handler.

@@ -182,9 +182,12 @@ pub async fn run() {
             continue;
         }
         let now = now_unix();
+        if let Some((warning, at)) = &mut warned {
+            at.slept |= crate::platform::asleep() > warning.asleep + Duration::from_secs(1);
+        }
         let next = step(&plan, now, warned.as_ref().map(|(_, at)| *at));
-        if let Some((_, warned)) = &mut warned {
-            warned.looked_unix = now;
+        if let Some((_, at)) = &mut warned {
+            at.looked_unix = now;
         }
         let secs = match next {
             Step::Wait(secs) => secs.clamp(NEAR, if warned.is_some() { NEAR } else { FAR }),
@@ -192,6 +195,7 @@ pub async fn run() {
                 let at = Warned {
                     at_unix: now,
                     looked_unix: now,
+                    slept: false,
                 };
                 warned = Some((Warning::show(&dir, &plan), at));
                 NEAR
@@ -264,6 +268,8 @@ struct Warning {
     shown: Arc<AtomicU32>,
     /// It is on the screen, or was: the notification or the words.
     seen: Arc<AtomicBool>,
+    /// How long the computer had slept in all when it was given.
+    asleep: Duration,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -285,6 +291,7 @@ impl Warning {
             task: tokio::spawn(notice(title, text, shown.clone(), seen.clone(), cancel)),
             shown,
             seen,
+            asleep: crate::platform::asleep(),
         }
     }
 
@@ -407,6 +414,13 @@ mod tests {
             said.body,
             json!({"ok": false, "request": "r1", "plan": null, "error": "no"})
         );
+    }
+
+    #[test]
+    fn a_computer_awake_does_not_count_as_having_slept() {
+        let before = crate::platform::asleep();
+        std::thread::sleep(Duration::from_millis(60));
+        assert!(crate::platform::asleep() < before + Duration::from_millis(500));
     }
 
     #[test]

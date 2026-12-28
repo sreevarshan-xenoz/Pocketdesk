@@ -109,9 +109,12 @@ pub struct Warned {
     pub at_unix: u64,
     /// When the plan was last looked at since: every second.
     pub looked_unix: u64,
+    /// The computer slept since, by its own clocks.
+    pub slept: bool,
 }
 
-/// Not looked at for longer than this, the computer slept meanwhile.
+/// Not looked at for longer than this, the computer slept meanwhile, on one
+/// whose clocks do not tell.
 const SLEPT_SECS: u64 = 10;
 
 /// The step for `plan` at `now_unix`, once `warned` of. Nothing is ever
@@ -119,7 +122,7 @@ const SLEPT_SECS: u64 = 10;
 pub fn step(plan: &Plan, now_unix: u64, warned: Option<Warned>) -> Step {
     let left = plan.secs_left(now_unix);
     match warned {
-        Some(warned) if now_unix > warned.looked_unix + SLEPT_SECS => Step::Drop,
+        Some(warned) if warned.slept || now_unix > warned.looked_unix + SLEPT_SECS => Step::Drop,
         _ if !plan.stands(now_unix) => Step::Drop,
         None if left == 0 => Step::Drop,
         None if left <= WARN_SECS => Step::Warn,
@@ -216,6 +219,7 @@ mod tests {
         Some(Warned {
             at_unix,
             looked_unix: now_unix - 1,
+            slept: false,
         })
     }
 
@@ -238,12 +242,20 @@ mod tests {
             "long past"
         );
         // Slept from half a minute before it, warned of already.
-        let before = Some(Warned {
+        let before = Warned {
             at_unix: 9_940,
             looked_unix: 9_970,
-        });
-        assert_eq!(step(&plan, 9_975, before), Step::Wait(25));
-        assert_eq!(step(&plan, 10_030, before), Step::Drop);
+            slept: false,
+        };
+        assert_eq!(step(&plan, 9_975, Some(before)), Step::Wait(25));
+        assert_eq!(step(&plan, 10_030, Some(before)), Step::Drop);
+        // However short the sleep, where the clocks tell of it.
+        let slept = Warned {
+            looked_unix: 9_999,
+            slept: true,
+            ..before
+        };
+        assert_eq!(step(&plan, 10_002, Some(slept)), Step::Drop);
         // Woken seconds before it: warned of in full first.
         assert_eq!(step(&plan, 9_995, None), Step::Warn);
         assert_eq!(step(&plan, 10_000, warned(9_995, 10_000)), Step::Wait(45));
