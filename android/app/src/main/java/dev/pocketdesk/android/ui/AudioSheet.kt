@@ -52,6 +52,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -151,6 +153,9 @@ fun AudioControlSheet(
     // As with the players: a read from before a change must not undo it.
     val appReads = remember { java.util.concurrent.atomic.AtomicInteger() }
 
+    // One change at a time: an answer says which action it is to, not which program.
+    val appChanges = remember { Mutex() }
+
     /** [body] naming the chosen player, if one is. */
     fun withPlayer(body: JSONObject): JSONObject =
         body.apply { ComputerPlayers.named(chosenPlayer)?.let { put("player", it) } }
@@ -217,7 +222,7 @@ fun AudioControlSheet(
     fun changeApp(body: JSONObject, done: () -> Unit = {}) {
         appReads.incrementAndGet()
         scope.launch {
-            val why = whyNot(askApps(body))
+            val why = whyNot(appChanges.withLock { askApps(body) })
             refreshApps()
             // Why it was not done stays until the next read.
             if (why != null) appsError = why

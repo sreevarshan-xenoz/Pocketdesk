@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Two programs changed at once each get their own answer** (review of #696). The computer's answer names the action, not the program, so a second change sent before the first was answered could take that answer for its own, and a refusal was lost. The phone sends one at a time now.
 - 2026-12-28: **The phone says when a program's volume was not changed** (review of #696). A change the computer never answered put the slider back without a word; it says why now. An older read no longer clears or replaces what a newer one said. **Checked:** a test of the answers.
 - 2026-12-28: **A Chromium call goes by Chromium's name** (review of #696). In the list of programs its calls went by their sound library's, "WEBRTC VoiceEngine". **Checked:** a test.
 - 2026-12-28: **Two programs with long names stay two** (review of #696). On Linux a program's id was cut to 64 characters as its shown name is, so two that differed only after that were one row, and a change went to both. The id is whole now. **Checked:** a test with two such names.
