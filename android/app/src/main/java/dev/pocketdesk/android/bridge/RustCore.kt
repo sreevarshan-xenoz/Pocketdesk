@@ -287,6 +287,7 @@ object RustCore {
     private external fun nativeSendMicOpus(opus: ByteArray): String
     private external fun nativeStopMic(): String
     private external fun nativeSendPowerCommand(address: String, port: Int, action: String): String
+    private external fun nativePowerLater(address: String, port: Int, action: String, inSecs: Int): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
         port: Int,
@@ -1638,6 +1639,13 @@ object RustCore {
     /** Ask for [action] ("sleep", "hibernate", "shutdown", "restart"): the answer's JSON, `{"silent":true}` for none. */
     fun sendPowerCommand(address: String, port: Int, action: String): Result<String> =
         envelope(nativeSendPowerCommand(address, port, action))
+
+    /**
+     * The computer's planned power action: seen with an empty [action], dropped with "cancel", else
+     * planned in [inSecs]. The answer's JSON, `{"silent":true}` from a computer that knows no plans.
+     */
+    fun powerLater(address: String, port: Int, action: String = "", inSecs: Int = 0): Result<String> =
+        envelope(nativePowerLater(address, port, action, inSecs))
 
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =

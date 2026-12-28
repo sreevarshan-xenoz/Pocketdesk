@@ -4295,3 +4295,13 @@ Built 2026-12-28. "Scan paper" in a computer's menu on the phone. Finding, strai
 - [ ] The computer away when Send is pressed: the usual transfer notification, and it goes on the retry. (where: owner)
 - [ ] The computer away for good after Send: "Scan paper" opened later shows the same pages, and Send puts them there. (where: owner)
 - [ ] After that, "Scan paper" opened and Pocketdesk then swiped away from the list of recent apps: the pages are there the next time. (where: owner)
+
+## 317. Power off later
+
+Built 2026-12-28. "Later…" in a computer's Power on the phone. On the Windows PC only Sleep is to be tried this way, or a plan that is cancelled: nothing may restart or shut it down.
+
+- [ ] Shut down in 30 minutes from the phone: the phone says at what time, the computer app says it on every page, by the phone's name, and Cancel there leaves the computer on. (where: owner)
+- [ ] On the Linux computer, Sleep "At a time" two minutes off: a warning with Cancel a minute before, then it sleeps. (where: owner)
+- [ ] On the Windows PC, a plan two minutes off: the warning comes with Cancel, over a full-screen window too, and Cancel on it leaves the computer on. (where: owner)
+- [ ] A plan made, the computer put to sleep by hand and woken after its time: it stays on. (where: owner)
+- [ ] An older computer: the phone says that its Pocketdesk is too old to plan this. (where: owner)

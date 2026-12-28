@@ -896,6 +896,29 @@
     <string name="power_done_shut_down">El equipo se está apagando.</string>
     <string name="power_failed">El equipo no lo hizo: %1$s</string>
     <string name="power_silent">Se pidió al equipo, pero no respondió. Uno con Pocketdesk 0.9.1 o anterior nunca lo hace.</string>
+    <string name="power_later">Más tarde…</string>
+    <string name="power_later_title">Más tarde: %1$s</string>
+    <string name="power_later_at">A una hora</string>
+    <string name="power_later_set">Programar</string>
+    <string name="power_later_cancel">Cancelarlo</string>
+    <string name="power_later_cancelled">Cancelado. El equipo sigue encendido.</string>
+    <string name="power_later_warned">Un minuto antes, el equipo avisa, con Cancelar.</string>
+    <string name="power_later_warned_ends">Un minuto antes, el equipo avisa, con Cancelar. Después se cierran los programas abiertos en él, y lo que no esté guardado se puede perder.</string>
+    <string name="power_later_too_old">El Pocketdesk de este equipo es demasiado antiguo para programarlo. Actualízalo.</string>
+    <string name="power_plan_sleep">Se suspende a las %1$s</string>
+    <string name="power_plan_hibernate">Hiberna a las %1$s</string>
+    <string name="power_plan_restart">Se reinicia a las %1$s</string>
+    <string name="power_plan_shut_down">Se apaga a las %1$s</string>
+    <plurals name="power_later_minutes">
+        <item quantity="one">En %1$d minuto</item>
+        <item quantity="many">En %1$d minutos</item>
+        <item quantity="other">En %1$d minutos</item>
+    </plurals>
+    <plurals name="power_later_hours">
+        <item quantity="one">En %1$d hora</item>
+        <item quantity="many">En %1$d horas</item>
+        <item quantity="other">En %1$d horas</item>
+    </plurals>
     <string name="command_menu">Ejecutar un comando</string>
     <string name="command_title">Ejecutar un comando en %1$s</string>
     <string name="command_hint">Una línea de comandos, ejecutada allí como su dueño. El equipo solo lo permite con \"Run commands\" activado para este teléfono en Devices, y lo detiene al cabo de un minuto.</string>

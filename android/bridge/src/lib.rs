@@ -2587,6 +2587,25 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPow
     to_jstring(&mut env, json)
 }
 
+/// "Power off later": see the plan (`action` empty), "cancel" it, or plan
+/// `action` in `in_secs`: `{"ok": {ok, error?, plan}}`, or `{"ok":
+/// {"silent": true}}` from a computer that does not know of plans.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePowerLater(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    action: JString<'_>,
+    in_secs: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let action = jstring_to_string(&mut env, &action);
+    let in_secs = u32::try_from(in_secs).unwrap_or(0);
+    let json = envelope(RUNTIME.block_on(api::power_later(address, port as u16, action, in_secs)));
+    to_jstring(&mut env, json)
+}
+
 /// Open a terminal on the computer: its id.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalOpen(

@@ -1758,10 +1758,12 @@ fun RemoteScreen(
     if (showPower) {
         PowerDialog(
             name = HostStore.shownName(context, address),
+            address = address,
+            controlPort = controlPort,
             onDismiss = { showPower = false },
-            onPick = { action ->
+            onAsk = { ask ->
                 scope.launch(Dispatchers.IO) {
-                    val said = askPower(context, address, controlPort, action)
+                    val said = ask()
                     withContext(Dispatchers.Main) { sendTextNotice = said }
                 }
             },

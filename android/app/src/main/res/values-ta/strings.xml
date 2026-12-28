@@ -890,6 +890,27 @@
     <string name="power_done_shut_down">கணினி அணைகிறது.</string>
     <string name="power_failed">கணினி அதைச் செய்யவில்லை: %1$s</string>
     <string name="power_silent">கணினியைக் கேட்டோம், ஆனால் பதில் வரவில்லை. Pocketdesk 0.9.1 அல்லது அதற்கு முந்தையது பதில் தருவதில்லை.</string>
+    <string name="power_later">பின்னர்…</string>
+    <string name="power_later_title">பின்னர்: %1$s</string>
+    <string name="power_later_at">ஒரு நேரத்தில்</string>
+    <string name="power_later_set">அமை</string>
+    <string name="power_later_cancel">ரத்து செய்</string>
+    <string name="power_later_cancelled">ரத்து செய்யப்பட்டது. கணினி இயங்கிக்கொண்டே இருக்கும்.</string>
+    <string name="power_later_warned">ஒரு நிமிடத்திற்கு முன் கணினி எச்சரிக்கும்; அங்கே ரத்து செய்யலாம்.</string>
+    <string name="power_later_warned_ends">ஒரு நிமிடத்திற்கு முன் கணினி எச்சரிக்கும்; அங்கே ரத்து செய்யலாம். பிறகு அதில் திறந்துள்ள நிரல்கள் மூடப்படும், சேமிக்காத வேலை இழக்கப்படலாம்.</string>
+    <string name="power_later_too_old">இந்தக் கணினியின் Pocketdesk இதைத் திட்டமிட மிகவும் பழையது. அதைப் புதுப்பிக்கவும்.</string>
+    <string name="power_plan_sleep">%1$s மணிக்கு உறங்கும்</string>
+    <string name="power_plan_hibernate">%1$s மணிக்கு ஆழ்உறக்கம் கொள்ளும்</string>
+    <string name="power_plan_restart">%1$s மணிக்கு மறுதொடங்கும்</string>
+    <string name="power_plan_shut_down">%1$s மணிக்கு அணையும்</string>
+    <plurals name="power_later_minutes">
+        <item quantity="one">%1$d நிமிடத்தில்</item>
+        <item quantity="other">%1$d நிமிடங்களில்</item>
+    </plurals>
+    <plurals name="power_later_hours">
+        <item quantity="one">%1$d மணிநேரத்தில்</item>
+        <item quantity="other">%1$d மணிநேரங்களில்</item>
+    </plurals>
     <string name="command_menu">கட்டளையை இயக்கு</string>
     <string name="command_title">%1$s-இல் கட்டளையை இயக்கு</string>
     <string name="command_hint">ஒரு கட்டளை வரி, அங்கு அதன் உரிமையாளராக இயங்கும். கணினியின் Devices-இல் இந்தத் தொலைபேசிக்கு \"Run commands\" இயக்கப்பட்டிருந்தால் மட்டுமே அனுமதிக்கும்; ஒரு நிமிடத்தில் நிறுத்திவிடும்.</string>
