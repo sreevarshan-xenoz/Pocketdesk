@@ -32,7 +32,7 @@ class ProgramsTest {
     fun aRefusalAnOffSwitchAndSilenceAreEachTheirOwn() {
         assertEquals(ProgramsReply.Refused("no"), ProgramsReply.read("""{"ok":false,"error":"no"}"""))
         assertEquals(ProgramsReply.Off, ProgramsReply.read("""{"ok":false,"off":true}"""))
-        assertEquals(ProgramsReply.TooOld, ProgramsReply.read("""{"silent":true}"""))
+        assertEquals(ProgramsReply.Silent, ProgramsReply.read("""{"silent":true}"""))
         assertEquals(ProgramsReply.Refused(null), ProgramsReply.read("nonsense"))
     }
 
@@ -40,9 +40,24 @@ class ProgramsTest {
     fun aListStaysWhenOneAskGoesUnanswered() {
         val list = ProgramsReply.Listed(listOf(Program("a", "Game", 1, 1, stuck = false)))
         assertEquals(list, list.then(ProgramsReply.Unreached("away")))
-        assertEquals(list, list.then(ProgramsReply.TooOld))
+        assertEquals(list, list.then(ProgramsReply.Silent))
         assertEquals(ProgramsReply.Off, list.then(ProgramsReply.Off))
         assertEquals(ProgramsReply.Refused("no"), list.then(ProgramsReply.Refused("no")))
         assertEquals(list, ProgramsReply.Unreached("away").then(list))
+    }
+
+    @Test
+    fun onlyAComputerThatNeverAnswersIsAskedNoMore() {
+        val list = ProgramsReply.Listed(listOf(Program("a", "Game", 1, 1, stuck = false)))
+        val twice = Asking().after(ProgramsReply.Silent).after(ProgramsReply.Silent)
+        assertEquals(true, twice.goesOn)
+        assertEquals(null, twice.reply)
+        assertEquals(false, twice.after(ProgramsReply.Silent).goesOn)
+        assertEquals(true, twice.after(ProgramsReply.Unreached("away")).goesOn)
+        // One that has answered is only busy, however long.
+        var known = twice.after(list)
+        repeat(9) { known = known.after(ProgramsReply.Silent) }
+        assertEquals(true, known.goesOn)
+        assertEquals(list, known.reply)
     }
 }

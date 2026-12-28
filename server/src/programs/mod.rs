@@ -499,11 +499,14 @@ async fn obey(ask: Ask, device: String) -> Value {
                             "Ended {name} for {phone}{}",
                             if force.is_empty() { "" } else { " (forced)" }
                         );
-                        crate::platform::notify(
-                            &format!("{name} was ended"),
-                            &format!("Asked from {phone}."),
-                            Duration::from_secs(10),
-                        );
+                        // By itself: the phone's answer does not wait for it.
+                        std::thread::spawn(move || {
+                            crate::platform::notify(
+                                &format!("{name} was ended"),
+                                &format!("Asked from {phone}."),
+                                Duration::from_secs(10),
+                            );
+                        });
                     }
                     json!({ "ok": true, "open": false })
                 }

@@ -23,19 +23,19 @@ sealed interface ProgramsReply {
     /** Its owner has not turned this on. */
     data object Off : ProgramsReply
 
-    /** It said nothing: a Pocketdesk that does not know of this. */
-    data object TooOld : ProgramsReply
+    /** It said nothing: a Pocketdesk that does not know of this, or one kept busy. */
+    data object Silent : ProgramsReply
 
     /** What to show after this once [next] came: a list stays when one ask of many goes unanswered. */
     fun then(next: ProgramsReply): ProgramsReply =
-        if (this is Listed && (next is Unreached || next == TooOld)) this else next
+        if (this is Listed && (next is Unreached || next == Silent)) this else next
 
     companion object {
         /** Reads `kdeconnect.pocketdesk.programs`' answer, or the bridge's `{silent}`. */
         fun read(json: String): ProgramsReply = runCatching {
             val reply = JSONObject(json)
             when {
-                reply.optBoolean("silent") -> TooOld
+                reply.optBoolean("silent") -> Silent
                 reply.optBoolean("off") -> Off
                 !reply.optBoolean("ok") -> Refused(reply.optString("error").ifBlank { null })
                 reply.has("open") -> Ended(reply.optBoolean("open"))
@@ -58,5 +58,19 @@ sealed interface ProgramsReply {
                 )
             }.distinctBy { it.id }
         }
+    }
+}
+
+/** How many asks in a row go unanswered before a computer that never answered one counts as too old to. */
+private const val SILENCES = 3
+
+/** The asks for a computer's programs so far: the [reply] to show, and whether to ask again. */
+data class Asking(val reply: ProgramsReply? = null, private val knows: Boolean = false, private val silences: Int = 0) {
+    val goesOn: Boolean get() = knows || silences < SILENCES
+
+    fun after(now: ProgramsReply): Asking = when (now) {
+        ProgramsReply.Silent -> copy(silences = silences + 1)
+        is ProgramsReply.Unreached -> copy(reply = reply?.then(now) ?: now)
+        else -> Asking(reply?.then(now) ?: now, knows = true)
     }
 }

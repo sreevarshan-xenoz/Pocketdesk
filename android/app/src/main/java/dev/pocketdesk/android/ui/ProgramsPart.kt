@@ -59,11 +59,12 @@ fun ProgramsPart(address: String, controlPort: Int) {
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(address, controlPort, lifecycleOwner) {
+        var asking = Asking()
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            // One that is too old will not know the next time either.
-            while (reply != ProgramsReply.TooOld) {
+            while (asking.goesOn) {
                 val now = withContext(Dispatchers.IO) { askPrograms(context, address, controlPort) }
-                reply = reply?.then(now) ?: now
+                asking = asking.after(now)
+                reply = asking.reply
                 delay(AGAIN_MS)
             }
         }
@@ -92,7 +93,7 @@ fun ProgramsPart(address: String, controlPort: Int) {
     }
 
     when (val now = reply) {
-        null, ProgramsReply.TooOld, is ProgramsReply.Ended -> Unit
+        null, ProgramsReply.Silent, is ProgramsReply.Ended -> Unit
         ProgramsReply.Off -> Note(stringResource(R.string.programs_off))
         // The sheet says that the computer does not answer.
         is ProgramsReply.Unreached -> Unit
@@ -193,7 +194,9 @@ private fun Context.whatCame(name: String, answer: ProgramsReply): String = when
     is ProgramsReply.Refused -> getString(R.string.programs_failed, name, plainErrorText(answer.why))
     is ProgramsReply.Unreached -> getString(R.string.programs_failed, name, plainErrorText(answer.why))
     ProgramsReply.Off -> getString(R.string.programs_off)
-    ProgramsReply.TooOld, is ProgramsReply.Listed -> getString(R.string.programs_failed, name, plainErrorText(null))
+    // It was asked, and may have done it.
+    ProgramsReply.Silent -> getString(R.string.programs_silent, name)
+    is ProgramsReply.Listed -> getString(R.string.programs_failed, name, plainErrorText(null))
 }
 
 /** Ask which programs use the most, or to end the one called [end]. Blocks. */

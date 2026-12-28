@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A busy computer is not taken for an old one.** One answer that came late hid the programs for as long as "How it is doing" was open, and an end answered late was said to have failed. The phone tries three times before it gives up on a computer that never answered, waits longer for an end, and says when it cannot know. **Checked:** tests; from an audit of #703.
 - 2026-12-28: **A Flatpak in the programs' list has its plain name.** One that runs in Electron or Python had its Flatpak id mixed into its name, and its helpers were a row of their own. **Checked:** a test; from an audit of #703.
 - 2026-12-28: **On Windows too, a phone cannot end what Pocketdesk runs in.** A server started from a terminal showed that terminal among the programs; what started it is left out now, as on Linux. A server run as administrator lists only its own user's programs. **Checked:** tests under Wine; from an audit of #703.
 - 2026-12-28: **Two Python programs are two in the programs' list.** On Windows every process of one Python, Java or PowerShell was one row, so forcing one job ended them all; each is its own now, told apart by its number. On Linux a script counts with its folder, so two `main.py` are two. **Checked:** tests, the Windows one under Wine; from an audit of #703.

@@ -1208,6 +1208,7 @@
     <string name="programs_open">Puede estar bloqueado, o preguntando en el equipo por algo sin guardar. Si lo fuerzas, se cierra al momento y se pierde lo que no esté guardado.</string>
     <string name="programs_force">Forzar</string>
     <string name="programs_failed">No se pudo cerrar %1$s: %2$s</string>
+    <string name="programs_silent">El equipo no dijo si %1$s se cerró. La lista muestra si sigue abierto.</string>
     <string name="camera_channel">Fotos que pide el equipo</string>
     <string name="camera_channel_description">Ofrece la cámara cuando un equipo pide una foto a este teléfono</string>
     <string name="camera_ask_title">%1$s pide una foto</string>

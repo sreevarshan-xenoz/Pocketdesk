@@ -4192,6 +4192,7 @@ pub async fn send_power_command(
         port,
         "kdeconnect.pocketdesk.power",
         serde_json::json!({ "action": action }),
+        ANSWERS_IN,
     )
     .await
 }
@@ -4207,7 +4208,8 @@ pub async fn power_later(
     in_secs: u32,
 ) -> Result<serde_json::Value, String> {
     let body = power_later_body(&action, in_secs);
-    ask_or_silent(&address, port, "kdeconnect.pocketdesk.power_later", body).await
+    let kind = "kdeconnect.pocketdesk.power_later";
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN).await
 }
 
 fn power_later_body(action: &str, in_secs: u32) -> serde_json::Value {
@@ -4229,7 +4231,14 @@ pub async fn programs(
     force: bool,
 ) -> Result<serde_json::Value, String> {
     let body = programs_body(&end, force);
-    ask_or_silent(&address, port, "kdeconnect.pocketdesk.programs", body).await
+    // One asked to close has four seconds, on a computer that may be slow.
+    let wait = if end.is_empty() {
+        ANSWERS_IN
+    } else {
+        ANSWERS_IN * 2
+    };
+    let kind = "kdeconnect.pocketdesk.programs";
+    ask_or_silent(&address, port, kind, body, wait).await
 }
 
 fn programs_body(end: &str, force: bool) -> serde_json::Value {
@@ -4240,17 +4249,20 @@ fn programs_body(end: &str, force: bool) -> serde_json::Value {
     }
 }
 
+/// How long most answers may take.
+const ANSWERS_IN: Duration = Duration::from_secs(6);
+
 /// Ask with a packet of `kind`, which its answer has too, `body` with an id
-/// of its own; `{silent: true}` when it was asked and nothing came.
+/// of its own; `{silent: true}` when it was asked and nothing came in `wait`.
 async fn ask_or_silent(
     address: &str,
     port: u16,
     kind: &str,
     mut body: serde_json::Value,
+    wait: Duration,
 ) -> Result<serde_json::Value, String> {
     body["request"] = serde_json::json!(uuid::Uuid::new_v4().simple().to_string());
     let request = NetworkPacket::new(kind).with_body(body);
-    let wait = Duration::from_secs(6);
     let any = |reply: &serde_json::Value| reply_answers(&request.body, reply);
     let answered = match request_answer(address, port, &request, kind, wait, any).await {
         Ok(Some(body)) => return Ok(body),
