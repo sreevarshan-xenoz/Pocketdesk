@@ -3,14 +3,14 @@
 //! the server on a pipe of the test's own.
 
 use std::fs::File;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle};
 use std::sync::{Mutex, MutexGuard, Once};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CLASS_E_CLASSNOTAVAILABLE, HANDLE, S_FALSE, S_OK};
 use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::Storage::FileSystem::PIPE_ACCESS_OUTBOUND;
+use windows::Win32::Storage::FileSystem::PIPE_ACCESS_DUPLEX;
 use windows::Win32::System::Com::IClassFactory;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, PIPE_TYPE_BYTE};
@@ -33,23 +33,38 @@ fn alone() -> MutexGuard<'static, ()> {
     ONE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn source(pipe: &'static str) -> IMFMediaSource {
-    let activate: IMFActivate = ComObject::new(Activate::new(pipe).unwrap()).into_interface();
-    // SAFETY: a live interface.
-    unsafe { activate.ActivateObject().unwrap() }
+/// The source of a camera the server gave `key`, if it gave one.
+fn source(key: Option<&str>) -> IMFMediaSource {
+    let activate: IMFActivate = ComObject::new(Activate::new().unwrap()).into_interface();
+    // SAFETY: a live interface; the text outlives the call.
+    unsafe {
+        if let Some(key) = key {
+            activate
+                .SetString(&GUID::from_u128(wire::KEY), &HSTRING::from(key))
+                .unwrap();
+        }
+        activate.ActivateObject().unwrap()
+    }
 }
 
-/// The pipe `name`, once who reads it has opened it, or as it is made.
-fn serve(name: &str) -> impl FnOnce() -> File + Send + use<> {
+/// A key of the test's own.
+fn key(own: u8) -> String {
+    wire::key(&[own; 48])
+}
+
+/// The pipe of `key`'s camera, once who reads it has opened it and said the
+/// secret, or as it is made.
+fn serve(key: &str) -> impl FnOnce() -> File + Send + use<> {
+    let door = wire::door(key).unwrap();
     // SAFETY: a name that outlives the call; the handle is the file's.
     let pipe = unsafe {
         let made = CreateNamedPipeW(
-            &HSTRING::from(name),
-            PIPE_ACCESS_OUTBOUND,
+            &HSTRING::from(&door.pipe),
+            PIPE_ACCESS_DUPLEX,
             PIPE_TYPE_BYTE,
             4,
             1 << 16,
-            0,
+            1 << 10,
             0,
             None,
         );
@@ -60,6 +75,10 @@ fn serve(name: &str) -> impl FnOnce() -> File + Send + use<> {
         // One already connected is an error that says so.
         // SAFETY: the open file's handle.
         let _ = unsafe { ConnectNamedPipe(HANDLE(pipe.as_raw_handle()), None) };
+        let mut said = [0; wire::SECRET];
+        if (&pipe).read_exact(&mut said).is_ok() {
+            assert_eq!(said, door.secret);
+        }
         pipe
     }
 }
@@ -144,14 +163,17 @@ fn com_gets_the_camera_from_the_dll_and_lets_the_dll_go() {
             .unwrap();
         let factory = IClassFactory::from_raw(made);
         let activate: IMFActivate = factory.CreateInstance(None).unwrap();
-        // What the service sets on it is on the source.
+        // What the service sets on it is on the source, but for the key.
         activate.SetUINT32(&GUID::from_u128(7), 77).unwrap();
-        assert_eq!(activate.GetCount().unwrap(), 1);
+        let secret = GUID::from_u128(wire::KEY);
+        activate.SetString(&secret, &HSTRING::from(key(4))).unwrap();
+        assert_eq!(activate.GetCount().unwrap(), 2);
         let source: IMFMediaSourceEx = activate.ActivateObject().unwrap();
         let again: IMFMediaSourceEx = activate.ActivateObject().unwrap();
         assert_eq!(source, again);
         let attributes = source.GetSourceAttributes().unwrap();
         assert_eq!(attributes.GetUINT32(&GUID::from_u128(7)).unwrap(), 77);
+        assert!(attributes.GetStringLength(&secret).is_err());
         let stream = source.GetStreamAttributes(0).unwrap();
         assert_eq!(
             stream
@@ -173,16 +195,18 @@ fn com_gets_the_camera_from_the_dll_and_lets_the_dll_go() {
 #[test]
 fn a_program_gets_the_phones_pictures_in_each_type() {
     let _alone = alone();
-    let name = r"\\.\pipe\pocketdesk-camera-test-types";
+    let key = key(1);
     let colour = [180, 90, 160];
-    let connect = serve(name);
+    let connect = serve(&key);
+    let door = wire::door(&key).unwrap();
+    let own = key.clone();
     let (done, ended) = std::sync::mpsc::channel::<()>();
     let server = std::thread::spawn(move || {
         let mut connect = Some(connect);
         while ended.try_recv() == Err(std::sync::mpsc::TryRecvError::Empty) {
             let mut pipe = match connect.take() {
                 Some(connect) => connect(),
-                None => serve(name)(),
+                None => serve(&own)(),
             };
             let picture = plain(1280, 720, colour);
             let _ = pipe.write_all(&wire::hello(1280, 720).unwrap());
@@ -193,7 +217,7 @@ fn a_program_gets_the_phones_pictures_in_each_type() {
     });
     // Opened again for each, as a program does that changes its mind.
     for at in 0..4 {
-        let source = source(name);
+        let source = source(Some(&key));
         let reader = reader(&source);
         // SAFETY: live interfaces; the reader may have shut the source down.
         let (size, kind) = unsafe {
@@ -219,20 +243,20 @@ fn a_program_gets_the_phones_pictures_in_each_type() {
     }
     done.send(()).unwrap();
     // Lets a server that waits for one more reader go.
-    let _ = File::open(name);
+    let _ = File::open(door.pipe);
     server.join().unwrap();
 }
 
 #[test]
 fn it_is_black_without_a_phone_and_shows_the_next_one() {
     let _alone = alone();
-    let name = r"\\.\pipe\pocketdesk-camera-test-phones";
-    let source = source(name);
+    let key = key(2);
+    let source = source(Some(&key));
     let reader = reader(&source);
     let black = Picture::black(1280, 720).nv12().to_vec();
     assert_eq!(next(&reader), black);
     for colour in [[200, 100, 100], [60, 140, 120]] {
-        let connect = serve(name);
+        let connect = serve(&key);
         let server = std::thread::spawn(move || {
             let mut pipe = connect();
             pipe.write_all(&wire::hello(1280, 720).unwrap()).unwrap();
@@ -250,24 +274,41 @@ fn it_is_black_without_a_phone_and_shows_the_next_one() {
     let _ = unsafe { source.Shutdown() };
 }
 
+/// A camera of this class that another account had Windows make.
+#[test]
+fn it_is_black_for_a_camera_the_server_did_not_make() {
+    let _alone = alone();
+    let _theirs = serve(&key(5));
+    let source = source(None);
+    let reader = reader(&source);
+    let black = Picture::black(1280, 720).nv12().to_vec();
+    for _ in 0..3 {
+        assert_eq!(next(&reader), black);
+    }
+    drop(reader);
+    // SAFETY: a live interface.
+    let _ = unsafe { source.Shutdown() };
+}
+
 #[test]
 fn a_phone_that_turns_is_never_black_between() {
     let _alone = alone();
-    let name = r"\\.\pipe\pocketdesk-camera-test-turn";
+    let key = key(3);
     let (flat, upright) = ([200, 100, 100], [60, 140, 120]);
-    let connect = serve(name);
+    let connect = serve(&key);
+    let own = key.clone();
     let server = std::thread::spawn(move || {
         let mut pipe = connect();
         pipe.write_all(&wire::hello(1280, 720).unwrap()).unwrap();
         pipe.write_all(&plain(1280, 720, flat)).unwrap();
         std::thread::sleep(Duration::from_millis(500));
         drop(pipe);
-        let mut pipe = serve(name)();
+        let mut pipe = serve(&own)();
         pipe.write_all(&wire::hello(720, 1280).unwrap()).unwrap();
         pipe.write_all(&plain(720, 1280, upright)).unwrap();
         pipe
     });
-    let source = source(name);
+    let source = source(Some(&key));
     let reader = reader(&source);
     let turned = Picture::new(720, 1280, plain(720, 1280, upright)).unwrap();
     let turned = turned.fitted(1280, 720).nv12().to_vec();
@@ -288,7 +329,7 @@ fn a_phone_that_turns_is_never_black_between() {
 #[test]
 fn its_events_come_as_media_foundation_asks() -> Result<()> {
     let _alone = alone();
-    let source = source(r"\\.\pipe\pocketdesk-camera-test-none");
+    let source = source(None);
     let wait = MF_EVENT_FLAG_NONE;
     let nothing = PROPVARIANT::default();
     // SAFETY: live interfaces, and pointers that outlive the calls.

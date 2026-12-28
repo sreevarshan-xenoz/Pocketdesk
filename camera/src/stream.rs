@@ -15,6 +15,7 @@ use windows_core::{GUID, HRESULT, IUnknown, Interface, Ref, Result, Weak, implem
 use crate::dll::InUse;
 use crate::link::Link;
 use crate::picture::{Picture, nv12_to_yuy2};
+use crate::wire::Door;
 
 /// The sizes offered, the first the one a program gets if it does not say.
 pub(crate) const SIZES: [(u32, u32); 2] = [(1280, 720), (1920, 1080)];
@@ -238,7 +239,8 @@ fn write(picture: &Picture, kind: GUID, out: &mut [u8], pitch: usize) -> bool {
 pub(crate) struct Stream {
     work: Arc<Work>,
     thread: Mutex<Option<JoinHandle<()>>>,
-    pipe: &'static str,
+    /// Where the pictures are, if anywhere.
+    door: Option<Door>,
     attributes: Free<IMFAttributes>,
     descriptor: Free<IMFStreamDescriptor>,
     source: Mutex<Weak<IMFMediaSource>>,
@@ -246,7 +248,7 @@ pub(crate) struct Stream {
 }
 
 impl Stream {
-    pub(crate) fn new(pipe: &'static str) -> Result<Self> {
+    pub(crate) fn new(door: Option<Door>) -> Result<Self> {
         let mut types = Vec::new();
         for kind in [MFVideoFormat_NV12, MFVideoFormat_YUY2] {
             for (width, height) in SIZES {
@@ -285,7 +287,7 @@ impl Stream {
                     changed: Condvar::new(),
                 }),
                 thread: Mutex::new(None),
-                pipe,
+                door,
                 attributes: Free(attributes),
                 descriptor: Free(descriptor),
                 source: Mutex::new(Weak::new()),
@@ -320,7 +322,7 @@ impl Stream {
             Format::of(&unsafe { descriptor.GetMediaTypeHandler()?.GetCurrentMediaType()? })?;
         let mut thread = self.thread.lock().unwrap_or_else(|e| e.into_inner());
         self.end(&mut thread);
-        let link = Link::open(self.pipe).map_err(|_| E_FAIL)?;
+        let link = Link::open(self.door.clone()).map_err(|_| E_FAIL)?;
         let (go, gone) = mpsc::channel::<()>();
         let work = self.work.clone();
         *thread = Some(

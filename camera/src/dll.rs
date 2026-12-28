@@ -49,7 +49,7 @@ impl IClassFactory_Impl for Factory_Impl {
         if outer.is_some() {
             return Err(CLASS_E_NOAGGREGATION.into());
         }
-        let made: IUnknown = ComObject::new(Activate::new(wire::PIPE)?).into_interface();
+        let made: IUnknown = ComObject::new(Activate::new()?).into_interface();
         // SAFETY: both pointers were checked.
         unsafe { made.query(iid, object).ok() }
     }

@@ -19,6 +19,7 @@ use windows_core::{
 
 use crate::dll::InUse;
 use crate::stream::{Free, Stream, events};
+use crate::wire;
 
 #[implement(IMFMediaSourceEx, IMFGetService, IKsControl)]
 pub(crate) struct Source {
@@ -38,16 +39,18 @@ struct State {
 }
 
 impl Source {
-    /// One that reads its pictures from `pipe`, with what the service set
-    /// on the activation object, `given`.
-    pub(crate) fn create(pipe: &'static str, given: &IMFAttributes) -> Result<IMFMediaSourceEx> {
-        let stream = ComObject::new(Stream::new(pipe)?);
+    /// One with what the service set on the activation object, `given`,
+    /// which says where its pictures are; black for good without that.
+    pub(crate) fn create(given: &IMFAttributes) -> Result<IMFMediaSourceEx> {
+        let stream = ComObject::new(Stream::new(door(given))?);
         // SAFETY: objects of our own; the pointers outlive the calls.
         let (events, attributes, presentation) = unsafe {
             let mut attributes = None;
             MFCreateAttributes(&mut attributes, 4)?;
             let attributes = attributes.ok_or(E_POINTER)?;
             given.CopyAllItems(&attributes)?;
+            // Not for the programs that ask the source what it is.
+            attributes.DeleteItem(&GUID::from_u128(wire::KEY))?;
             // Asked for by some programs; the camera opens without it too.
             if let Ok(profiles) = profiles() {
                 attributes.SetUnknown(&MF_DEVICEMFT_SENSORPROFILE_COLLECTION, &profiles)?;
@@ -110,6 +113,21 @@ impl Drop for Source {
     fn drop(&mut self) {
         self.shut_down();
     }
+}
+
+/// Where the camera's pictures are, as the server set it on the camera.
+fn door(given: &IMFAttributes) -> Option<wire::Door> {
+    let key = GUID::from_u128(wire::KEY);
+    // SAFETY: a live store; the text's place outlives the call, which is
+    // told how long it is.
+    let text = unsafe {
+        let len = given.GetStringLength(&key).ok()?;
+        let mut text = vec![0; len as usize + 1];
+        given.GetString(&key, &mut text, None).ok()?;
+        text.truncate(len as usize);
+        text
+    };
+    wire::door(&String::from_utf16(&text).ok()?)
 }
 
 /// The one way this camera is used, for `MF_DEVICEMFT_SENSORPROFILE_COLLECTION`:

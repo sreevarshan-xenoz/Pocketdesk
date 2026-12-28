@@ -8,10 +8,11 @@ use std::ffi::c_void;
 use std::io;
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use pocketdesk_core::local::windows_camera::wire;
-use tokio::io::AsyncWriteExt;
+use rand::RngCore;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::{oneshot, watch};
 use windows::Win32::Foundation::{E_ACCESSDENIED, E_POINTER, HLOCAL, LocalFree};
@@ -35,9 +36,8 @@ use super::Latest;
 /// How long the camera may take to be there before it is given up on.
 const OPEN_WAIT: Duration = Duration::from_secs(15);
 
-/// How long the pipe is tried for: a phone that takes the camera over comes
-/// before the one it replaces has gone.
-const PIPE_WAIT: Duration = Duration::from_secs(5);
+/// How long a reader may take to say the secret.
+const SAY_WAIT: Duration = Duration::from_secs(5);
 
 /// The readers at once: the camera service opens the pipe for each source
 /// it makes, one for all programs, a few while they change.
@@ -48,8 +48,9 @@ const READERS: usize = 8;
 const AGAIN: Duration = Duration::from_secs(1);
 
 /// Who may open the pipe: its owner (this user) and Windows itself wholly,
-/// and the account of the camera service (LocalService) to read.
-const WHO: PCWSTR = w!("D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;GR;;;LS)");
+/// and the account of the camera service (LocalService) to read and to say
+/// the secret (`FILE_GENERIC_READ | FILE_WRITE_DATA`), not to serve it.
+const WHO: PCWSTR = w!("D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;0x12008B;;;LS)");
 
 /// A camera programs of this user see while it lives.
 pub(crate) struct Node {
@@ -79,7 +80,7 @@ impl Node {
         let thread = std::thread::Builder::new()
             .name("camera-node".into())
             .spawn(move || {
-                if let Err(e) = run(wire::PIPE, &name, &said, &latest, stopped, &opened_tx) {
+                if let Err(e) = run(&name, &said, &latest, stopped, &opened_tx) {
                     let _ = opened_tx.send(Err(e));
                 }
             })?;
@@ -138,7 +139,6 @@ impl Drop for Node {
 
 /// The node's thread: the pipe first, then the camera, until stopped.
 fn run(
-    pipe: &str,
     name: &str,
     hello: &watch::Receiver<[u8; wire::HELLO]>,
     latest: &Arc<Latest>,
@@ -148,36 +148,29 @@ fn run(
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let first = runtime.block_on(first_pipe(pipe))?;
-    let _camera = Camera::start(name).map_err(io::Error::other)?;
+    // New for each camera: only who was given the key finds the pictures.
+    let mut random = [0; 48];
+    rand::rngs::OsRng.fill_bytes(&mut random);
+    let key = wire::key(&random);
+    let door = wire::door(&key).ok_or_else(|| io::Error::other("no key"))?;
+    let first = {
+        // Its pipe is tokio's.
+        let _inside = runtime.enter();
+        instance(&door.pipe, true)?
+    };
+    let _camera = Camera::start(name, &key).map_err(io::Error::other)?;
     let _ = opened.send(Ok(()));
     runtime.block_on(async {
         tokio::select! {
-            () = serve(pipe, first, hello, latest) => {}
+            () = serve(&door, first, hello, latest) => {}
             _ = stopped => {}
         }
     });
     Ok(())
 }
 
-/// The pipe's first instance; no other program has one of this name.
-async fn first_pipe(name: &str) -> io::Result<NamedPipeServer> {
-    let since = Instant::now();
-    loop {
-        match instance(name, true) {
-            Ok(pipe) => return Ok(pipe),
-            Err(_) if since.elapsed() < PIPE_WAIT => {
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-            Err(e) => {
-                return Err(io::Error::other(format!(
-                    "another program or user here has the camera's pipe ({e})"
-                )));
-            }
-        }
-    }
-}
-
+/// One instance of the pipe. The `first` is made only if no other program
+/// has a pipe of this name.
 fn instance(name: &str, first: bool) -> io::Result<NamedPipeServer> {
     let mut who = PSECURITY_DESCRIPTOR::default();
     // SAFETY: a constant string; the descriptor is freed below, after its
@@ -191,7 +184,6 @@ fn instance(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         };
         let made = ServerOptions::new()
             .first_pipe_instance(first)
-            .access_inbound(false)
             .reject_remote_clients(true)
             .max_instances(READERS)
             .out_buffer_size(1 << 20)
@@ -203,7 +195,7 @@ fn instance(name: &str, first: bool) -> io::Result<NamedPipeServer> {
 
 /// Give each reader the pictures. Dropped, it takes them all along.
 async fn serve(
-    name: &str,
+    door: &wire::Door,
     first: NamedPipeServer,
     hello: &watch::Receiver<[u8; wire::HELLO]>,
     latest: &Arc<Latest>,
@@ -214,7 +206,7 @@ async fn serve(
         // One waits for a reader, unless there are too many.
         let waits = match next.take() {
             Some(pipe) => Some(pipe),
-            None => instance(name, false).ok(),
+            None => instance(&door.pipe, false).ok(),
         };
         let Some(pipe) = waits else {
             tokio::time::sleep(Duration::from_millis(200)).await;
@@ -225,20 +217,26 @@ async fn serve(
             // It came and went before it was seen.
             continue;
         }
-        let (hello, latest) = (hello.clone(), latest.clone());
-        readers.spawn(async move { give(pipe, hello, &latest).await });
+        let (hello, latest, secret) = (hello.clone(), latest.clone(), door.secret);
+        readers.spawn(async move { give(pipe, &secret, hello, &latest).await });
         while readers.try_join_next().is_some() {}
     }
 }
 
-/// Write the pictures to one reader until it goes, or until they are of
-/// another size: it opens the pipe again and is told. One that falls behind
-/// gets the newest next, not those it missed.
+/// Write the pictures to one reader that says the `secret`, until it goes,
+/// or until they are of another size: it opens the pipe again and is told.
+/// One that falls behind gets the newest next, not those it missed.
 async fn give(
     mut pipe: NamedPipeServer,
+    secret: &[u8; wire::SECRET],
     mut hello: watch::Receiver<[u8; wire::HELLO]>,
     latest: &Latest,
 ) -> io::Result<()> {
+    let mut theirs = [0; wire::SECRET];
+    tokio::time::timeout(SAY_WAIT, pipe.read_exact(&mut theirs)).await??;
+    if theirs != *secret {
+        return Err(io::Error::other("a reader without the camera's key"));
+    }
     let said = *hello.borrow_and_update();
     pipe.write_all(&said).await?;
     let size = wire::read_hello(&said).ok_or_else(|| io::Error::other("no size"))?;
@@ -276,7 +274,7 @@ type Create = unsafe extern "system" fn(
 ) -> HRESULT;
 
 impl Camera {
-    fn start(name: &str) -> Result<Self, String> {
+    fn start(name: &str, key: &str) -> Result<Self, String> {
         let made = || -> windows::core::Result<Self> {
             // By name: a server linked to them would not start on Windows
             // 10, nor on one without Media Foundation.
@@ -316,6 +314,8 @@ impl Camera {
                 let made = Self {
                     camera: IMFVirtualCamera::from_raw(camera),
                 };
+                made.camera
+                    .SetString(&GUID::from_u128(wire::KEY), &HSTRING::from(key))?;
                 made.camera.Start(None)?;
                 Ok(made)
             }
@@ -357,14 +357,15 @@ unsafe fn system(
 #[cfg(test)]
 mod tests {
     use std::fs::{File, OpenOptions};
-    use std::io::Read;
+    use std::io::{Read, Write};
+    use std::time::Instant;
 
     use super::super::PixelFormat;
     use super::*;
 
     /// The pipe alone, as [`run`] serves it.
     fn served(
-        pipe: &'static str,
+        door: &wire::Door,
         latest: &Arc<Latest>,
         hello: watch::Receiver<[u8; wire::HELLO]>,
     ) -> impl Drop + use<> {
@@ -377,17 +378,17 @@ mod tests {
         }
         let (stop, stopped) = oneshot::channel();
         let (ready, there) = mpsc::channel();
-        let latest = latest.clone();
+        let (latest, door) = (latest.clone(), door.clone());
         let thread = std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .unwrap();
             runtime.block_on(async {
-                let first = first_pipe(pipe).await.unwrap();
+                let first = instance(&door.pipe, true).unwrap();
                 ready.send(()).unwrap();
                 tokio::select! {
-                    () = serve(pipe, first, &hello, &latest) => {}
+                    () = serve(&door, first, &hello, &latest) => {}
                     _ = stopped => {}
                 }
             });
@@ -396,11 +397,14 @@ mod tests {
         Served(Some(stop), Some(thread))
     }
 
-    fn open(pipe: &str) -> File {
+    fn open(door: &wire::Door) -> File {
         let since = Instant::now();
         loop {
-            match OpenOptions::new().read(true).open(pipe) {
-                Ok(file) => return file,
+            match OpenOptions::new().read(true).write(true).open(&door.pipe) {
+                Ok(mut file) => {
+                    file.write_all(&door.secret).unwrap();
+                    return file;
+                }
                 Err(e) if since.elapsed() > Duration::from_secs(5) => panic!("{e}"),
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
@@ -426,16 +430,16 @@ mod tests {
 
     #[test]
     fn each_reader_gets_the_size_and_the_newest_pictures() {
-        let pipe = r"\\.\pipe\pocketdesk-camera-server-test";
+        let door = wire::door(&wire::key(&[9; 48])).unwrap();
         let latest = Arc::<Latest>::default();
         let (size, sized) = watch::channel(wire::hello(64, 48).unwrap());
-        let served = served(pipe, &latest, sized);
+        let served = served(&door, &latest, sized);
         latest.put((64, 48), picture(1));
-        let mut one = open(pipe);
+        let mut one = open(&door);
         assert_eq!(hello(&mut one), Some((64, 48)));
         assert_eq!(read(&mut one), 1, "the one there is, at once");
         assert_eq!(read(&mut one), 1, "and again while none comes");
-        let mut two = open(pipe);
+        let mut two = open(&door);
         assert_eq!(hello(&mut two), Some((64, 48)));
         assert_eq!(read(&mut two), 1);
         latest.put((64, 48), picture(2));
@@ -455,13 +459,33 @@ mod tests {
         // again.
         size.send(wire::hello(48, 64).unwrap()).unwrap();
         let _ = two.read_to_end(&mut Vec::new());
-        let mut two = open(pipe);
+        let mut two = open(&door);
         assert_eq!(hello(&mut two), Some((48, 64)));
         latest.put((48, 64), picture(5));
         assert_eq!(read(&mut two), 5, "not the one from before the turn");
         drop(served);
         let _ = two.read_to_end(&mut Vec::new());
-        assert!(OpenOptions::new().read(true).open(pipe).is_err(), "gone");
+        assert!(File::open(&door.pipe).is_err(), "gone");
+    }
+
+    /// Who found the pipe but was given no key gets nothing.
+    #[test]
+    fn a_reader_without_the_secret_gets_nothing() {
+        let door = wire::door(&wire::key(&[8; 48])).unwrap();
+        let latest = Arc::<Latest>::default();
+        let (_size, sized) = watch::channel(wire::hello(64, 48).unwrap());
+        let _served = served(&door, &latest, sized);
+        let other = wire::Door {
+            secret: [b'0'; wire::SECRET],
+            ..door.clone()
+        };
+        let mut got = Vec::new();
+        let _ = open(&other).read_to_end(&mut got);
+        assert!(got.is_empty());
+        latest.put((64, 48), picture(1));
+        let mut one = open(&door);
+        assert_eq!(hello(&mut one), Some((64, 48)));
+        assert_eq!(read(&mut one), 1);
     }
 
     /// Live, where the camera's DLL is registered: a camera of one colour,

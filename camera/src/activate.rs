@@ -18,21 +18,18 @@ use crate::source::Source;
 #[implement(IMFActivate)]
 pub(crate) struct Activate {
     attributes: IMFAttributes,
-    pipe: &'static str,
     /// The source given, the same one until it is shut down.
     source: Mutex<Option<IMFMediaSourceEx>>,
     _in_use: InUse,
 }
 
 impl Activate {
-    /// One whose source reads its pictures from `pipe`.
-    pub(crate) fn new(pipe: &'static str) -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         let mut attributes = None;
         // SAFETY: the place for the store outlives the call.
         unsafe { MFCreateAttributes(&mut attributes, 4)? };
         Ok(Self {
             attributes: attributes.ok_or(E_POINTER)?,
-            pipe,
             source: Mutex::new(None),
             _in_use: InUse::new(),
         })
@@ -47,9 +44,7 @@ impl IMFActivate_Impl for Activate_Impl {
         let mut held = self.source.lock().unwrap_or_else(|e| e.into_inner());
         let source = match &*held {
             Some(source) => source.clone(),
-            None => held
-                .insert(Source::create(self.pipe, &self.attributes)?)
-                .clone(),
+            None => held.insert(Source::create(&self.attributes)?).clone(),
         };
         // SAFETY: both pointers were checked.
         unsafe { source.query(iid, object).ok() }
