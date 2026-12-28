@@ -1264,6 +1264,14 @@
     <string name="scan_remove">Remove page %1$d</string>
     <string name="scan_goes_to">One PDF, to %1$s\'s received files. Tap a page to change its corners</string>
     <string name="scan_returned">This scan has not reached the computer. Send it again, to %1$s, or go back to delete it</string>
+    <string name="scan_top_left">Top left corner</string>
+    <string name="scan_top_right">Top right corner</string>
+    <string name="scan_bottom_right">Bottom right corner</string>
+    <string name="scan_bottom_left">Bottom left corner</string>
+    <string name="scan_move_up">Move up</string>
+    <string name="scan_move_down">Move down</string>
+    <string name="scan_move_left">Move left</string>
+    <string name="scan_move_right">Move right</string>
     <string name="scan_photo">Photo of the page</string>
     <string name="scan_bad_photo">The photo could not be read</string>
     <string name="scan_not_made">The scan could not be made. Is this phone\'s storage full?</string>

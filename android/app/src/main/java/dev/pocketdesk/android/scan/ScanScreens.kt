@@ -11,13 +11,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -58,7 +61,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -140,62 +145,97 @@ private fun Corners(photo: ImageBitmap, quad: Quad, onQuad: (Quad) -> Unit) {
     var held by remember { mutableStateOf<Int?>(null) }
     val line = MaterialTheme.colorScheme.primary
     val what = stringResource(R.string.scan_photo)
-    Canvas(
-        Modifier
-            .aspectRatio(photo.width / photo.height.toFloat())
-            .fillMaxSize()
-            .semantics { contentDescription = what }
-            .pointerInput(photo) {
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    val places = latest.corners.map { Offset(it.x * size.width, it.y * size.height) }
-                    val near = places.indices.minBy { (places[it] - down.position).getDistance() }
-                    if ((places[near] - down.position).getDistance() > 56.dp.toPx()) return@awaitEachGesture
-                    down.consume()
-                    held = near
-                    // By how far the finger moves, so that it need not cover the corner.
-                    var at = places[near]
-                    drag(down.id) { move ->
-                        at += move.position - move.previousPosition
-                        move.consume()
-                        change(latest.moved(near, Spot(at.x / size.width, at.y / size.height)))
+    BoxWithConstraints(Modifier.aspectRatio(photo.width / photo.height.toFloat()).fillMaxSize()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = what }
+                .pointerInput(photo) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val places = latest.corners.map { Offset(it.x * size.width, it.y * size.height) }
+                        val near = places.indices.minBy { (places[it] - down.position).getDistance() }
+                        if ((places[near] - down.position).getDistance() > 56.dp.toPx()) return@awaitEachGesture
+                        down.consume()
+                        held = near
+                        // By how far the finger moves, so that it need not cover the corner.
+                        var at = places[near]
+                        drag(down.id) { move ->
+                            at += move.position - move.previousPosition
+                            move.consume()
+                            change(latest.moved(near, Spot(at.x / size.width, at.y / size.height)))
+                        }
+                        held = null
                     }
-                    held = null
+                },
+        ) {
+            drawImage(photo, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+            val places = quad.corners.map { Offset(it.x * size.width, it.y * size.height) }
+            val outline = Path().apply {
+                places.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+                close()
+            }
+            clipPath(outline, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.5f)) }
+            drawPath(outline, line, style = Stroke(3.dp.toPx()))
+            places.forEachIndexed { i, p ->
+                drawCircle(Color.White, 11.dp.toPx(), p)
+                drawCircle(line, (if (held == i) 9.dp else 7.dp).toPx(), p)
+            }
+            // The corner under the finger, larger, on the other side of the photo.
+            held?.let { i ->
+                val at = places[i]
+                val radius = min(56.dp.toPx(), size.minDimension / 4)
+                val glass = Offset(if (at.x < size.width / 2) size.width - radius else radius, radius)
+                val circle = Path().apply { addOval(Rect(glass, radius)) }
+                clipPath(circle) {
+                    drawRect(Color.Black)
+                    withTransform({
+                        translate(glass.x - at.x, glass.y - at.y)
+                        scale(LOUPE, LOUPE, at)
+                    }) {
+                        drawImage(photo, IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                        drawPath(outline, line, style = Stroke(1.dp.toPx()))
+                    }
                 }
-            },
-    ) {
-        drawImage(photo, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-        val places = quad.corners.map { Offset(it.x * size.width, it.y * size.height) }
-        val outline = Path().apply {
-            places.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
-            close()
+                drawPath(circle, Color.White, style = Stroke(2.dp.toPx()))
+            }
         }
-        clipPath(outline, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.5f)) }
-        drawPath(outline, line, style = Stroke(3.dp.toPx()))
-        places.forEachIndexed { i, p ->
-            drawCircle(Color.White, 11.dp.toPx(), p)
-            drawCircle(line, (if (held == i) 9.dp else 7.dp).toPx(), p)
-        }
-        // The corner under the finger, larger, on the other side of the photo.
-        held?.let { i ->
-            val at = places[i]
-            val radius = min(56.dp.toPx(), size.minDimension / 4)
-            val glass = Offset(if (at.x < size.width / 2) size.width - radius else radius, radius)
-            val circle = Path().apply { addOval(Rect(glass, radius)) }
-            clipPath(circle) {
-                drawRect(Color.Black)
-                withTransform({
-                    translate(glass.x - at.x, glass.y - at.y)
-                    scale(LOUPE, LOUPE, at)
-                }) {
-                    drawImage(photo, IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                    drawPath(outline, line, style = Stroke(1.dp.toPx()))
+        // For a screen reader or a switch, which cannot drag: each corner by itself.
+        quad.corners.forEachIndexed { i, at ->
+            val name = stringResource(CORNER_NAMES[i])
+            val moves = CORNER_MOVES.map { (label, across, down) ->
+                CustomAccessibilityAction(stringResource(label)) {
+                    val now = latest.corners[i]
+                    change(latest.moved(i, Spot(now.x + across, now.y + down)))
+                    true
                 }
             }
-            drawPath(circle, Color.White, style = Stroke(2.dp.toPx()))
+            Box(
+                Modifier
+                    .absoluteOffset(maxWidth * at.x - CORNER / 2, maxHeight * at.y - CORNER / 2)
+                    .size(CORNER)
+                    .semantics {
+                        contentDescription = name
+                        customActions = moves
+                    },
+            )
         }
     }
 }
+
+private val CORNER = 48.dp
+
+/** In [Quad.corners]' order. */
+private val CORNER_NAMES =
+    listOf(R.string.scan_top_left, R.string.scan_top_right, R.string.scan_bottom_right, R.string.scan_bottom_left)
+
+/** A hundredth of the photo at a time. */
+private val CORNER_MOVES = listOf(
+    Triple(R.string.scan_move_up, 0f, -0.01f),
+    Triple(R.string.scan_move_down, 0f, 0.01f),
+    Triple(R.string.scan_move_left, -0.01f, 0f),
+    Triple(R.string.scan_move_right, 0.01f, 0f),
+)
 
 private const val LOUPE = 2.5f
 

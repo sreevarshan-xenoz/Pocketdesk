@@ -1199,6 +1199,14 @@
     <string name="scan_remove">பக்கம் %1$d-ஐ நீக்கு</string>
     <string name="scan_goes_to">ஒரே PDF ஆக, %1$s-இன் பெறப்பட்ட கோப்புகளுக்கு. மூலைகளை மாற்ற ஒரு பக்கத்தைத் தட்டவும்</string>
     <string name="scan_returned">இந்த ஸ்கேன் கணினியைச் சென்றடையவில்லை. %1$s-க்கு மீண்டும் அனுப்பவும், அல்லது நீக்கப் பின்செல்லவும்</string>
+    <string name="scan_top_left">மேல் இடது மூலை</string>
+    <string name="scan_top_right">மேல் வலது மூலை</string>
+    <string name="scan_bottom_right">கீழ் வலது மூலை</string>
+    <string name="scan_bottom_left">கீழ் இடது மூலை</string>
+    <string name="scan_move_up">மேலே நகர்த்து</string>
+    <string name="scan_move_down">கீழே நகர்த்து</string>
+    <string name="scan_move_left">இடப்பக்கம் நகர்த்து</string>
+    <string name="scan_move_right">வலப்பக்கம் நகர்த்து</string>
     <string name="scan_photo">பக்கத்தின் படம்</string>
     <string name="scan_bad_photo">படத்தைப் படிக்க முடியவில்லை</string>
     <string name="scan_not_made">ஸ்கேனை உருவாக்க முடியவில்லை. தொலைபேசியின் சேமிப்பகம் நிரம்பிவிட்டதா?</string>

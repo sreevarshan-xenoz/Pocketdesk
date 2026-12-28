@@ -1209,6 +1209,14 @@
     <string name="scan_remove">Quitar la página %1$d</string>
     <string name="scan_goes_to">Un solo PDF, a los archivos recibidos de %1$s. Toca una página para cambiar sus esquinas</string>
     <string name="scan_returned">Este escaneo no ha llegado al equipo. Envíalo de nuevo, a %1$s, o vuelve atrás para borrarlo</string>
+    <string name="scan_top_left">Esquina superior izquierda</string>
+    <string name="scan_top_right">Esquina superior derecha</string>
+    <string name="scan_bottom_right">Esquina inferior derecha</string>
+    <string name="scan_bottom_left">Esquina inferior izquierda</string>
+    <string name="scan_move_up">Mover arriba</string>
+    <string name="scan_move_down">Mover abajo</string>
+    <string name="scan_move_left">Mover a la izquierda</string>
+    <string name="scan_move_right">Mover a la derecha</string>
     <string name="scan_photo">Foto de la página</string>
     <string name="scan_bad_photo">No se pudo leer la foto</string>
     <string name="scan_not_made">No se pudo crear el escaneo. ¿Está lleno el almacenamiento del teléfono?</string>
