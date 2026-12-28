@@ -44,8 +44,14 @@ fn look() -> Result<(), &'static str> {
         &format!(r"SOFTWARE\Classes\CLSID\{}\InprocServer32", wire::CLSID),
         "",
     );
+    // What the PC is, not what this program was built for.
+    let processor = machine_string(
+        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        "PROCESSOR_ARCHITECTURE",
+    );
     judge(
         build.and_then(|b| b.parse().ok()),
+        processor.is_some_and(|p| p.eq_ignore_ascii_case("ARM64")),
         dll.is_some_and(|dll| std::path::Path::new(&dll).is_file()),
     )
 }
@@ -55,11 +61,15 @@ fn look() -> Result<(), &'static str> {
     Err("A phone can be this computer's camera on Linux and Windows 11 only.")
 }
 
-/// Windows of this `build`, with the camera's DLL registered or not.
+/// Windows of this `build`, on an ARM processor or not, with the camera's
+/// DLL registered or not. On ARM the camera service is an ARM program, which
+/// cannot load a DLL for Intel and AMD.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn judge(build: Option<u32>, registered: bool) -> Result<(), &'static str> {
+fn judge(build: Option<u32>, arm: bool, registered: bool) -> Result<(), &'static str> {
     if build.is_none_or(|build| build < WINDOWS_11) {
         Err("On Windows a phone can be the camera from Windows 11 on; this PC has an older one.")
+    } else if arm {
+        Err("A phone cannot be the camera of a Windows PC with an ARM processor yet.")
     } else if !registered {
         Err("The camera comes with Pocketdesk's setup.exe; this copy runs without it (the zip).")
     } else {
@@ -99,14 +109,15 @@ mod tests {
 
     #[test]
     fn a_pc_without_the_camera_says_what_it_lacks() {
-        assert_eq!(judge(Some(22000), true), Ok(()));
-        assert_eq!(judge(Some(26200), true), Ok(()));
-        for (build, registered, says) in [
-            (Some(19045), true, "Windows 11"),
-            (None, true, "Windows 11"),
-            (Some(26100), false, "setup.exe"),
+        assert_eq!(judge(Some(22000), false, true), Ok(()));
+        assert_eq!(judge(Some(26200), false, true), Ok(()));
+        for (build, arm, registered, says) in [
+            (Some(19045), false, true, "Windows 11"),
+            (None, false, true, "Windows 11"),
+            (Some(26100), true, true, "ARM"),
+            (Some(26100), false, false, "setup.exe"),
         ] {
-            assert!(judge(build, registered).unwrap_err().contains(says));
+            assert!(judge(build, arm, registered).unwrap_err().contains(says));
         }
         #[cfg(target_os = "linux")]
         assert_eq!(can_be_here(), Ok(()));

@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A Windows PC with an ARM processor says that it cannot have the camera** (review of #694). Its camera service is an ARM program, which cannot load a DLL for Intel and AMD, so a phone's camera would have failed there each time; the switch and the button say why now. **Checked:** the reasons, in tests. **Not done:** an ARM PC.
 - 2026-12-28: **No picture from before a turn is drawn after it** (review of #694). A picture of an upright phone has as many bytes as one of a phone held flat, so one the old decoder still gave could be read with the wrong rows. Each picture carries its size now, on Linux too. **Checked:** `a_picture_of_the_size_before_a_turn_is_not_given`, and the pipe's test across a turn under Wine.
 - 2026-12-28: **Settings sees the camera as soon as setup.exe has installed it** (review of #694). A copy from the zip that had looked before kept saying it had none; a "no" is looked at again after five seconds. **Checked:** the same reasons as before, in tests; the wait is not.
 - 2026-12-28: **The Windows camera says it started only once it has** (review of #694). A start that failed on its way had told the program already that the camera runs. **Checked:** a type the camera has not is refused, and no start is said.
