@@ -18,6 +18,9 @@ sealed interface PowerLaterReply {
     /** It said nothing: a Pocketdesk that does not know of plans. */
     data object TooOld : PowerLaterReply
 
+    /** This, or what [look] finds when nothing was said: it may have been done and its word lost. */
+    fun orLook(look: () -> PowerLaterReply): PowerLaterReply = if (this == TooOld) look() else this
+
     companion object {
         /** Reads `kdeconnect.pocketdesk.power_later`'s answer: `{ok, error?, plan}`, or the bridge's `{silent}`. */
         fun read(json: String): PowerLaterReply = runCatching {

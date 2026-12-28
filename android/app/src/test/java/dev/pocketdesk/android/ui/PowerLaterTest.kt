@@ -18,6 +18,14 @@ class PowerLaterTest {
         assertEquals(PowerLaterReply.Refused(null), PowerLaterReply.read("nonsense"))
     }
 
+    @Test
+    fun `no word is asked about once more, any other is taken`() {
+        val now = PowerLaterReply.Now(PowerPlan(PowerAction.SLEEP, 60))
+        assertEquals(now, PowerLaterReply.TooOld.orLook { now })
+        assertEquals(PowerLaterReply.TooOld, PowerLaterReply.TooOld.orLook { PowerLaterReply.TooOld })
+        assertEquals(now, now.orLook { error("not asked") })
+    }
+
     private fun at(text: String, zone: String = "Europe/Madrid") =
         ZonedDateTime.of(java.time.LocalDateTime.parse(text), ZoneId.of(zone))
 

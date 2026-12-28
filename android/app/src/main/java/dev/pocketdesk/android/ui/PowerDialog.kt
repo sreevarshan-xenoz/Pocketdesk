@@ -245,17 +245,24 @@ private fun powerLater(context: Context, address: String, controlPort: Int, acti
     )
 }
 
+/** [powerLater], and the plan as it then stands when the computer said nothing. Blocks. */
+private fun change(context: Context, address: String, controlPort: Int, action: String, secs: Int = 0): PowerLaterReply =
+    powerLater(context, address, controlPort, action, secs).orLook { powerLater(context, address, controlPort) }
+
 /** Plan [action] in [secs]; what to say about it. Blocks. */
 private fun planPower(context: Context, address: String, controlPort: Int, action: PowerAction, secs: Int): String =
-    when (val reply = powerLater(context, address, controlPort, action.wire, secs)) {
-        is PowerLaterReply.Now -> context.planned(reply.plan ?: PowerPlan(action, secs.toLong()))
+    when (val reply = change(context, address, controlPort, action.wire, secs)) {
+        is PowerLaterReply.Now -> reply.plan?.let { context.planned(it) }
+            ?: context.getString(R.string.power_failed, context.plainErrorText(null))
         is PowerLaterReply.Refused -> context.getString(R.string.power_failed, context.plainErrorText(reply.why))
         PowerLaterReply.TooOld -> context.getString(R.string.power_later_too_old)
     }
 
 private fun cancelPowerPlan(context: Context, address: String, controlPort: Int): String =
-    when (val reply = powerLater(context, address, controlPort, "cancel")) {
-        is PowerLaterReply.Now -> context.getString(R.string.power_later_cancelled)
+    when (val reply = change(context, address, controlPort, "cancel")) {
+        // One still there: the word was lost before it was done, or another phone's is.
+        is PowerLaterReply.Now -> reply.plan?.let { context.planned(it) }
+            ?: context.getString(R.string.power_later_cancelled)
         is PowerLaterReply.Refused -> context.getString(R.string.power_failed, context.plainErrorText(reply.why))
         PowerLaterReply.TooOld -> context.getString(R.string.power_later_too_old)
     }
