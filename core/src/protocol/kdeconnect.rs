@@ -527,6 +527,8 @@ pub struct TrustStore {
     /// for remote revoke, but never introduced onward, and they lose the
     /// mark when that computer is no longer paired both ways here.
     introduced_owners: HashMap<String, String>,
+    /// The last planned power action whose phone lost the right to it.
+    dropped_plan: Option<String>,
 }
 
 /// A paired device's name (U3): what it calls itself in its identity, and
@@ -685,6 +687,7 @@ impl TrustStore {
                 versions: HashMap::new(),
                 owners: HashSet::new(),
                 introduced_owners: HashMap::new(),
+                dropped_plan: None,
             });
         }
 
@@ -748,7 +751,13 @@ impl TrustStore {
             versions,
             owners,
             introduced_owners,
+            dropped_plan: decoded.dropped_plan,
         })
+    }
+
+    /// The planned power action that lost its phone's right last, by id.
+    pub fn dropped_plan(&self) -> Option<&str> {
+        self.dropped_plan.as_deref()
     }
 
     pub fn is_trusted(&self, device_id: &str) -> bool {
@@ -1033,6 +1042,18 @@ impl TrustStore {
         let mut owners: Vec<String> = self.owners.iter().cloned().collect();
         owners.sort();
         let introduced_owners = self.introduced_owners.clone();
+        #[cfg(feature = "local")]
+        let no_plan = self
+            .path
+            .parent()
+            .and_then(|dir| crate::local::power_later::disallowed(self, dir));
+        #[cfg(feature = "local")]
+        let dropped_plan = no_plan
+            .as_ref()
+            .map(|plan| plan.id.clone())
+            .or_else(|| self.dropped_plan.clone());
+        #[cfg(not(feature = "local"))]
+        let dropped_plan = self.dropped_plan.clone();
         let payload = TrustStoreFile {
             trusted_device_ids: permanent,
             grants: self.grants.clone(),
@@ -1042,6 +1063,7 @@ impl TrustStore {
             versions: self.versions.clone(),
             owners,
             introduced_owners,
+            dropped_plan,
         };
         let bytes = serde_json::to_vec_pretty(&payload)?;
         // Whole-file replace: the server and the desktop app both write this
@@ -1057,8 +1079,11 @@ impl TrustStore {
         crate::atomic_file::replace(&tmp, &self.path)
             .with_context(|| format!("failed to replace {}", self.path.display()))?;
         #[cfg(feature = "local")]
-        if let Some(state_dir) = self.path.parent() {
-            crate::local::power_later::drop_disallowed(self, state_dir);
+        if let (Some(plan), Some(dir)) = (no_plan, self.path.parent()) {
+            tracing::info!("The planned power action is dropped: its phone may not");
+            if let Err(e) = crate::local::power_later::cancel(dir, Some(&plan.id)) {
+                tracing::warn!("Its file stays, and counts for nothing: {e}");
+            }
         }
         Ok(())
     }
@@ -1082,6 +1107,8 @@ struct TrustStoreFile {
     owners: Vec<String>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     introduced_owners: HashMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dropped_plan: Option<String>,
 }
 
 #[derive(Default)]

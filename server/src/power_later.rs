@@ -195,7 +195,7 @@ pub async fn run() {
             continue;
         };
         // Unpaired since, or its Power permission taken away.
-        if !crate::plugins::pair::allows(&plan.by, Capability::Power) {
+        if !allowed(&plan) {
             tracing::info!(
                 "The planned {:?} is dropped: its phone may not",
                 plan.action
@@ -250,6 +250,15 @@ pub async fn run() {
         };
         let _ = tokio::time::timeout(Duration::from_secs(secs), CHANGED.notified()).await;
     }
+}
+
+/// Whether the phone of `plan` may still have it done. A store that cannot be
+/// read is no.
+fn allowed(plan: &Plan) -> bool {
+    crate::state::trust_store_path()
+        .ok()
+        .and_then(|path| pocketdesk_core::protocol::kdeconnect::TrustStore::read(path).ok())
+        .is_some_and(|trust| power_later::allowed(&trust, plan))
 }
 
 /// Remove `plan`; whether it was there. One that cannot be removed (a disk

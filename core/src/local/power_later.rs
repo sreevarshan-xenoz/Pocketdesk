@@ -209,22 +209,23 @@ pub fn cancel(state_dir: &Path, id: Option<&str>) -> io::Result<bool> {
     }
 }
 
-/// Forget the plan of a phone that `trust` no longer lets at this
-/// computer's power: called as `trust` is saved, by whichever program, so
-/// that a permission given back brings no old plan with it.
-pub(crate) fn drop_disallowed(trust: &crate::protocol::kdeconnect::TrustStore, state_dir: &Path) {
-    let Some(plan) = load(state_dir) else {
-        return;
-    };
+/// Whether `trust` lets the phone of `plan` have it: paired, with the Power
+/// permission, and that never taken away since the plan was made.
+pub fn allowed(trust: &crate::protocol::kdeconnect::TrustStore, plan: &Plan) -> bool {
     let power = crate::protocol::permissions::Capability::Power;
-    if trust.is_trusted(&plan.by) && trust.permissions(&plan.by).allows(power) {
-        return;
-    }
-    match cancel(state_dir, Some(&plan.id)) {
-        Ok(true) => tracing::info!("The planned power action is dropped: its phone may not"),
-        Ok(false) => {}
-        Err(e) => tracing::warn!("The planned power action could not be dropped: {e}"),
-    }
+    trust.is_trusted(&plan.by)
+        && trust.permissions(&plan.by).allows(power)
+        && trust.dropped_plan() != Some(plan.id.as_str())
+}
+
+/// The plan there is that `trust` does not allow. The trust store is saved
+/// with its id, so that a permission given back brings no old plan with it
+/// even where the plan's file stays.
+pub(crate) fn disallowed(
+    trust: &crate::protocol::kdeconnect::TrustStore,
+    state_dir: &Path,
+) -> Option<Plan> {
+    load(state_dir).filter(|plan| !allowed(trust, plan))
 }
 
 /// "in 42 min", "in 1 h 5 min", "in less than a minute".
@@ -366,7 +367,13 @@ mod tests {
         power("phone", false);
         power("phone", true);
         assert_eq!(load(dir), None, "given back, it is not planned again");
-        plan();
+        // A file that could not be removed is no plan either.
+        let stays = plan();
+        power("phone", false);
+        power("phone", true);
+        let store = TrustStore::read(&trust).unwrap();
+        assert!(!allowed(&store, &stays));
+        assert!(allowed(&store, &plan()), "a new one is");
         TrustStore::update(&trust, |store| store.untrust_device("phone")).unwrap();
         assert_eq!(load(dir), None, "unpaired");
         let _ = std::fs::remove_dir_all(dir);
