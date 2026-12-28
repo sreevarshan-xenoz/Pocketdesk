@@ -1678,6 +1678,98 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
     })
 }
 
+/// Show a notification that stays, with one `button` (its name and label),
+/// noting its id in `shown`, and wait until it is pressed (true) or the
+/// notification closed (false). An error when it was not shown.
+#[cfg(target_os = "linux")]
+pub(crate) async fn ask_with_button(
+    summary: &str,
+    body: &str,
+    button: (&str, &str),
+    shown: &std::sync::atomic::AtomicU32,
+) -> Result<bool> {
+    use futures_lite::StreamExt;
+    let failed = |e: zbus::Error| pocketdesk_core::error::PocketdeskError::Other {
+        detail: format!("D-Bus call failed: {e}"),
+    };
+    let proxy = notifications_proxy().await?;
+    // Listening before it is shown: a press at once is heard.
+    let mut invoked = proxy
+        .receive_signal("ActionInvoked")
+        .await
+        .map_err(failed)?;
+    let mut closed = proxy
+        .receive_signal("NotificationClosed")
+        .await
+        .map_err(failed)?;
+    // Urgent: it stays on the screen, in Do Not Disturb too.
+    let hints = std::collections::HashMap::from([("urgency", zbus::Variant::from(2u8))]);
+    let id: u32 = proxy
+        .call(
+            "Notify",
+            &(
+                "Pocketdesk",
+                0u32,
+                "",
+                summary,
+                crate::platform::markup_escaped(body),
+                vec![button.0, button.1],
+                hints,
+                0i32,
+            ),
+        )
+        .await
+        .map_err(failed)?;
+    shown.store(id, std::sync::atomic::Ordering::Relaxed);
+    loop {
+        tokio::select! {
+            // A press closes it too: the press is read first.
+            biased;
+            Some(message) = invoked.next() => {
+                if let Ok((of, key)) = message.body().deserialize::<(u32, String)>()
+                    && of == id
+                    && key == button.0
+                {
+                    return Ok(true);
+                }
+            }
+            Some(message) = closed.next() => {
+                if let Ok((of, _)) = message.body().deserialize::<(u32, u32)>()
+                    && of == id
+                {
+                    // The press may be right behind it.
+                    let pressed = tokio::time::timeout(Duration::from_millis(300), async {
+                        while let Some(message) = invoked.next().await {
+                            if message
+                                .body()
+                                .deserialize::<(u32, String)>()
+                                .is_ok_and(|(of, key)| of == id && key == button.0)
+                            {
+                                return true;
+                            }
+                        }
+                        false
+                    });
+                    return Ok(pressed.await.unwrap_or(false));
+                }
+            }
+            else => return Ok(false),
+        }
+    }
+}
+
+/// Close the notification [`ask_with_button`] showed as `id`; 0 is none.
+#[cfg(target_os = "linux")]
+pub(crate) async fn close_shown(id: u32) {
+    if id == 0 {
+        return;
+    }
+    if let Ok(proxy) = notifications_proxy().await {
+        // One closed already is an error here, and fine.
+        let _ = proxy.call::<_, _, ()>("CloseNotification", &(id,)).await;
+    }
+}
+
 /// Send a desktop notification via D-Bus (native, no external binary),
 /// replacing the one with id `replaces` (0: none), and return the id the
 /// notification server gave it and whether it shows any button.

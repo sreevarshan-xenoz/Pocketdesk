@@ -1,35 +1,15 @@
 use pocketdesk_core::error::Result;
+use pocketdesk_core::local::power_later::PowerAction as Action;
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use serde_json::{Value, json};
 
 const POWER: &str = "kdeconnect.pocketdesk.power";
 
 /// Why a phone's request was refused, by its permissions.
-const NOT_PERMITTED: &str = "Power is turned off for this phone on the computer";
+pub(crate) const NOT_PERMITTED: &str = "Power is turned off for this phone on the computer";
 
 /// Between the answer and the action, for the answer to leave.
 const ANSWER_LEAVES: std::time::Duration = std::time::Duration::from_millis(300);
-
-/// What a phone may ask of the computer's power.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Action {
-    Sleep,
-    Hibernate,
-    Shutdown,
-    Restart,
-}
-
-impl Action {
-    fn parse(name: &str) -> Option<Self> {
-        match name {
-            "sleep" => Some(Action::Sleep),
-            "hibernate" => Some(Action::Hibernate),
-            "shutdown" => Some(Action::Shutdown),
-            "restart" => Some(Action::Restart),
-            _ => None,
-        }
-    }
-}
 
 /// The answer to `request`: whether it is being done, or why not. It echoes
 /// the action and the `request` id it named, so a late one answers no other
@@ -107,7 +87,7 @@ impl Plugin for PowerPlugin {
         };
         // Asked before it is answered, and done after: a computer going to
         // sleep answers nothing.
-        let may = os::may(action).await;
+        let may = may(action).await;
         if let Err(why) = &may {
             tracing::warn!("Power action {action:?} refused: {why}");
         }
@@ -117,13 +97,52 @@ impl Plugin for PowerPlugin {
             tracing::info!("Executing power action: {action:?}");
             tokio::spawn(async move {
                 tokio::time::sleep(ANSWER_LEAVES).await;
-                if let Err(e) = os::perform(action).await {
+                if let Err(e) = perform(action).await {
                     tracing::warn!("Power action {action:?} failed: {e}");
                 }
             });
         }
         sent
     }
+}
+
+/// Whether the computer would do `action`, or why not.
+pub(crate) async fn may(action: Action) -> std::result::Result<(), String> {
+    match stand_in() {
+        Some(file) => file.map(|_| ()),
+        None => os::may(action).await,
+    }
+}
+
+/// Do `action`: with `POCKETDESK_POWER_FILE` set to an absolute path, as a
+/// line in that file (checks on a computer that must stay on). Never the
+/// real one in tests.
+pub(crate) async fn perform(action: Action) -> std::result::Result<(), String> {
+    if cfg!(test) {
+        return Err("never done in tests".to_string());
+    }
+    let Some(file) = stand_in() else {
+        return os::perform(action).await;
+    };
+    use std::io::Write;
+    let now = pocketdesk_core::local::pin::now_unix();
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file?)
+        .and_then(|mut f| writeln!(f, "{now} {}", action.name()))
+        .map_err(|e| format!("the power file: {e}"))
+}
+
+/// The file standing in for the computer's power, when one is set; a
+/// relative path stands in for it too, and does nothing.
+fn stand_in() -> Option<std::result::Result<std::path::PathBuf, String>> {
+    let file = std::path::PathBuf::from(std::env::var_os("POCKETDESK_POWER_FILE")?);
+    Some(if file.is_absolute() {
+        Ok(file)
+    } else {
+        Err("POCKETDESK_POWER_FILE is not an absolute path".to_string())
+    })
 }
 
 /// logind does it, for the person at this session, without asking for a
@@ -239,14 +258,12 @@ mod windows_power {
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     use windows::core::PCWSTR;
 
-    impl Action {
-        /// `ExitWindowsEx` flags for the actions that end the session.
-        pub(super) fn exit_flags(self) -> Option<EXIT_WINDOWS_FLAGS> {
-            match self {
-                Action::Shutdown => Some(EWX_SHUTDOWN | EWX_POWEROFF),
-                Action::Restart => Some(EWX_REBOOT),
-                Action::Sleep | Action::Hibernate => None,
-            }
+    /// `ExitWindowsEx` flags for the actions that end the session.
+    fn exit_flags(action: Action) -> Option<EXIT_WINDOWS_FLAGS> {
+        match action {
+            Action::Shutdown => Some(EWX_SHUTDOWN | EWX_POWEROFF),
+            Action::Restart => Some(EWX_REBOOT),
+            Action::Sleep | Action::Hibernate => None,
         }
     }
 
@@ -276,7 +293,7 @@ mod windows_power {
     }
 
     pub(super) fn perform(action: Action) -> Result<()> {
-        match action.exit_flags() {
+        match exit_flags(action) {
             Some(flags) => {
                 enable_shutdown_privilege()?;
                 unsafe {
@@ -305,13 +322,13 @@ mod windows_power {
 
         #[test]
         fn only_shutdown_and_restart_end_the_session() {
-            assert_eq!(Action::Sleep.exit_flags(), None);
-            assert_eq!(Action::Hibernate.exit_flags(), None);
+            assert_eq!(exit_flags(Action::Sleep), None);
+            assert_eq!(exit_flags(Action::Hibernate), None);
             assert_eq!(
-                Action::Shutdown.exit_flags(),
+                exit_flags(Action::Shutdown),
                 Some(EWX_SHUTDOWN | EWX_POWEROFF)
             );
-            assert_eq!(Action::Restart.exit_flags(), Some(EWX_REBOOT));
+            assert_eq!(exit_flags(Action::Restart), Some(EWX_REBOOT));
         }
     }
 }

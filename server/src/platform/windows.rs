@@ -688,6 +688,75 @@ pub(super) fn remove_tagged(tag: &str) {
     }
 }
 
+/// The toast with a choice on screen now, kept for its handler.
+static CHOICE: std::sync::Mutex<Option<ToastNotification>> = std::sync::Mutex::new(None);
+
+/// Its tag, in the group of its own that [`remove_choice`] clears.
+const CHOICE_TAG: &str = "choice";
+
+/// See [`super::notify_choice`].
+pub(super) fn notify_choice(
+    summary: &str,
+    body: &str,
+    button: (&str, &str),
+    pressed: impl FnOnce() + Send + 'static,
+) -> bool {
+    let name = button.0.to_string();
+    let pressed = std::sync::Mutex::new(Some(pressed));
+    let show = || -> windows::core::Result<()> {
+        let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+        register_aumid()?;
+        let doc = XmlDocument::new()?;
+        doc.LoadXml(&HSTRING::from(crate::toast_answers::choice_xml(
+            summary, body, button,
+        )))?;
+        let toast = ToastNotification::CreateToastNotification(&doc)?;
+        toast.SetTag(&HSTRING::from(CHOICE_TAG))?;
+        toast.SetGroup(&HSTRING::from(CHOICE_TAG))?;
+        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(
+            move |_, args| {
+                let said = args
+                    .as_ref()
+                    .and_then(|args| args.cast::<ToastActivatedEventArgs>().ok())
+                    .and_then(|args| args.Arguments().ok());
+                // A click on the toast itself names no button.
+                if said.is_some_and(|said| said == name.as_str())
+                    && let Some(pressed) = pressed.lock().unwrap_or_else(|e| e.into_inner()).take()
+                {
+                    pressed();
+                }
+                Ok(())
+            },
+        ))?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(AUMID))?.Show(&toast)?;
+        *CHOICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(toast);
+        Ok(())
+    };
+    match show() {
+        Ok(()) => true,
+        Err(e) => {
+            tracing::debug!("toast notification failed: {e}");
+            false
+        }
+    }
+}
+
+/// See [`super::remove_choice`].
+pub(super) fn remove_choice() {
+    CHOICE.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+    let removed = ToastNotificationManager::History().and_then(|history| {
+        history.RemoveGroupedTagWithId(
+            &HSTRING::from(CHOICE_TAG),
+            &HSTRING::from(CHOICE_TAG),
+            &HSTRING::from(AUMID),
+        )
+    });
+    if let Err(e) = removed {
+        tracing::debug!("could not remove the toast with a choice: {e}");
+    }
+}
+
 pub(super) fn notify(summary: &str, body: &str) -> bool {
     match show_toast(
         summary,

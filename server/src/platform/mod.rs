@@ -121,6 +121,24 @@ pub fn notify_tagged(
     windows::notify_tagged(summary, body, tag, answers, app, pictures)
 }
 
+/// Show a toast that stays, with one `button` (its name and label), and run
+/// `pressed` when it is; [`remove_choice`] takes it back. One at a time.
+#[cfg(windows)]
+pub fn notify_choice(
+    summary: &str,
+    body: &str,
+    button: (&str, &str),
+    pressed: impl FnOnce() + Send + 'static,
+) -> bool {
+    !cfg!(test) && windows::notify_choice(summary, body, button, pressed)
+}
+
+/// Take back the toast [`notify_choice`] showed.
+#[cfg(windows)]
+pub fn remove_choice() {
+    windows::remove_choice();
+}
+
 /// Take back the toast [`notify_tagged`] showed with `tag`.
 #[cfg(windows)]
 pub fn remove_tagged(tag: &str) {

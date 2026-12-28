@@ -225,6 +225,20 @@ pub fn toast_xml_pictured(
     xml
 }
 
+/// A toast that stays on screen until pressed or taken back, with one
+/// `button` (what a press on it says, and its label).
+pub fn choice_xml(summary: &str, body: &str, button: (&str, &str)) -> String {
+    format!(
+        "<toast scenario=\"reminder\"><visual><binding template=\"ToastGeneric\">\
+         <text>{}</text><text>{}</text></binding></visual><actions>\
+         <action content=\"{}\" arguments=\"{}\"/></actions></toast>",
+        xml_escape(summary),
+        xml_escape(body),
+        xml_escape(button.1),
+        xml_escape(button.0)
+    )
+}
+
 /// What a press on the toast answers: Send with the reply box's text, or a
 /// button by its index into the buttons shown. Nothing for an empty reply,
 /// an index the toast never had, or arguments of no answer.
@@ -412,6 +426,14 @@ pub fn send(answers: &Answerable, answer: Answer) {
 mod tests {
 
     /// N4: a live card's toast has a bar bound to data.
+    #[test]
+    fn a_choice_stays_and_has_its_button() {
+        let xml = choice_xml("Soon & now", "From <Ann>", ("cancel", "Cancel"));
+        assert!(xml.starts_with("<toast scenario=\"reminder\">"));
+        assert!(xml.contains("<text>Soon &amp; now</text><text>From &lt;Ann&gt;</text>"));
+        assert!(xml.contains("<action content=\"Cancel\" arguments=\"cancel\"/>"));
+    }
+
     #[test]
     fn a_live_card_has_a_bound_bar() {
         let live = LiveShow {

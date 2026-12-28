@@ -1,0 +1,388 @@
+//! "Power off later": a phone with the Power permission plans a sleep, a
+//! hibernation, a restart or a shutdown for a time within a day
+//! (`kdeconnect.pocketdesk.power_later`), and this computer warns a minute
+//! before, with Cancel, and then does it. The plan and its rules are
+//! `core::local::power_later`; the desktop app shows it with a Cancel of
+//! its own. A type of its own, not a field of the power packet: a computer
+//! that does not know of plans would do it at once.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+use pocketdesk_core::error::Result;
+use pocketdesk_core::local::pin::now_unix;
+use pocketdesk_core::local::power_later::{self, LATEST_SECS, Plan, PowerAction, SOONEST_SECS};
+use pocketdesk_core::local::power_later::{Step, step};
+use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
+use pocketdesk_core::protocol::permissions::Capability;
+use serde_json::{Value, json};
+
+use crate::plugins::power;
+
+const POWER_LATER: &str = "kdeconnect.pocketdesk.power_later";
+
+/// How often the plan is read again while it is far off (the clock may stand
+/// still while the computer sleeps), and in its last minute, when a Cancel
+/// in the desktop app must count at once.
+const FAR: u64 = 15;
+const NEAR: u64 = 1;
+
+/// Told as a phone sets or cancels a plan, so [`run`] looks at once.
+static CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// What a phone asks: to see the plan, to set one, or to cancel it.
+#[derive(Debug, PartialEq, Eq)]
+enum Ask {
+    Look,
+    Set(PowerAction, u64),
+    Cancel,
+}
+
+fn asked(body: &Value) -> std::result::Result<Ask, String> {
+    if body.get("cancel").and_then(Value::as_bool) == Some(true) {
+        return Ok(Ask::Cancel);
+    }
+    let Some(set) = body.get("set").filter(|set| !set.is_null()) else {
+        return Ok(Ask::Look);
+    };
+    let action = set.get("action").and_then(Value::as_str);
+    let Some(action) = action.and_then(PowerAction::parse) else {
+        return Err("the computer does not know that power action".to_string());
+    };
+    match set.get("in_secs").and_then(Value::as_u64) {
+        Some(secs) if (SOONEST_SECS..=LATEST_SECS).contains(&secs) => Ok(Ask::Set(action, secs)),
+        _ => Err("that is not a time within a day".to_string()),
+    }
+}
+
+/// The answer to `request`: whether it was done, why not, and the plan now.
+fn answer(
+    request: &NetworkPacket,
+    outcome: &std::result::Result<(), String>,
+    plan: Option<&Plan>,
+    now: u64,
+) -> NetworkPacket {
+    let mut body = json!({
+        "ok": outcome.is_ok(),
+        "plan": plan.map(|p| json!({ "action": p.action.name(), "in_secs": p.secs_left(now) })),
+    });
+    if let Some(id) = request.body.get("request").and_then(Value::as_str)
+        && id.len() <= 64
+    {
+        body["request"] = json!(id);
+    }
+    if let Err(why) = outcome {
+        body["error"] = json!(why);
+    }
+    NetworkPacket::new(POWER_LATER).with_body(body)
+}
+
+/// An answer is never answered.
+fn is_answer(packet: &NetworkPacket) -> bool {
+    packet.body.get("ok").is_some()
+}
+
+/// Tell a phone without the Power permission so.
+pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
+    if packet.packet_type == POWER_LATER && !is_answer(packet) {
+        let said = answer(packet, &Err(power::NOT_PERMITTED.to_string()), None, 0);
+        let _ = sender.send_packet(&said).await;
+    }
+}
+
+/// Do what `device_id` asks of the plan in `dir`.
+async fn obey(dir: &Path, ask: Ask, device_id: &str) -> std::result::Result<(), String> {
+    let kept = |e: std::io::Error| format!("the computer could not keep the plan: {e}");
+    match ask {
+        Ask::Look => return Ok(()),
+        Ask::Set(action, secs) => {
+            // Refused now, not at its hour, when it can be known.
+            power::may(action).await?;
+            let plan = power_later::set(dir, action, secs, device_id, now_unix()).map_err(kept)?;
+            tracing::info!("Planned: {:?} in {secs} s", plan.action);
+        }
+        Ask::Cancel => {
+            if power_later::cancel(dir, None).map_err(kept)? {
+                tracing::info!("The planned power action was cancelled from a phone");
+            }
+        }
+    }
+    CHANGED.notify_one();
+    Ok(())
+}
+
+/// The plugin answering a phone's asks.
+pub struct PowerLaterPlugin;
+
+#[async_trait::async_trait]
+impl Plugin for PowerLaterPlugin {
+    fn name(&self) -> &'static str {
+        "power_later"
+    }
+
+    fn incoming_capabilities(&self) -> &'static [&'static str] {
+        &[POWER_LATER]
+    }
+
+    fn outgoing_capabilities(&self) -> &'static [&'static str] {
+        &[POWER_LATER]
+    }
+
+    async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
+        if packet.packet_type != POWER_LATER || is_answer(packet) {
+            return Ok(());
+        }
+        let dir = crate::state::state_dir().map_err(|e| {
+            pocketdesk_core::error::PocketdeskError::Other {
+                detail: e.to_string(),
+            }
+        })?;
+        let outcome = match asked(&packet.body) {
+            Ok(ask) => obey(&dir, ask, sender.device_id()).await,
+            Err(why) => Err(why),
+        };
+        let now = now_unix();
+        let plan = power_later::current(&dir, now);
+        sender
+            .send_packet(&answer(packet, &outcome, plan.as_ref(), now))
+            .await
+    }
+}
+
+/// Warn of the plan and carry it out, for as long as the server runs.
+/// Asleep while there is none.
+pub async fn run() {
+    let Ok(dir) = crate::state::state_dir() else {
+        return;
+    };
+    let mut warned: Option<(Warning, u64)> = None;
+    loop {
+        let plan = power_later::load(&dir);
+        // A plan cancelled or replaced takes its warning with it.
+        if let Some((warning, at)) = warned.take() {
+            if plan.as_ref().is_some_and(|p| p.id == warning.plan) {
+                warned = Some((warning, at));
+            } else {
+                warning.take_down().await;
+            }
+        }
+        let Some(plan) = plan else {
+            CHANGED.notified().await;
+            continue;
+        };
+        let secs = match step(&plan, now_unix(), warned.as_ref().map(|(_, at)| *at)) {
+            Step::Wait(secs) => secs.clamp(NEAR, if warned.is_some() { NEAR } else { FAR }),
+            Step::Warn => {
+                warned = Some((Warning::show(&dir, &plan), now_unix()));
+                NEAR
+            }
+            Step::Drop => {
+                tracing::info!("The planned {:?} is past its time: dropped", plan.action);
+                let _ = power_later::cancel(&dir, Some(&plan.id));
+                continue;
+            }
+            Step::Act => {
+                // Forgotten first: a restart must not find it again. One
+                // cancelled this moment is not done.
+                if matches!(power_later::cancel(&dir, Some(&plan.id)), Ok(true)) {
+                    carry_out(&plan).await;
+                }
+                continue;
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(secs), CHANGED.notified()).await;
+    }
+}
+
+async fn carry_out(plan: &Plan) {
+    // Unpaired since, or its Power permission taken away.
+    if !crate::plugins::pair::allows(&plan.by, Capability::Power) {
+        tracing::info!(
+            "The planned {:?} is dropped: its phone may not",
+            plan.action
+        );
+        return;
+    }
+    tracing::info!("Executing the planned power action: {:?}", plan.action);
+    let done = match power::may(plan.action).await {
+        Ok(()) => power::perform(plan.action).await,
+        refused => refused,
+    };
+    if let Err(why) = done {
+        tracing::warn!("The planned {:?} failed: {why}", plan.action);
+        let _ = tokio::task::spawn_blocking(move || {
+            crate::platform::notify(
+                "Power off later did not work",
+                &why,
+                Duration::from_secs(20),
+            )
+        })
+        .await;
+    }
+}
+
+/// The warning's title and text.
+fn words(action: PowerAction, phone: &str) -> (String, String) {
+    let title = format!("This computer {} in about a minute", action.words());
+    let text = match action {
+        PowerAction::Shutdown | PowerAction::Restart => {
+            format!("Planned from {phone}. Save your work, or press Cancel.")
+        }
+        PowerAction::Sleep | PowerAction::Hibernate => format!("Planned from {phone}."),
+    };
+    (title, text)
+}
+
+/// A warning on this computer's screen: a notification with Cancel, and for
+/// a moment the words themselves, over whatever fills the screen.
+struct Warning {
+    /// The plan it is of.
+    plan: String,
+    /// What the notification server calls it; 0 until shown (Linux).
+    shown: Arc<AtomicU32>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Warning {
+    fn show(dir: &Path, plan: &Plan) -> Self {
+        let (title, text) = words(plan.action, &crate::state::phone_name(&plan.by));
+        crate::overlay::flash(
+            &title,
+            Duration::from_secs(8),
+            crate::overlay::Fallback::Quiet,
+        );
+        let shown = Arc::new(AtomicU32::new(0));
+        let (dir, id) = (dir.to_path_buf(), plan.id.clone());
+        let cancel = move || {
+            if matches!(power_later::cancel(&dir, Some(&id)), Ok(true)) {
+                tracing::info!("The planned power action was cancelled at the computer");
+            }
+            CHANGED.notify_one();
+        };
+        Self {
+            plan: plan.id.clone(),
+            task: tokio::spawn(notice(title, text, shown.clone(), cancel)),
+            shown,
+        }
+    }
+
+    async fn take_down(self) {
+        self.task.abort();
+        #[cfg(target_os = "linux")]
+        crate::plugins::notification::close_shown(self.shown.load(Ordering::Relaxed)).await;
+        #[cfg(not(target_os = "linux"))]
+        let _ = self.shown.load(Ordering::Relaxed);
+        #[cfg(windows)]
+        let _ = tokio::task::spawn_blocking(crate::platform::remove_choice).await;
+    }
+}
+
+/// The button's name to the notification server and its label.
+const CANCEL: (&str, &str) = ("cancel", "Cancel");
+
+/// Show the notification and run `cancel` when its button is pressed.
+#[cfg(target_os = "linux")]
+async fn notice(
+    title: String,
+    text: String,
+    shown: Arc<AtomicU32>,
+    cancel: impl FnOnce() + Send + 'static,
+) {
+    match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown).await {
+        Ok(true) => cancel(),
+        Ok(false) => {}
+        Err(e) => {
+            tracing::debug!("The warning's button cannot be shown: {e}");
+            let _ = tokio::task::spawn_blocking(move || {
+                crate::platform::notify(&title, &text, Duration::from_secs(60))
+            })
+            .await;
+        }
+    }
+}
+
+#[cfg(windows)]
+async fn notice(
+    title: String,
+    text: String,
+    _shown: Arc<AtomicU32>,
+    cancel: impl FnOnce() + Send + 'static,
+) {
+    let _ = tokio::task::spawn_blocking(move || {
+        crate::platform::notify_choice(&title, &text, CANCEL, cancel)
+    })
+    .await;
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+async fn notice(
+    title: String,
+    text: String,
+    _shown: Arc<AtomicU32>,
+    _cancel: impl FnOnce() + Send + 'static,
+) {
+    crate::platform::notify(&title, &text, Duration::from_secs(60));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_looks_sets_or_cancels() {
+        assert_eq!(asked(&json!({"request": "r"})), Ok(Ask::Look));
+        assert_eq!(asked(&json!({"cancel": true})), Ok(Ask::Cancel));
+        assert_eq!(
+            asked(&json!({"set": {"action": "sleep", "in_secs": 1800}})),
+            Ok(Ask::Set(PowerAction::Sleep, 1800))
+        );
+        for wrong in [
+            json!({"action": "sleep"}),
+            json!({"action": "explode", "in_secs": 1800}),
+            json!({"action": "sleep", "in_secs": 59}),
+            json!({"action": "sleep", "in_secs": 86_401}),
+            json!({"action": "sleep", "in_secs": -5}),
+            json!({"action": "sleep", "in_secs": "soon"}),
+            json!("sleep"),
+        ] {
+            assert!(asked(&json!({ "set": wrong })).is_err());
+        }
+    }
+
+    #[test]
+    fn an_answer_says_what_is_planned() {
+        let request = NetworkPacket::new(POWER_LATER).with_body(json!({"request": "r1"}));
+        let plan = Plan {
+            id: "a".into(),
+            action: PowerAction::Restart,
+            at_unix: 1_600,
+            by: "phone".into(),
+        };
+        let said = answer(&request, &Ok(()), Some(&plan), 1_000);
+        assert_eq!(
+            said.body,
+            json!({"ok": true, "request": "r1", "plan": {"action": "restart", "in_secs": 600}})
+        );
+        assert!(is_answer(&said), "never answered itself");
+        assert!(!is_answer(&request));
+        let said = answer(&request, &Err("no".into()), None, 1_000);
+        assert_eq!(
+            said.body,
+            json!({"ok": false, "request": "r1", "plan": null, "error": "no"})
+        );
+    }
+
+    #[test]
+    fn the_warning_says_what_who_and_the_way_out() {
+        let (title, text) = words(PowerAction::Shutdown, "Test Phone");
+        assert_eq!(title, "This computer shuts down in about a minute");
+        assert_eq!(
+            text,
+            "Planned from Test Phone. Save your work, or press Cancel."
+        );
+        let (title, _) = words(PowerAction::Sleep, "Test Phone");
+        assert_eq!(title, "This computer goes to sleep in about a minute");
+    }
+}

@@ -192,6 +192,7 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | crate::protocol::computer_media::PUSH => Capability::Audio,
         // Waking another machine through this one is a power action too.
         "kdeconnect.pocketdesk.power"
+        | "kdeconnect.pocketdesk.power_later"
         | "kdeconnect.pocketdesk.privacy"
         | "kdeconnect.pocketdesk.wol" => Capability::Power,
         "kdeconnect.pocketdesk.exec" | crate::protocol::terminal::TERMINAL => Capability::Exec,
@@ -630,6 +631,7 @@ mod tests {
             ("kdeconnect.filebrowse.request", Some(Capability::Browse)),
             ("kdeconnect.pocketdesk.audio", Some(Capability::Audio)),
             ("kdeconnect.pocketdesk.power", Some(Capability::Power)),
+            ("kdeconnect.pocketdesk.power_later", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.privacy", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),

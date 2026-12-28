@@ -151,6 +151,8 @@ pub const MUTED_APPS_FILE: &str = "muted_apps.json";
 pub const PERMISSION_PROFILES_FILE: &str = "permission_profiles.json";
 /// A pause on what the phones bring to this computer (K2a).
 pub const PAUSE_FILE: &str = "pause.json";
+/// What the computer does with its power at a time a phone set.
+pub const POWER_LATER_FILE: &str = "power_later.json";
 /// The icons and pictures phones' notifications bring (K3).
 pub const NOTIFICATION_ICONS_DIR: &str = "notification_icons";
 /// The icons of the phones' apps (Apps part 1), a folder for each phone, owner-only.

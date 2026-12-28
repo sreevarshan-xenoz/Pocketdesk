@@ -494,6 +494,8 @@ class Server:
             "POCKETDESK_BROWSE_HOME": str(self.root / "home"),
             # AG1: a lock is a line in this file, never this computer's lock.
             "POCKETDESK_LOCK_FILE": str(self.root / "lock.txt"),
+            # A power action is a line in this file, never this computer's power.
+            "POCKETDESK_POWER_FILE": str(self.root / "power.txt"),
             # BF2: a peek is this picture, never this computer's screen (with
             # no file there, it is refused, not taken from the screen).
             "POCKETDESK_PEEK_FILE": str(self.root / "peek.png"),

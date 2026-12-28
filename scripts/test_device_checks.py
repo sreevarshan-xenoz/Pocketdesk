@@ -399,6 +399,8 @@ class SessionParts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             env = dc.Server(pathlib.Path(name), pathlib.Path(name) / "pocketdesk.exe").env()
             self.assertEqual(env["POCKETDESK_LOCK_FILE"], str(pathlib.Path(name) / "lock.txt"))
+            self.assertEqual(env["POCKETDESK_POWER_FILE"], str(pathlib.Path(name) / "power.txt"))
+
     def test_the_brightness_of_a_stretch_of_screen(self):
         white, black = bytes([255, 255, 255, 255]), bytes([0, 0, 0, 255])
         # 4x2: the left half white, the right half black.
