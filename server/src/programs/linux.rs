@@ -422,8 +422,11 @@ mod tests {
         assert_eq!(names, said);
     }
 
-    /// A program of the test's own (a copy of `sleep`), so nothing else has
-    /// its id; begun by a shell that has ended, so it is nobody's helper.
+    /// A program of the test's own (a copy of the shell, which waits for a
+    /// line that never comes), so nothing else has its id; begun by a shell
+    /// that has ended, so it is nobody's helper. No copy of `sleep`: that of
+    /// Ubuntu 26.04 is one program with many names, and ends at one it does
+    /// not know.
     struct Own {
         dir: std::path::PathBuf,
         process: Process,
@@ -434,8 +437,9 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("pd-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let exe = dir.join(name);
-            std::fs::copy("/bin/sleep", &exe).unwrap();
-            let script = format!("{first} \"$0\" 300 >/dev/null 2>&1 & echo $!");
+            std::fs::copy("/bin/sh", &exe).unwrap();
+            let script =
+                format!("mkfifo \"$0.in\"; {first} \"$0\" <>\"$0.in\" >/dev/null 2>&1 & echo $!");
             let out = std::process::Command::new("/bin/sh")
                 .args(["-c", &script])
                 .arg(&exe)
