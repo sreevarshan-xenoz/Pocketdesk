@@ -233,8 +233,9 @@ class ScanActivity : ComponentActivity() {
                 gone(R.string.scan_bad_photo)
             } else {
                 val at = again?.first ?: pages.size
-                // One among the pages stays until the new one is kept.
-                if (at >= pages.size) again?.second?.photo?.delete()
+                // One among the pages stays until the new one is kept; a photo
+                // that was only to replace it goes.
+                again?.second?.photo?.takeIf { it != pages.getOrNull(at)?.photo }?.delete()
                 again = null
                 editing = at to ScanPage(photo, quad.getOrNull() ?: Quad.WHOLE)
             }
