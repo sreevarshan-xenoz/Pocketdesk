@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{GENERIC_READ, HANDLE};
 use windows::Win32::Storage::FileSystem::{FILE_WRITE_DATA, SECURITY_IDENTIFICATION};
+use windows::Win32::System::IO::CancelSynchronousIo;
 use windows::Win32::System::Pipes::PeekNamedPipe;
 
 use crate::picture::{Picture, nv12_len};
@@ -123,9 +124,18 @@ impl Link {
 impl Drop for Link {
     fn drop(&mut self) {
         self.shared.stop.store(true, Ordering::Release);
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        // Saying the secret waits until whoever made the pipe reads it, and
+        // that may be a program that never does: it is broken off, or this
+        // would wait with it, and the camera service with this.
+        while !thread.is_finished() {
+            // SAFETY: the handle is the thread's own, open until it is joined.
+            let _ = unsafe { CancelSynchronousIo(HANDLE(thread.as_raw_handle())) };
+            std::thread::sleep(LOOK);
         }
+        let _ = thread.join();
     }
 }
 

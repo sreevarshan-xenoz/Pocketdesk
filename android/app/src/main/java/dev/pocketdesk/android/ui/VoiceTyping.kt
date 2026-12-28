@@ -29,6 +29,7 @@ import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.stream.keyboard.KeyboardSession
 import dev.pocketdesk.android.stream.keyboard.VoiceText
+import dev.pocketdesk.android.stream.keyboard.VoiceWait
 import kotlinx.coroutines.flow.first
 
 /**
@@ -68,6 +69,7 @@ class VoiceTyping internal constructor(
     private val main = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var words = VoiceText()
+    private val wait = VoiceWait()
     private var heard = false
     private var retried = false
 
@@ -93,16 +95,55 @@ class VoiceTyping internal constructor(
         if (granted) start() else stopped(R.string.mic_permission_denied)
     }
 
-    /** Stop, and give the keys back. */
+    /** Stop was pressed: the words it shows are typed first. */
+    fun stop() = afterWords(::close)
+
+    /** Enter was pressed on its row: [press] it after the words it shows. */
+    fun enter(press: () -> Unit) = afterWords {
+        press()
+        words.newLine()
+    }
+
+    private fun afterWords(act: () -> Unit) {
+        if (!wait.after(hearing, act)) return
+        recognizer?.stopListening()
+        main.postDelayed(late, WORDS_WAIT_MS)
+    }
+
+    /** It says no more: the words as they are shown. */
+    private val late = Runnable {
+        recognizer?.cancel()
+        typeShown()
+        goOn(BUSY_WAIT_MS)
+    }
+
+    private fun typeShown() {
+        typed(hearing)
+        hearing = ""
+    }
+
+    private fun typed(phrase: String?) {
+        words.phrase(phrase)?.let {
+            heard = true
+            type(it)
+        }
+    }
+
+    /** The words are typed: what waited for them, then the next phrase if it still listens. */
+    private fun goOn(after: Long) {
+        main.removeCallbacks(late)
+        wait.settled()
+        val of = recognizer ?: return
+        main.postDelayed({ if (of === recognizer) of.startListening(request()) }, after)
+    }
+
+    /** Stop at once, and give the keys back. */
     fun close() {
         asking = false
         release()
         shown = false
         problem = null
     }
-
-    /** Enter was pressed on its row. */
-    fun entered() = words.newLine()
 
     private fun listen() {
         val made = make()
@@ -145,6 +186,7 @@ class VoiceTyping internal constructor(
 
     private fun release() {
         main.removeCallbacksAndMessages(null)
+        wait.drop()
         recognizer?.destroy()
         recognizer = null
         listening = false
@@ -164,23 +206,25 @@ class VoiceTyping internal constructor(
         override fun onResults(results: Bundle?) {
             if (of !== recognizer) return
             hearing = ""
-            words.phrase(best(results))?.let {
-                heard = true
-                type(it)
-            }
+            typed(best(results))
             retried = false
             // It ends with each phrase: on with the next.
-            again(0)
+            goOn(0)
         }
 
         override fun onError(error: Int) {
             if (of !== recognizer) return
             when {
+                // It was told to end the phrase, and has no better words.
+                wait.any -> {
+                    typeShown()
+                    goOn(BUSY_WAIT_MS)
+                }
                 // Asked again too soon after a phrase.
                 error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && !retried -> {
                     retried = true
                     of.cancel()
-                    again(BUSY_WAIT_MS)
+                    goOn(BUSY_WAIT_MS)
                 }
                 // Done speaking.
                 VoiceText.quiet(error) && heard -> stopped(null)
@@ -197,10 +241,6 @@ class VoiceTyping internal constructor(
             }
         }
 
-        private fun again(after: Long) {
-            main.postDelayed({ if (of === recognizer) of.startListening(request()) }, after)
-        }
-
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() = Unit
         override fun onRmsChanged(rmsdB: Float) = Unit
@@ -211,6 +251,9 @@ class VoiceTyping internal constructor(
 
     private companion object {
         const val BUSY_WAIT_MS = 300L
+
+        /** How long the finished words are waited for once Stop or Enter is pressed. */
+        const val WORDS_WAIT_MS = 2_000L
         const val ASKED_WAIT_MS = 5_000L
     }
 }

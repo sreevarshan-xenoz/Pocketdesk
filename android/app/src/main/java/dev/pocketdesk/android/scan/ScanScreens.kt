@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,8 +111,8 @@ fun ScanCorners(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                photo?.let { Corners(it, page.quad) { quad -> onChange(page.copy(quad = quad)) } }
-                    ?: CircularProgressIndicator()
+                photo?.getOrNull()?.let { Corners(it, page.quad) { quad -> onChange(page.copy(quad = quad)) } }
+                    ?: NoPicture(failed = photo != null)
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -256,14 +257,32 @@ fun ScanPages(
     onBack: () -> Unit,
 ) {
     val busy = finding || written != null
+    // Leaving deletes the photos: one is soon taken again, more are not.
+    var sure by remember { mutableStateOf(false) }
+    val leave = { if (pages.size > 1 || (returned && pages.isNotEmpty())) sure = true else onBack() }
     // Leaving half way would send it all the same.
-    BackHandler(enabled = written != null) {}
+    BackHandler { if (written == null) leave() }
+    if (sure) {
+        AlertDialog(
+            onDismissRequest = { sure = false },
+            title = { Text(pluralStringResource(R.plurals.scan_leave, pages.size, pages.size)) },
+            text = { Text(stringResource(R.string.scan_leave_message)) },
+            confirmButton = {
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.scan_leave_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sure = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.scan_title), modifier = Modifier.titled()) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, enabled = written == null) { LlIcon(LlIcons.ArrowBack, stringResource(R.string.settings_back)) }
+                    IconButton(onClick = leave, enabled = written == null) { LlIcon(LlIcons.ArrowBack, stringResource(R.string.settings_back)) }
                 },
             )
         },
@@ -325,8 +344,8 @@ private fun PageCard(page: ScanPage, number: Int, busy: Boolean, onEdit: () -> U
                 .semantics { contentDescription = name },
             contentAlignment = Alignment.Center,
         ) {
-            picture?.let { Image(it, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
-                ?: CircularProgressIndicator()
+            picture?.getOrNull()?.let { Image(it, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
+                ?: NoPicture(failed = picture != null)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
@@ -338,8 +357,25 @@ private fun PageCard(page: ScanPage, number: Int, busy: Boolean, onEdit: () -> U
 
 private const val THUMB = 480
 
-/** What [make] draws for [key], away from the main thread; null until then, or when it cannot. */
+/** What [make] draws for [key], away from the main thread; null until then, a failure when it cannot. */
 @Composable
-private fun pictureOf(key: Any, make: () -> Bitmap) = produceState<ImageBitmap?>(null, key) {
-    value = withContext(Dispatchers.Default) { runCatching { make().asImageBitmap() }.getOrNull() }
+private fun pictureOf(key: Any, make: () -> Bitmap) = produceState<Result<ImageBitmap>?>(null, key) {
+    value = null
+    value = withContext(Dispatchers.Default) { runCatching { make().asImageBitmap() } }
+}
+
+/** What stands for a picture not there: it is being drawn, or cannot be. */
+@Composable
+private fun NoPicture(failed: Boolean) {
+    if (failed) {
+        Text(
+            stringResource(R.string.scan_bad_photo),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(12.dp),
+        )
+    } else {
+        CircularProgressIndicator()
+    }
 }

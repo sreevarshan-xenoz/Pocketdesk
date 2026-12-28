@@ -119,6 +119,11 @@ impl Node {
         true
     }
 
+    /// PipeWire's alone: Windows keeps its cameras.
+    pub(crate) fn gone(&self) -> bool {
+        false
+    }
+
     /// PipeWire's alone.
     pub(crate) fn id(&self) -> Option<u32> {
         None

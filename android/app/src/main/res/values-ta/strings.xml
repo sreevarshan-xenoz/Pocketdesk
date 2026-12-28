@@ -1210,6 +1210,12 @@
     <string name="scan_photo">பக்கத்தின் படம்</string>
     <string name="scan_bad_photo">படத்தைப் படிக்க முடியவில்லை</string>
     <string name="scan_not_made">ஸ்கேனை உருவாக்க முடியவில்லை. தொலைபேசியின் சேமிப்பகம் நிரம்பிவிட்டதா?</string>
+    <plurals name="scan_leave">
+        <item quantity="one">இந்த ஸ்கேனை நீக்கவா?</item>
+        <item quantity="other">இந்த %1$d பக்கங்களை நீக்கவா?</item>
+    </plurals>
+    <string name="scan_leave_message">இவை அனுப்பப்படவில்லை; இவற்றின் படங்கள் இந்தத் தொலைபேசியிலிருந்து நீக்கப்படும்</string>
+    <string name="scan_leave_delete">நீக்கு</string>
     <plurals name="scan_send">
         <item quantity="one">%1$d பக்கத்தை அனுப்பு</item>
         <item quantity="other">%1$d பக்கங்களை அனுப்பு</item>
@@ -1243,6 +1249,7 @@
     <string name="webcam_in_use_channel">கணினி பயன்படுத்தும் கேமரா</string>
     <string name="cast_no_camera">Pocketdesk காட்டக்கூடிய கேமரா இந்தத் தொலைபேசியில் இல்லை</string>
     <string name="cast_camera_lost">கேமரா நின்றது: வேறொரு செயலி அதை எடுத்திருக்கலாம்</string>
+    <string name="webcam_busy">கேமராவைத் தொடங்க முடியவில்லை: இந்தத் தொலைபேசி ஏற்கனவே ஒரு கணினியில் எதையோ காட்டுகிறது. முதலில் அதை நிறுத்தவும்</string>
     <string name="state_widget_name">Pocketdesk: கணினி நிலை</string>
     <string name="state_widget_description">கடைசி கணினியின் CPU, நினைவகம், வட்டு, பேட்டரி. மீண்டும் கேட்க தட்டவும்.</string>
     <string name="state_widget_cpu">CPU %1$d %%</string>

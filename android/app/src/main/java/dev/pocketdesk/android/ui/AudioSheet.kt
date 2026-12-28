@@ -423,7 +423,7 @@ fun AudioControlSheet(
                                 }
                             }
                             item(key = "outputs") { ListHeading(stringResource(R.string.output_device)) }
-                            items(s.sinks, key = { it.name }) { sink ->
+                            items(s.sinks, key = { "output ${it.name}" }) { sink ->
                                 ListItem(
                                     colors = onSheet(),
                                     headlineContent = {

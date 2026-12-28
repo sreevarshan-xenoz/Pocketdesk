@@ -2703,15 +2703,16 @@ impl PocketdeskApp {
                         start_webcam = Some(device.id.clone());
                     }
                     // PR #604 review N5: and stopped from here, while it is.
-                    if cameras.contains(&device.id)
+                    if let Some((_, session)) =
+                        cameras.iter().find(|(id, _)| *id == device.id)
                         && ui
                             .button("Stop camera")
                             .on_hover_text(
-                                "Ends the phone's session here, which closes its camera; apps here lose \u{201c}Pocketdesk camera\u{201d}.",
+                                "Closes the phone's camera; apps here lose \u{201c}Pocketdesk camera\u{201d}.",
                             )
                             .clicked()
                     {
-                        stop_webcam = Some(device.id.clone());
+                        stop_webcam = Some((device.id.clone(), *session));
                     }
                     // O2: a screenshot of the phone, or its screen locked.
                     let action_reach = model::phone_action_reach(
@@ -2866,12 +2867,13 @@ impl PocketdeskApp {
         if let Some(id) = start_webcam {
             self.start_webcam(&id);
         }
-        if let Some(id) = stop_webcam {
-            self.end_sessions_of(&id);
-            self.notice = crate::notice::Notice::outcome(Ok(format!(
-                "Asked {}'s camera to stop.",
-                self.label(&id)
-            )));
+        if let Some((id, session)) = stop_webcam {
+            // The camera alone: the phone may show this screen meanwhile.
+            let asked = sessions::request_kick_session(&self.state_dir, session, now_unix());
+            self.notice = crate::notice::Notice::outcome(match asked {
+                Ok(()) => Ok(format!("Asked {}'s camera to stop.", self.label(&id))),
+                Err(e) => Err(format!("Could not stop {}'s camera: {e}", self.label(&id))),
+            });
         }
         if let Some((id, action)) = phone_action {
             self.phone_action(&id, action);

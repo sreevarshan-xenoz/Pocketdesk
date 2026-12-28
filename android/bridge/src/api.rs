@@ -1549,7 +1549,8 @@ impl From<NoReply> for String {
 
 /// Whether `reply` answers `request`: a reply that names an action (the
 /// audio replies do, T8c) answers only a request that named the same one,
-/// since every audio action replies with the same packet type. A request
+/// since every audio action replies with the same packet type, and one that
+/// names a program only a request about that program. A request
 /// that names its own `request` id (remote revoke) is answered only by a
 /// reply naming the same id. A reply left over from a request that timed
 /// out is skipped, not taken.
@@ -1559,13 +1560,15 @@ fn reply_answers(request: &serde_json::Value, reply: &serde_json::Value) -> bool
     {
         return false;
     }
-    match (
-        request.get("action").and_then(|a| a.as_str()),
-        reply.get("action").and_then(|a| a.as_str()),
-    ) {
-        (Some(asked), Some(answered)) => asked == answered,
-        _ => true,
-    }
+    ["action", "app"].iter().all(|key| {
+        match (
+            request.get(key).and_then(|a| a.as_str()),
+            reply.get(key).and_then(|a| a.as_str()),
+        ) {
+            (Some(asked), Some(answered)) => asked == answered,
+            _ => true,
+        }
+    })
 }
 
 /// Send `request` on the shared control connection and resolve with the body
@@ -1731,6 +1734,16 @@ mod reply_tests {
         assert!(!super::reply_answers(
             &media,
             &json!({"action": "status", "volume": 40})
+        ));
+        // Nor is one about another program: a late answer to the change
+        // before (an older computer's refusal names none).
+        let vlc = json!({"action": "setAppVolume", "app": "vlc", "volume": 5});
+        let about = |app| json!({"action": "setAppVolume", "app": app, "ok": true});
+        assert!(super::reply_answers(&vlc, &about("vlc")));
+        assert!(!super::reply_answers(&vlc, &about("firefox")));
+        assert!(super::reply_answers(
+            &vlc,
+            &json!({"action": "setAppVolume", "ok": false})
         ));
         // A request that names its id is answered by a reply with that id
         // alone: a late answer to an earlier ask is not this one's.

@@ -14,7 +14,9 @@ import dev.pocketdesk.android.R
 @Composable
 fun VoiceTypingSetting() {
     val context = LocalContext.current
+    // Kept here: nothing else draws these again once a choice is saved.
     var on by remember { mutableStateOf(Prefs.voiceTyping(context)) }
+    var service by remember { mutableStateOf(Prefs.voiceTypingService(context)) }
     SettingSwitch(
         stringResource(R.string.settings_voice_typing),
         stringResource(R.string.settings_voice_typing_summary),
@@ -28,8 +30,11 @@ fun VoiceTypingSetting() {
         SettingSwitch(
             stringResource(R.string.settings_voice_service),
             stringResource(R.string.settings_voice_service_summary),
-            Prefs.voiceTypingService(context),
-            { Prefs.setVoiceTypingService(context, it) },
+            service,
+            {
+                service = it
+                Prefs.setVoiceTypingService(context, it)
+            },
             indent = true,
         )
     }

@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1612 open items.
+1614 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 241 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 243 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -986,6 +986,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
 - A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
+- Stop pressed while the last words are still in the row: they are typed, then the keys come back. Enter pressed then: the words first, then Enter, and it listens on. (where: owner)
 
 **316. Paper scanned on the phone**
 
@@ -997,6 +998,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The phone turned while the page is looked for, and Back out of the camera app on the first page: nothing lost, nothing left open. (where: owner)
 - The computer away when Send is pressed: the usual transfer notification, and it goes on the retry. (where: owner)
 - The computer away for good after Send: "Scan paper" opened later shows the same pages, and Send puts them there. (where: owner)
+- After that, "Scan paper" opened and Pocketdesk then swiped away from the list of recent apps: the pages are there the next time. (where: owner)
 
 ## A phone with a SIM
 

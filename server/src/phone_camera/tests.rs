@@ -418,6 +418,39 @@ mod pipewire_node {
         );
     }
 
+    /// Live, against a running PipeWire: a node that goes though nobody
+    /// took it away, as each does when PipeWire is restarted, is published
+    /// again after its wait. This one is destroyed by its id.
+    #[test]
+    #[ignore = "needs a running PipeWire"]
+    fn a_node_that_goes_by_itself_is_published_again() {
+        let mut camera = PhoneCamera::new("Pocketdesk camera (gone test)".into(), 30);
+        assert!(camera.config(64, 48).expect("published"));
+        let published = |camera: &PhoneCamera| {
+            let deadline = Instant::now() + std::time::Duration::from_secs(5);
+            while camera.node_id().is_none() && Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            camera.node_id().expect("an id")
+        };
+        let id = published(&camera);
+        let done = std::process::Command::new("pw-cli")
+            .args(["destroy", &id.to_string()])
+            .output()
+            .expect("pw-cli runs");
+        assert!(done.status.success());
+        let deadline = Instant::now() + std::time::Duration::from_secs(5);
+        while !camera.node.as_ref().unwrap().gone() && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let now = Instant::now();
+        assert!(camera.keep_published(now).is_ok());
+        assert!(camera.node.is_none(), "found gone, and waited for");
+        assert!(camera.keep_published(now + RESTART_BACKOFF[0]).is_ok());
+        published(&camera);
+        assert!(!camera.node.as_ref().unwrap().gone());
+    }
+
     /// Live, against a running PipeWire with a session manager: a cast's
     /// H.264 goes through the camera to an app that takes `format` alone,
     /// a picture for each frame, each of that layout's size.
