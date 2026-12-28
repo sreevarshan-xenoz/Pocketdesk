@@ -99,7 +99,8 @@ fun PowerDialog(name: String, address: String, controlPort: Int, onDismiss: () -
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 plan?.let {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(context.planned(it), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        // Its time as it was said: the seconds left count from then.
+                        Text(remember(it) { context.planned(it) }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         TextButton(onClick = {
                             onDismiss()
                             onAsk { cancelPowerPlan(context, address, controlPort) }
