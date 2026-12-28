@@ -135,6 +135,9 @@ private fun Terminal(address: String, controlPort: Int, computer: String, onDism
         }
     }
 
+    val voice = rememberVoiceTyping(keyboard)
+    LaunchedEffect(live) { if (!live) voice?.close() }
+
     // Opened once the room for it is known, and ended when this goes.
     val measured = size != null
     LaunchedEffect(attempt, measured) {
@@ -260,6 +263,7 @@ private fun Terminal(address: String, controlPort: Int, computer: String, onDism
                     compact = (size?.let { it.height < it.width / 2 }) == true,
                     onHide = { keyboard.close() },
                     onCompose = { showSendText = true },
+                    voice = voice,
                 )
             }
         }

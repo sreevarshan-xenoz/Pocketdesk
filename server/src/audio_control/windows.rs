@@ -79,7 +79,8 @@ pub fn apps() -> Result<Value, String> {
 
 /// Change every session of the program `app`.
 pub fn change_app(app: &str, change: Change) -> Result<(), String> {
-    let mut outcome = Err(apps::GONE.to_string());
+    let mut found = false;
+    let mut failed = None;
     for session in mixer::sessions().map_err(reason)? {
         if session.id != app {
             continue;
@@ -89,11 +90,16 @@ pub fn change_app(app: &str, change: Change) -> Result<(), String> {
             Change::Muted(muted) => session.set_muted(muted),
         };
         match done {
-            Ok(()) => outcome = Ok(()),
-            // A session may end between the list and the change.
-            Err(e) if outcome.is_err() => outcome = Err(e.message()),
+            Ok(()) => found = true,
+            // One that ended between the list and the change is no failure;
+            // one that can still be read was not changed.
+            Err(e) if session.level().is_ok() => failed = Some(e.message()),
             Err(_) => {}
         }
     }
-    outcome
+    match failed {
+        Some(e) => Err(e),
+        None if found => Ok(()),
+        None => Err(apps::GONE.to_string()),
+    }
 }

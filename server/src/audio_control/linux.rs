@@ -146,12 +146,14 @@ pub fn select_sink(name: String) -> Result<(), String> {
 }
 
 /// The streams in `pactl -f json list sink-inputs`, each with its index.
-/// One that belongs to no program (a loopback) is left out.
-fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
+/// One that belongs to no program (a loopback) is left out. `None` for an
+/// answer that cannot be read, which is not "no streams".
+fn parse_streams(out: &str) -> Option<Vec<(u64, Stream)>> {
     let Ok(Value::Array(all)) = serde_json::from_str(out) else {
-        return Vec::new();
+        return None;
     };
-    all.iter()
+    let streams = all
+        .iter()
         .filter_map(|input| {
             let index = input.get("index")?.as_u64()?;
             let said = |key: &str| {
@@ -159,11 +161,15 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
                     .get("properties")?
                     .get(key)?
                     .as_str()
-                    .and_then(apps::shown)
+                    .filter(|said| apps::shown(said).is_some())
             };
             let program = said("application.process.binary");
             let name = said("application.name");
-            let id = program.clone().or_else(|| name.clone())?;
+            // Whole, not as shown: two long names may differ at their ends.
+            let id = match (program, name) {
+                (Some(program), Some(name)) if runs_others(program) => format!("{program}/{name}"),
+                _ => program.or(name)?.to_string(),
+            };
             let volume = input
                 .get("volume")?
                 .as_object()?
@@ -176,9 +182,7 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
             Some((
                 index,
                 Stream {
-                    name: name_of(name.as_deref(), program.as_deref())
-                        .unwrap_or(&id)
-                        .to_string(),
+                    name: apps::shown(name_of(name, program).unwrap_or(&id))?,
                     id,
                     volume: volume.min(100),
                     muted: input.get("mute").and_then(Value::as_bool) == Some(true),
@@ -186,7 +190,15 @@ fn parse_streams(out: &str) -> Vec<(u64, Stream)> {
                 },
             ))
         })
-        .collect()
+        .collect();
+    Some(streams)
+}
+
+/// Whether `program` is what runs other programs: each is one of its own.
+fn runs_others(program: &str) -> bool {
+    ["wine", "python", "java", "electron", "node"]
+        .iter()
+        .any(|runner| program.starts_with(runner))
 }
 
 /// What a person knows a program by: the name it gives itself, unless that
@@ -198,16 +210,16 @@ fn name_of<'a>(name: Option<&'a str>, program: Option<&'a str>) -> Option<&'a st
             || name.starts_with("WEBRTC")
             || ["Chromium", "Electron", "SDL Application", "OpenAL Soft"].contains(&name)
     };
-    let own = name.filter(|name| {
-        !borrowed(name) || program.is_some_and(|p| p.to_lowercase().starts_with("chromium"))
-    });
+    let chromium = program.is_some_and(|p| p.to_lowercase().starts_with("chromium"));
+    let own = name.filter(|name| !borrowed(name) || (*name == "Chromium" && chromium));
     own.or(program).or(name)
 }
 
 fn streams() -> Result<Vec<(u64, Stream)>, String> {
     let out = run("pactl", &["-f", "json", "list", "sink-inputs"])
         .map_err(|e| format!("Each program's volume needs pactl 16 or newer: {e}"))?;
-    Ok(parse_streams(&out))
+    parse_streams(&out)
+        .ok_or_else(|| "The sound server's list of programs could not be read".into())
 }
 
 /// The programs that have a stream open, with the volume of each.
@@ -220,32 +232,42 @@ pub fn apps() -> Result<Value, String> {
 /// Change every stream of the program `app`.
 pub fn change_app(app: &str, change: Change) -> Result<(), String> {
     let mut found = false;
-    let mut failed = None;
+    let mut failed = Vec::new();
     for (index, stream) in streams()? {
         if stream.id != app {
             continue;
         }
-        let index = index.to_string();
+        let at = index.to_string();
         let done = match change {
             Change::Volume(percent) => run(
                 "pactl",
-                &["set-sink-input-volume", &index, &format!("{percent}%")],
+                &["set-sink-input-volume", &at, &format!("{percent}%")],
             ),
             Change::Muted(muted) => run(
                 "pactl",
-                &["set-sink-input-mute", &index, if muted { "1" } else { "0" }],
+                &["set-sink-input-mute", &at, if muted { "1" } else { "0" }],
             ),
         };
         match done {
             Ok(_) => found = true,
-            // A stream may end between the list and the change.
-            Err(e) => failed = Some(e),
+            Err(e) => failed.push((index, e)),
         }
     }
-    match failed {
-        _ if found => Ok(()),
-        Some(e) => Err(e),
-        None => Err(apps::GONE.to_string()),
+    if !failed.is_empty() {
+        // One that ended between the list and the change is no failure; one
+        // still there was not changed.
+        let there = streams()?;
+        if let Some((_, e)) = failed
+            .into_iter()
+            .find(|(index, _)| there.iter().any(|(i, _)| i == index))
+        {
+            return Err(e);
+        }
+    }
+    if found {
+        Ok(())
+    } else {
+        Err(apps::GONE.to_string())
     }
 }
 
@@ -274,7 +296,7 @@ mod tests {
             input(6, json!({"media.name": "Loopback from USB"})),
             {"index": 7, "properties": {"application.name": "no volume"}},
         ]);
-        let streams = parse_streams(&out.to_string());
+        let streams = parse_streams(&out.to_string()).unwrap();
         let said: Vec<(u64, &str, &str)> = streams
             .iter()
             .map(|(i, s)| (*i, s.id.as_str(), s.name.as_str()))
@@ -292,7 +314,30 @@ mod tests {
         assert_eq!(streams[0].1.volume, 50);
         assert!(!streams[0].1.muted && streams[0].1.playing);
         assert!(streams[1].1.muted && !streams[1].1.playing);
-        assert!(parse_streams("Sink Input #5").is_empty());
+        assert_eq!(parse_streams("Sink Input #5"), None);
+        assert_eq!(parse_streams("[]"), Some(Vec::new()), "nothing plays");
+        // Chromium's calls are Chromium's too, not their library's.
+        assert_eq!(
+            name_of(Some("WEBRTC VoiceEngine"), Some("chromium-browser")),
+            Some("chromium-browser")
+        );
+        // Two games in Wine are two, and one game's streams are one.
+        let game = |name: &str| json!({"application.name": name, "application.process.binary": "wine64-preloader"});
+        let games = [
+            input(1, game("a.exe")),
+            input(2, game("b.exe")),
+            input(3, game("a.exe")),
+        ];
+        let games = parse_streams(&json!(games).to_string()).unwrap();
+        assert_ne!(games[0].1.id, games[1].1.id);
+        assert_eq!(games[0].1.id, games[2].1.id);
+        assert_eq!(games[1].1.name, "b.exe");
+        // Two whose names differ past what is shown are still two.
+        let long = |end: &str| json!({"application.process.binary": "x".repeat(70) + end});
+        let two =
+            parse_streams(&json!([input(1, long("a")), input(2, long("b"))]).to_string()).unwrap();
+        assert_ne!(two[0].1.id, two[1].1.id);
+        assert_eq!(two[0].1.name, "x".repeat(64));
     }
 
     /// Live: a program's sound is found, turned down and muted, and one

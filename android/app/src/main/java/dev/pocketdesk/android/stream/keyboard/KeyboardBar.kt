@@ -27,14 +27,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.pocketdesk.android.R
+import dev.pocketdesk.android.ui.LlGlyph
 import dev.pocketdesk.android.ui.LlHaptics
+import dev.pocketdesk.android.ui.LlIcon
+import dev.pocketdesk.android.ui.LlIcons
+import dev.pocketdesk.android.ui.VoiceTyping
 
 /**
  * The bar's height: two rows, or one when [compact] (a short landscape
@@ -56,6 +63,9 @@ private val KeyShape = RoundedCornerShape(8.dp)
  * A modifier latches the moment it is tapped, and a second tap within the
  * double-tap window locks it ([ModifierLatch.tap]). [latchVersion] changes
  * whenever the latch does, so the caps redraw.
+ *
+ * With [voice] there is a key to speak instead; its row takes the keys'
+ * place while it listens.
  */
 @Composable
 fun KeyboardBar(
@@ -66,12 +76,17 @@ fun KeyboardBar(
     onHide: () -> Unit,
     onCompose: () -> Unit,
     modifier: Modifier = Modifier,
+    voice: VoiceTyping? = null,
 ) {
     val key: (Int) -> Unit = { code ->
         haptics.tap()
         keyboard.key(code)
     }
     val first: @Composable RowScope.() -> Unit = {
+        // First, where it is seen without scrolling: only who wants it has it.
+        if (voice != null) {
+            Cap(stringResource(R.string.voice_typing), icon = LlIcons.Mic) { haptics.tap(); voice.start() }
+        }
         for (mod in KeyModifier.entries) {
             ModifierCap(mod, keyboard.latch.state(mod), latchVersion) {
                 haptics.toggle()
@@ -110,7 +125,9 @@ fun KeyboardBar(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (compact) {
+        if (voice?.shown == true) {
+            VoiceRow(voice, haptics) { key(KeyEvent.KEYCODE_ENTER) }
+        } else if (compact) {
             KeyRow {
                 first()
                 second()
@@ -135,8 +152,45 @@ private fun ColumnScope.KeyRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
+/** What voice typing hears, or why it stopped, with Enter and the way back to the keys. */
 @Composable
-private fun Cap(label: String, description: String? = null, onClick: () -> Unit) {
+private fun ColumnScope.VoiceRow(voice: VoiceTyping, haptics: LlHaptics, onEnter: () -> Unit) {
+    val problem = voice.problem
+    Row(
+        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (problem == null) LlIcon(LlIcons.Mic, null, tint = MaterialTheme.colorScheme.inversePrimary)
+        val hearing = voice.hearing
+        Text(
+            problem?.let { stringResource(it) } ?: hearing.ifEmpty { stringResource(R.string.voice_listening) },
+            color = if (problem == null && hearing.isEmpty()) Color.White.copy(alpha = 0.7f) else Color.White,
+            fontSize = if (problem == null) 14.sp else 13.sp,
+            lineHeight = 17.sp,
+            maxLines = 3,
+            // The newest words are the ones to see.
+            overflow = if (problem == null) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (problem == null) {
+            Cap(stringResource(R.string.key_enter)) {
+                onEnter()
+                voice.entered()
+            }
+        } else {
+            Cap(stringResource(R.string.voice_again)) { haptics.tap(); voice.start() }
+        }
+        Cap(stringResource(if (problem == null) R.string.voice_stop else R.string.voice_close)) {
+            haptics.tap()
+            voice.close()
+        }
+    }
+}
+
+/** A key: its caption, or [icon] with the caption read out. */
+@Composable
+private fun Cap(label: String, description: String? = null, icon: LlGlyph? = null, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .widthIn(min = 44.dp)
@@ -147,7 +201,11 @@ private fun Cap(label: String, description: String? = null, onClick: () -> Unit)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White, fontSize = 14.sp)
+        if (icon != null) {
+            LlIcon(icon, label, tint = Color.White, size = 20.dp)
+        } else {
+            Text(label, color = Color.White, fontSize = 14.sp)
+        }
     }
 }
 

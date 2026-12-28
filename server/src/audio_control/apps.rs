@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 const MAX_APPS: usize = 32;
 /// The longest name a program is shown by, in characters.
 const MAX_NAME: usize = 64;
-/// The longest id a request may name, in bytes.
-const MAX_ID: usize = 128;
+/// The longest id a request may name, in bytes: a file's name fits, with
+/// that of what it runs.
+const MAX_ID: usize = 512;
 
 /// Said when a program named by the phone has no stream now.
 pub(super) const GONE: &str = "That program is not playing anything any more";
@@ -170,7 +171,7 @@ mod tests {
             ("setAppMuted", json!({"app": "", "muted": true})),
             (
                 "setAppMuted",
-                json!({"app": "x".repeat(200), "muted": true}),
+                json!({"app": "x".repeat(600), "muted": true}),
             ),
         ] {
             assert!(requested(action, &body).is_err(), "{action} {body}");

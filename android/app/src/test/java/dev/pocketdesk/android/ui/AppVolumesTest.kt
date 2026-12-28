@@ -34,6 +34,16 @@ class AppVolumesTest {
     }
 
     @Test
+    fun `what did not work is told apart`() {
+        fun said(text: String) = AppVolumes.answer(Result.success(text))
+        assertEquals("vlc", (said("""{"ok":true,"app":"vlc"}""") as AppAnswer.Told).body.getString("app"))
+        assertEquals(AppAnswer.Refused("gone"), said("""{"ok":false,"error":"gone"}"""))
+        assertEquals(AppAnswer.Refused(null), said("""{"ok":false}"""))
+        assertEquals(AppAnswer.Lost(null), said("not json"))
+        assertEquals(AppAnswer.Lost("timed out"), AppVolumes.answer(Result.failure(Exception("timed out"))))
+    }
+
+    @Test
     fun `a change names its program`() {
         val app = AppVolume("firefox", "Firefox", 70, muted = false, playing = true)
         val volume = AppVolumes.setVolume(app, 130)

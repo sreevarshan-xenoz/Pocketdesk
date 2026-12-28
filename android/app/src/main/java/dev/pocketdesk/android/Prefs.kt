@@ -26,6 +26,8 @@ object Prefs {
     private const val KEY_RETRY_TRANSFERS = "retry_transfers"
     private const val KEY_VOLUME_KEYS = "volume_keys"
     private const val KEY_APP_VOLUMES = "app_volumes"
+    private const val KEY_VOICE_TYPING = "voice_typing"
+    private const val KEY_VOICE_TYPING_SERVICE = "voice_typing_service"
     private const val KEY_KEEP_FILE_DATES = "keep_file_dates"
     private const val KEY_DOWNLOAD_TREE = "download_tree"
     private const val KEY_CONTROL_FROM_COMPUTER = "control_from_computer"
@@ -839,6 +841,27 @@ object Prefs {
 
     fun setAppVolumes(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_APP_VOLUMES, enabled) }
+        bump()
+    }
+
+    /** A mic key above the keyboard types what is said. Off by default. */
+    fun voiceTyping(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_VOICE_TYPING, false)
+
+    fun setVoiceTyping(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_VOICE_TYPING, enabled) }
+        bump()
+    }
+
+    /**
+     * Where the phone cannot recognize speech by itself, its speech service
+     * may, which can send the sound to its maker. Off by default.
+     */
+    fun voiceTypingService(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_VOICE_TYPING_SERVICE, false)
+
+    fun setVoiceTypingService(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_VOICE_TYPING_SERVICE, enabled) }
         bump()
     }
 

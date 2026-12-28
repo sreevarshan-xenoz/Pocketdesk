@@ -32,6 +32,17 @@ data class AppVolume(
     val playing: Boolean,
 )
 
+/** What came of a request about the programs. */
+sealed interface AppAnswer {
+    data class Told(val body: JSONObject) : AppAnswer
+
+    /** The computer said no; [why] in its words, if it had any. */
+    data class Refused(val why: String?) : AppAnswer
+
+    /** No answer came, or none that can be read. */
+    data class Lost(val why: String?) : AppAnswer
+}
+
 /** The programs of an `apps` answer, and the requests that change one. Pure, for JVM tests. */
 object AppVolumes {
     /** The most programs shown, as the computer lists at most. */
@@ -51,6 +62,16 @@ object AppVolumes {
                 playing = o.optBoolean("playing"),
             )
         }.distinctBy { it.id }.take(MAX_APPS)
+    }
+
+    fun answer(result: Result<String>): AppAnswer {
+        val text = result.getOrElse { return AppAnswer.Lost(it.message?.ifBlank { null }) }
+        val body = runCatching { JSONObject(text) }.getOrNull() ?: return AppAnswer.Lost(null)
+        return if (body.optBoolean("ok", true)) {
+            AppAnswer.Told(body)
+        } else {
+            AppAnswer.Refused(body.optString("error").ifBlank { null })
+        }
     }
 
     fun setVolume(app: AppVolume, volume: Int): JSONObject =
