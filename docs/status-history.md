@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **A warning without a button says where Cancel is.** Where the desktop shows notifications without buttons, the warning before a planned sleep or shutdown was sent with one all the same and told people to press it. It now says to cancel in the Pocketdesk app. **Checked:** a test of the words; from #702's review.
 - 2026-12-28: **Only a paired phone sees or changes the power plan.** With "pairing required" turned off, an unpaired one could read the plan, cancel it or put its own in its place, which was then dropped. **Checked:** a test; from #702's review.
 - 2026-12-28: **A plan that cannot be removed is left alone for a while.** On a disk gone read-only the server read the plan again without end. It waits a quarter of a minute now, and still does not do what it cannot let go of. **Checked:** a test; from #702's review.
 - 2026-12-28: **A Cancel that comes too late says so.** The phone and the computer app said "cancelled" also when the computer had begun, or when the plan had just been changed for another. The computer now asks whether it may before it lets go of the plan, up to three seconds in which a Cancel still counts, and after that the answer is that it is too late. **Checked:** tests of both; from #702's review.

@@ -299,16 +299,17 @@ async fn carry_out(dir: &Path, plan: &Plan) {
     }
 }
 
-/// The warning's title and text.
-fn words(action: PowerAction, phone: &str) -> (String, String) {
+/// The warning's title and text, with Cancel in it or where else that is.
+fn words(action: PowerAction, phone: &str, button: bool) -> (String, String) {
     let title = format!("This computer {} in about a minute", action.words());
-    let text = match action {
-        PowerAction::Shutdown | PowerAction::Restart => {
-            format!("Planned from {phone}. Save your work, or press Cancel.")
-        }
-        PowerAction::Sleep | PowerAction::Hibernate => format!("Planned from {phone}."),
+    let ends = matches!(action, PowerAction::Shutdown | PowerAction::Restart);
+    let way_out = match (ends, button) {
+        (true, true) => " Save your work, or press Cancel.",
+        (false, true) => "",
+        (true, false) => " Save your work, or cancel it in the Pocketdesk app.",
+        (false, false) => " Cancel it in the Pocketdesk app.",
     };
-    (title, text)
+    (title, format!("Planned from {phone}.{way_out}"))
 }
 
 /// A warning on this computer's screen: a notification with Cancel, and for
@@ -327,7 +328,8 @@ struct Warning {
 
 impl Warning {
     fn show(dir: &Path, plan: &Plan) -> Self {
-        let (title, text) = words(plan.action, &crate::state::phone_name(&plan.by));
+        let phone = crate::state::phone_name(&plan.by);
+        let (title, _) = words(plan.action, &phone, true);
         let seen = Arc::new(AtomicBool::new(false));
         crate::overlay::flash_seen(&title, Duration::from_secs(8), seen.clone());
         let shown = Arc::new(AtomicU32::new(0));
@@ -340,7 +342,13 @@ impl Warning {
         };
         Self {
             plan: plan.id.clone(),
-            task: tokio::spawn(notice(title, text, shown.clone(), seen.clone(), cancel)),
+            task: tokio::spawn(notice(
+                plan.action,
+                phone,
+                shown.clone(),
+                seen.clone(),
+                cancel,
+            )),
             shown,
             seen,
             asleep: crate::platform::asleep(),
@@ -370,17 +378,19 @@ const CANCEL: (&str, &str) = ("cancel", "Cancel");
 /// Show the notification and run `cancel` when its button is pressed.
 #[cfg(target_os = "linux")]
 async fn notice(
-    title: String,
-    text: String,
+    action: PowerAction,
+    phone: String,
     shown: Arc<AtomicU32>,
     seen: Arc<AtomicBool>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
+    let (title, text) = words(action, &phone, true);
     match crate::plugins::notification::ask_with_button(&title, &text, CANCEL, &shown).await {
         Ok(true) => cancel(),
         Ok(false) => {}
         Err(e) => {
             tracing::debug!("The warning's button cannot be shown: {e}");
+            let (title, text) = words(action, &phone, false);
             let _ = tokio::task::spawn_blocking(move || {
                 if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
                     seen.store(true, Ordering::Relaxed);
@@ -393,12 +403,13 @@ async fn notice(
 
 #[cfg(windows)]
 async fn notice(
-    title: String,
-    text: String,
+    action: PowerAction,
+    phone: String,
     _shown: Arc<AtomicU32>,
     seen: Arc<AtomicBool>,
     cancel: impl FnOnce() + Send + 'static,
 ) {
+    let (title, text) = words(action, &phone, true);
     let _ = tokio::task::spawn_blocking(move || {
         if crate::platform::notify_choice(&title, &text, CANCEL, cancel) {
             seen.store(true, Ordering::Relaxed);
@@ -409,12 +420,13 @@ async fn notice(
 
 #[cfg(not(any(windows, target_os = "linux")))]
 async fn notice(
-    title: String,
-    text: String,
+    action: PowerAction,
+    phone: String,
     _shown: Arc<AtomicU32>,
     seen: Arc<AtomicBool>,
     _cancel: impl FnOnce() + Send + 'static,
 ) {
+    let (title, text) = words(action, &phone, false);
     if crate::platform::notify(&title, &text, Duration::from_secs(60)) {
         seen.store(true, Ordering::Relaxed);
     }
@@ -565,13 +577,20 @@ mod tests {
 
     #[test]
     fn the_warning_says_what_who_and_the_way_out() {
-        let (title, text) = words(PowerAction::Shutdown, "Test Phone");
+        let (title, text) = words(PowerAction::Shutdown, "Test Phone", true);
         assert_eq!(title, "This computer shuts down in about a minute");
         assert_eq!(
             text,
             "Planned from Test Phone. Save your work, or press Cancel."
         );
-        let (title, _) = words(PowerAction::Sleep, "Test Phone");
+        let (title, text) = words(PowerAction::Sleep, "Test Phone", true);
         assert_eq!(title, "This computer goes to sleep in about a minute");
+        assert_eq!(text, "Planned from Test Phone.");
+        // No button to press: where else.
+        let (_, text) = words(PowerAction::Sleep, "Test Phone", false);
+        assert_eq!(
+            text,
+            "Planned from Test Phone. Cancel it in the Pocketdesk app."
+        );
     }
 }

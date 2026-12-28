@@ -1680,7 +1680,8 @@ async fn notifications_proxy() -> Result<zbus::Proxy<'static>> {
 
 /// Show a notification that stays, with one `button` (its name and label),
 /// noting its id in `shown`, and wait until it is pressed (true) or the
-/// notification closed (false). An error when it was not shown.
+/// notification closed (false). An error when it was not shown: a server
+/// that shows no buttons is asked for nothing.
 #[cfg(target_os = "linux")]
 pub(crate) async fn ask_with_button(
     summary: &str,
@@ -1693,6 +1694,11 @@ pub(crate) async fn ask_with_button(
         detail: format!("D-Bus call failed: {e}"),
     };
     let proxy = notifications_proxy().await?;
+    if !server_caps(&proxy).await.actions {
+        return Err(pocketdesk_core::error::PocketdeskError::Other {
+            detail: "the notification server shows no buttons".to_string(),
+        });
+    }
     // Listening before it is shown: a press at once is heard.
     let mut invoked = proxy
         .receive_signal("ActionInvoked")
