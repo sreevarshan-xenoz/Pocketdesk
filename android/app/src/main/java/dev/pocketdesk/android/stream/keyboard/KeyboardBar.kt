@@ -174,16 +174,13 @@ private fun ColumnScope.VoiceRow(voice: VoiceTyping, haptics: LlHaptics, onEnter
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
         )
         if (problem == null) {
-            Cap(stringResource(R.string.key_enter)) {
-                onEnter()
-                voice.entered()
-            }
+            Cap(stringResource(R.string.key_enter)) { voice.enter(onEnter) }
         } else {
             Cap(stringResource(R.string.voice_again)) { haptics.tap(); voice.start() }
         }
         Cap(stringResource(if (problem == null) R.string.voice_stop else R.string.voice_close)) {
             haptics.tap()
-            voice.close()
+            voice.stop()
         }
     }
 }

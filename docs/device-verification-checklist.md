@@ -4280,6 +4280,7 @@ Built 2026-12-28. The phone's Settings → Input → "Voice typing" (off by defa
 - [ ] A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
 - [ ] A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - [ ] The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
+- [ ] Stop pressed while the last words are still in the row: they are typed, then the keys come back. Enter pressed then: the words first, then Enter, and it listens on. (where: owner)
 
 ## 316. Paper scanned on the phone
 
