@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **Closing the app does not delete a scan.** A scan that had not reached the computer, opened again, was deleted when Pocketdesk was swiped away from the list of recent apps: to Android that ends a screen as leaving it does. Its photos now go only when it is left with Back. **Checked:** both ways on an emulated Android. **Not done:** on a phone (checklist §316).
 - 2026-12-28: **Voice typing stops when the picture is lost.** In a session whose connection dropped the microphone stayed on, and each phrase was shown as typed and went nowhere. It closes now, as in Remote and the terminal.
 - 2026-12-28: **Stop and Enter wait for the words on show.** Voice typing shows words a moment before it types them. Stop pressed in that moment threw them away, and Enter went ahead of them, so a message was sent without its last words. Both now end the phrase, and are done once its words are typed, or after two seconds with the words as shown. **Checked:** tests; each way on an emulated Android. **Not done:** on a phone (checklist §315).
 - 2026-12-28: **"Also with the phone's speech service" shows what it is.** The switch did not move when tapped, and a second tap turned it on again: it could look off while the phone's speech service, which may send the voice to its maker, was allowed. **Checked:** turned on and off on an emulated Android.

@@ -68,6 +68,12 @@ class ScanActivity : ComponentActivity() {
     /** The PDF is the transfer service's, and the photos stay until it arrived. */
     private var handed = false
 
+    /**
+     * Its owner left it, and with it the photos. Closing the app from the
+     * list of recent ones finishes this too, and is not that.
+     */
+    private var givenUp = false
+
     /** Pages written so far, while the PDF is made. */
     private var written by mutableStateOf<Int?>(null)
 
@@ -79,7 +85,7 @@ class ScanActivity : ComponentActivity() {
         } else {
             photo?.delete()
             asItWas()
-            if (pages.isEmpty() && editing == null) finish()
+            if (pages.isEmpty() && editing == null) giveUp()
         }
     }
 
@@ -132,7 +138,7 @@ class ScanActivity : ComponentActivity() {
                         onRemove = ::drop,
                         onAdd = ::photo,
                         onSend = ::send,
-                        onBack = ::finish,
+                        onBack = ::giveUp,
                     )
                 }
             }
@@ -174,10 +180,15 @@ class ScanActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing && !handed && written == null) {
+        if (givenUp && !handed && written == null) {
             unsent?.delete()
             mine().forEach { it.delete() }
         }
+    }
+
+    private fun giveUp() {
+        givenUp = true
+        finish()
     }
 
     private fun mine(): Set<File> =
@@ -217,7 +228,7 @@ class ScanActivity : ComponentActivity() {
     private fun gone(why: Int) {
         asItWas()
         Toast.makeText(this, why, Toast.LENGTH_LONG).show()
-        if (pages.isEmpty() && editing == null) finish()
+        if (pages.isEmpty() && editing == null) giveUp()
     }
 
     private fun look(photo: File) {
@@ -260,7 +271,7 @@ class ScanActivity : ComponentActivity() {
         editing = null
         if (pages.getOrNull(at)?.photo == page.photo) return
         page.photo.delete()
-        if (pages.isEmpty()) finish()
+        if (pages.isEmpty()) giveUp()
     }
 
     private fun send() {
