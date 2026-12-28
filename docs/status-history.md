@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-28: **The checks of "Power off later" say Sleep on the Windows PC.** The phone offers Shut down first, and nothing may shut that PC down; a short sleep after the warning is a check too. From #702's review.
 - 2026-12-28: **A lost answer is not taken for an old computer.** When a plan was made or cancelled and the connection broke before the answer, the phone said that the computer's Pocketdesk is too old, though it had planned it. The phone now looks once at what the computer has planned and says that. **Checked:** a test, and Power on an emulated Android; from #702's review.
 - 2026-12-28: **A time of the clock is planned as it was picked.** On the phone, the next minute picked for tomorrow, or a late hour on the night the clocks go back, is a little over a day off; it was cut to a day and so set for another time. The computer takes up to 26 hours now. **Checked:** tests; from #702's review.
 - 2026-12-28: **"Stop camera" requests of an ended server go before any phone can connect.** They were dropped as the watcher first ran, which could be a moment after. **Checked:** tests; from #702's review.
