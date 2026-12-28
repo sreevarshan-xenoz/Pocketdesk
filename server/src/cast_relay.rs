@@ -189,7 +189,7 @@ pub async fn run(mut events: mpsc::Receiver<CastEvent>, listener: TcpListener, s
                         });
                     }
                     CastEvent::Payload { session_id, payload } if webcam.as_ref().is_some_and(|w| w.session_id == session_id) => {
-                        let Some(w) = webcam.as_ref() else { continue };
+                        let Some(w) = webcam.as_mut() else { continue };
                         let feed = match payload {
                             CastPayload::Config { width, height } => {
                                 crate::phone_camera::Feed::Config { width, height }
@@ -204,12 +204,9 @@ pub async fn run(mut events: mpsc::Receiver<CastEvent>, listener: TcpListener, s
                             | CastPayload::WindowFrame { .. }
                             | CastPayload::WindowClosed { .. } => continue,
                         };
-                        let config = matches!(feed, crate::phone_camera::Feed::Config { .. });
-                        if !w.worker.send(feed) && config {
-                            // A size the camera missed would decode wrong:
-                            // the camera starts again with the next keyframe.
-                            let _ = w.want.try_send(());
-                        }
+                        // Should it be dropped, the camera asks for the next
+                        // keyframe itself.
+                        w.worker.send(feed);
                     }
                     CastEvent::Payload { session_id, payload } => {
                         let Some(current) = cast.as_mut().filter(|c| c.session_id == session_id) else {
