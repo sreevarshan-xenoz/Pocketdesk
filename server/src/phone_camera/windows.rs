@@ -30,7 +30,7 @@ use windows::Win32::System::LibraryLoader::{
 };
 use windows::core::{GUID, HRESULT, HSTRING, Interface, PCSTR, PCWSTR, s, w};
 
-use super::{Latest, PixelFormat};
+use super::Latest;
 
 /// How long the camera may take to be there before it is given up on.
 const OPEN_WAIT: Duration = Duration::from_secs(15);
@@ -241,7 +241,7 @@ async fn give(
 ) -> io::Result<()> {
     let said = *hello.borrow_and_update();
     pipe.write_all(&said).await?;
-    let len = wire::read_hello(&said).map(|(w, h)| PixelFormat::Nv12.layout(w, h).1);
+    let size = wire::read_hello(&said).ok_or_else(|| io::Error::other("no size"))?;
     let mut news = latest.news();
     news.mark_changed();
     loop {
@@ -251,7 +251,7 @@ async fn give(
             _ = news.changed() => {}
             () = tokio::time::sleep(AGAIN) => {}
         }
-        if let Some(picture) = latest.take().filter(|p| Some(p.len()) == len) {
+        if let Some(picture) = latest.take(size) {
             pipe.write_all(&picture).await?;
             latest.note_sent();
         }
@@ -351,6 +351,7 @@ mod tests {
     use std::fs::{File, OpenOptions};
     use std::io::Read;
 
+    use super::super::PixelFormat;
     use super::*;
 
     /// The pipe alone, as [`run`] serves it.
@@ -421,7 +422,7 @@ mod tests {
         let latest = Arc::<Latest>::default();
         let (size, sized) = watch::channel(wire::hello(64, 48).unwrap());
         let served = served(pipe, &latest, sized);
-        latest.put(picture(1));
+        latest.put((64, 48), picture(1));
         let mut one = open(pipe);
         assert_eq!(hello(&mut one), Some((64, 48)));
         assert_eq!(read(&mut one), 1, "the one there is, at once");
@@ -429,18 +430,18 @@ mod tests {
         let mut two = open(pipe);
         assert_eq!(hello(&mut two), Some((64, 48)));
         assert_eq!(read(&mut two), 1);
-        latest.put(picture(2));
+        latest.put((64, 48), picture(2));
         for reader in [&mut one, &mut two] {
             while read(reader) != 2 {}
         }
         // One that goes leaves the other as it was.
         drop(one);
-        latest.put(picture(3));
+        latest.put((64, 48), picture(3));
         while read(&mut two) != 3 {}
         assert!(latest.sent() >= 6);
         // A picture of another size is never sent.
-        latest.put(vec![9; 10]);
-        latest.put(picture(4));
+        latest.put((48, 64), picture(9));
+        latest.put((64, 48), picture(4));
         while read(&mut two) != 4 {}
         // The phone turned: the pipe ends, and says the size when opened
         // again.
@@ -448,7 +449,8 @@ mod tests {
         let _ = two.read_to_end(&mut Vec::new());
         let mut two = open(pipe);
         assert_eq!(hello(&mut two), Some((48, 64)));
-        assert_eq!(read(&mut two), 4);
+        latest.put((48, 64), picture(5));
+        assert_eq!(read(&mut two), 5, "not the one from before the turn");
         drop(served);
         let _ = two.read_to_end(&mut Vec::new());
         assert!(OpenOptions::new().read(true).open(pipe).is_err(), "gone");
@@ -467,7 +469,7 @@ mod tests {
         picture.extend([90, 160].repeat(1280 * 720 / 4));
         let since = Instant::now();
         while since.elapsed() < Duration::from_secs(seconds) {
-            latest.put(picture.clone());
+            latest.put((1280, 720), picture.clone());
             std::thread::sleep(Duration::from_millis(33));
         }
         drop(node);

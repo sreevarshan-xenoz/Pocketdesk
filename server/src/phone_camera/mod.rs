@@ -137,10 +137,15 @@ pub fn picture_size(width: u16, height: u16) -> Option<(usize, usize)> {
     (short >= 16 && long <= MAX_SIDES.0 && short <= MAX_SIDES.1).then_some((w, h))
 }
 
+/// A picture's width and height.
+type Size = (usize, usize);
+
 /// The newest decoded picture, for the node to send when it next runs.
 #[derive(Default)]
 pub(crate) struct Latest {
-    picture: Mutex<Option<Arc<Vec<u8>>>>,
+    /// With its size: one of a phone held upright has as many bytes as one
+    /// held flat.
+    picture: Mutex<Option<(Size, Arc<Vec<u8>>)>>,
     /// Pictures decoded so far; the node sends one each time this moves.
     count: tokio::sync::watch::Sender<u64>,
     /// Pictures the node has handed on.
@@ -148,17 +153,20 @@ pub(crate) struct Latest {
 }
 
 impl Latest {
-    fn put(&self, picture: Vec<u8>) {
-        *self.picture.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(picture));
+    fn put(&self, size: Size, picture: Vec<u8>) {
+        *self.picture.lock().unwrap_or_else(|e| e.into_inner()) = Some((size, Arc::new(picture)));
         self.count.send_modify(|count| *count += 1);
     }
 
+    /// The picture held, if it is of `size`: a decoder that ends may still
+    /// give one of the size before.
     #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
-    pub(crate) fn take(&self) -> Option<Arc<Vec<u8>>> {
-        self.picture
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+    pub(crate) fn take(&self, size: Size) -> Option<Arc<Vec<u8>>> {
+        let picture = self.picture.lock().unwrap_or_else(|e| e.into_inner());
+        picture
+            .as_ref()
+            .filter(|(of, _)| *of == size)
+            .map(|(_, picture)| picture.clone())
     }
 
     pub(crate) fn count(&self) -> u64 {
@@ -364,7 +372,7 @@ fn read_pictures(mut stdout: impl Read, width: usize, height: usize, latest: &La
         if stdout.read_exact(&mut picture).is_err() {
             return;
         }
-        latest.put(picture);
+        latest.put((width, height), picture);
     }
 }
 

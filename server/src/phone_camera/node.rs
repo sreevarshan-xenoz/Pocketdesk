@@ -206,7 +206,7 @@ fn run(
 /// The newest picture into the next buffer, in the layout the app took.
 fn send_picture(stream: &pipewire::stream::Stream, shared: &mut Shared) {
     let Some(format) = shared.format else { return };
-    let Some(picture) = shared.latest.take() else {
+    let Some(picture) = shared.latest.take(shared.size) else {
         return;
     };
     let Some(mut buffer) = stream.dequeue_buffer() else {
