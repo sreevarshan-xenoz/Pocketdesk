@@ -1,8 +1,9 @@
 //! Linux's processes, from `/proc`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use super::Process;
@@ -133,10 +134,8 @@ fn seen(pid: u32) -> Option<Seen> {
             pid,
             parent: stat.parent,
             started: stat.started,
-            runs: placed(runs(exe, &arguments), || {
-                let folder = std::fs::read_link(format!("{dir}/cwd")).ok()?;
-                Some(folder.to_string_lossy().into_owned())
-            }) + &flatpak(&dir, exe),
+            runs: placed(runs(exe, &arguments), || folder_of(pid, stat.started))
+                + &flatpak(&dir, exe),
             cpu: Duration::from_millis(stat.ticks.saturating_mul(1_000) / ticks),
             memory: pages * page,
             stuck: false,
@@ -252,6 +251,22 @@ fn runs(exe: &str, arguments: &[String]) -> String {
     } else {
         exe.to_string()
     }
+}
+
+/// The folder a process was in when first looked at: it may go to another,
+/// and is the same program then.
+fn folder_of(pid: u32, started: u64) -> Option<String> {
+    static FIRST: Mutex<BTreeMap<(u32, u64), String>> = Mutex::new(BTreeMap::new());
+    let mut first = FIRST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(folder) = first.get(&(pid, started)) {
+        return Some(folder.clone());
+    }
+    let folder = std::fs::read_link(format!("/proc/{pid}/cwd")).ok()?;
+    let folder = folder.to_string_lossy().into_owned();
+    // Those that have ended are of no use.
+    first.retain(|(pid, _), _| Path::new(&format!("/proc/{pid}")).exists());
+    first.insert((pid, started), folder.clone());
+    Some(folder)
 }
 
 /// `runs` with its script by its whole path, from the `folder` it is run in:
@@ -488,6 +503,28 @@ mod tests {
             assert_eq!(of(whole, "/b"), whole);
         }
         assert_eq!(placed("/py\0main.py".into(), || None), "/py\0main.py");
+    }
+
+    #[test]
+    fn a_program_that_goes_to_another_folder_is_the_same() {
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", "read line; cd /; echo; read line"])
+            .current_dir("/usr")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let before = folder_of(pid, 1);
+        use std::io::{Read, Write};
+        writeln!(child.stdin.as_mut().unwrap()).unwrap();
+        child.stdout.as_mut().unwrap().read_exact(&mut [0]).unwrap();
+        let (after, another) = (folder_of(pid, 1), folder_of(pid, 2));
+        drop(child.stdin.take());
+        child.wait().unwrap();
+        assert_eq!(before.as_deref(), Some("/usr"));
+        assert_eq!(after, before);
+        assert_eq!(another.as_deref(), Some("/"), "its number used again");
     }
 
     #[test]
