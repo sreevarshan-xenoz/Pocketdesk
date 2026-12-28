@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1608 open items.
+1616 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 233 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 241 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -986,6 +986,17 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
 - A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
+
+**316. Paper scanned on the phone**
+
+- A printed A4 page on a table, from above and from an angle: outlined right, or put right by dragging a corner with the magnifier; the PDF on the computer opens, is A4, straight, white and sharp enough to read small print. (where: owner)
+- By lamplight with the phone's shadow on the page, and a page with a colour picture: no grey patches, the colours still right. (where: owner)
+- White paper on a white table: when nothing is found, the corners start near the photo's and can be dragged. (where: owner)
+- With TalkBack on: each corner is found by its name, and its actions move it. (where: owner)
+- Three pages, one turned and one removed: the PDF has the other two in order. (where: owner)
+- The phone turned while the page is looked for, and Back out of the camera app on the first page: nothing lost, nothing left open. (where: owner)
+- The computer away when Send is pressed: the usual transfer notification, and it goes on the retry. (where: owner)
+- The computer away for good after Send: "Scan paper" opened later shows the same pages, and Send puts them there. (where: owner)
 
 ## A phone with a SIM
 

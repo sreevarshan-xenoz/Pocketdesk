@@ -144,6 +144,15 @@ object ShortcutPlan {
      */
     fun shareable(schemes: List<String?>): Boolean = schemes.all { it == "content" }
 
+    /**
+     * Whether one of the shared files' [authorities] is this app's [own]: it
+     * reads those by its own right, so another app that only knew a name
+     * would have a scanned page or a photo sent. Android passes over a user's
+     * number before an "@".
+     */
+    fun namesOurs(authorities: List<String?>, own: String): Boolean =
+        authorities.any { it?.substringAfterLast('@') == own }
+
     /** The category that makes a connect shortcut a Direct Share target (N2). */
     const val SHARE_CATEGORY = "dev.pocketdesk.android.category.SHARE_TO_COMPUTER"
 

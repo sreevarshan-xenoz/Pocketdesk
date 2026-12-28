@@ -4277,3 +4277,16 @@ Built 2026-12-28. The phone's Settings → Input → "Voice typing" (off by defa
 - [ ] A phone without recognition of its own: the row names the setting; with "Also with the phone's speech service" on it works. (where: owner)
 - [ ] A language the phone does not have yet: the row says so, and the phone offers to get it. (where: owner)
 - [ ] The phone's voice input set to Tamil: Tamil words arrive whole. (where: owner)
+
+## 316. Paper scanned on the phone
+
+Built 2026-12-28. "Scan paper" in a computer's menu on the phone. Finding, straightening, whitening and the PDF were run on drawn photos (three desks, one saved on its side); these want a real camera.
+
+- [ ] A printed A4 page on a table, from above and from an angle: outlined right, or put right by dragging a corner with the magnifier; the PDF on the computer opens, is A4, straight, white and sharp enough to read small print. (where: owner)
+- [ ] By lamplight with the phone's shadow on the page, and a page with a colour picture: no grey patches, the colours still right. (where: owner)
+- [ ] White paper on a white table: when nothing is found, the corners start near the photo's and can be dragged. (where: owner)
+- [ ] With TalkBack on: each corner is found by its name, and its actions move it. (where: owner)
+- [ ] Three pages, one turned and one removed: the PDF has the other two in order. (where: owner)
+- [ ] The phone turned while the page is looked for, and Back out of the camera app on the first page: nothing lost, nothing left open. (where: owner)
+- [ ] The computer away when Send is pressed: the usual transfer notification, and it goes on the retry. (where: owner)
+- [ ] The computer away for good after Send: "Scan paper" opened later shows the same pages, and Send puts them there. (where: owner)

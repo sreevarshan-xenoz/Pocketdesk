@@ -670,6 +670,7 @@ class TransferService : Service() {
         if (result.isSuccess) {
             sentTotal++
             offline.reset()
+            dev.pocketdesk.android.scan.ScanFiles.arrived(this, uri)
         } else {
             lastError = result.exceptionOrNull()?.message
             Log.w(TAG, "sending $name failed: $lastError")
