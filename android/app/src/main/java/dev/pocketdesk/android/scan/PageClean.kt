@@ -45,9 +45,13 @@ object PageClean {
                 }
                 paper[channel][sy * across + sx] = level.toFloat()
             }
-            // A square full of ink has no paper to measure: its neighbours' then.
-            repeat(2) { lifted(paper[channel], across, down) }
-            repeat(2) { smoothed(paper[channel], across, down) }
+        }
+        // A square full of ink or colour has no paper to measure: what lies
+        // around it then, however wide it is.
+        filled(paper, across, down)
+        for (channel in paper) {
+            repeat(2) { lifted(channel, across, down) }
+            repeat(2) { smoothed(channel, across, down) }
         }
         val toLevel = IntArray(LEVELS + 1) { i ->
             val t = ((i / LEVELS.toFloat() - BLACK) / (WHITE - BLACK)).coerceIn(0f, 1f)
@@ -79,6 +83,67 @@ object PageClean {
     }
 
     private const val LEVELS = 1024
+
+    /** Paper in the shade keeps this much of the light, and nearly its tint. */
+    private const val SHADE = 0.45f
+    private const val TINT = 1.15f
+
+    /** From one square to the next, the light falls off no faster than this. */
+    private const val FALL = 0.8f
+
+    /**
+     * Give each square of [paper] that shows none (a picture, a block of
+     * colour) the colour of the paper around it. Paper is what looks like the
+     * lightest part of the page or like that in the shade, and what goes on
+     * from there little by little.
+     */
+    private fun filled(paper: Array<FloatArray>, w: Int, h: Int) {
+        val n = w * h
+        // White is light in every colour, which no strong colour is.
+        val lightest = (0 until n).sortedBy { i -> paper.minOf { it[i] } }[(n - 1) * 19 / 20]
+        val top = paper.maxOf { it[lightest] }
+        // A page that is one strong colour is not white paper in odd light.
+        val white = FloatArray(3) { paper[it][lightest].coerceAtLeast(top * 0.4f).coerceAtLeast(1f) }
+        fun like(i: Int, of: (Int) -> Float, least: Float): Boolean {
+            val parts = FloatArray(3) { paper[it][i] / of(it).coerceAtLeast(1f) }
+            return parts.min() >= least && parts.max() <= parts.min() * TINT
+        }
+        val known = BooleanArray(n) { i -> like(i, { white[it] }, SHADE) }
+        fun around(i: Int) = sequence {
+            if (i % w > 0) yield(i - 1)
+            if (i % w < w - 1) yield(i + 1)
+            if (i >= w) yield(i - w)
+            if (i < n - w) yield(i + w)
+        }
+        val open = ArrayDeque((0 until n).filter { known[it] })
+        while (open.isNotEmpty()) {
+            val from = open.removeFirst()
+            for (i in around(from)) {
+                if (!known[i] && like(i, { paper[it][from] }, FALL)) {
+                    known[i] = true
+                    open += i
+                }
+            }
+        }
+        if (known.none { it }) {
+            for (c in 0..2) paper[c].fill(white[c])
+            return
+        }
+        // Inwards from its edge, a ring at a time.
+        var ring = (0 until n).filter { !known[it] }
+        while (ring.isNotEmpty()) {
+            val next = ring.filter { i -> around(i).any { known[it] } }
+            val colours = next.map { i ->
+                val by = around(i).filter { known[it] }.toList()
+                FloatArray(3) { c -> by.map { paper[c][it] }.average().toFloat() }
+            }
+            next.forEachIndexed { k, i ->
+                for (c in 0..2) paper[c][i] = colours[k][c]
+                known[i] = true
+            }
+            ring = ring.filter { !known[it] }
+        }
+    }
 
     /** Each much darker than what is around it, as that. */
     private fun lifted(p: FloatArray, w: Int, h: Int) = overNeighbours(p, w, h) { own, around ->

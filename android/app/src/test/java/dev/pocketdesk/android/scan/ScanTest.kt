@@ -168,6 +168,63 @@ class ScanTest {
         assertTrue(pixels.all { it ushr 24 == 0xFF })
     }
 
+    /** Blocks of colour far wider than the squares the paper is measured in, on paper lit from one side. */
+    @Test
+    fun aWideBlockOfColourKeepsIt() {
+        val w = 480
+        val h = 640
+        fun page(paint: (Int, Int) -> Triple<Int, Int, Int>): (Int, Int) -> List<Int> {
+            val pixels = IntArray(w * h) { i ->
+                val light = 1f - 0.5f * (i % w) / w
+                val (r, g, b) = paint(i % w, i / w)
+                fun lit(v: Int) = (v * light).toInt()
+                0xFF shl 24 or (lit(r) shl 16) or (lit(g) shl 8) or lit(b)
+            }
+            PageClean.clean(pixels, w, h)
+            return { x, y -> List(3) { pixels[y * w + x] shr (16 - 8 * it) and 0xFF } }
+        }
+        val white = Triple(240, 230, 200)
+        val at = page { x, y ->
+            when {
+                x in 40..220 && y in 40..300 -> Triple(220, 40, 40)
+                x in 260..440 && y in 40..300 -> Triple(30, 60, 160)
+                x in 40..220 && y in 340..600 -> Triple(25, 25, 22)
+                x in 260..440 && y in 340..600 -> Triple(240, 215, 90)
+                else -> white
+            }
+        }
+        for ((x, y) in listOf(60 to 60, 130 to 170, 200 to 280)) {
+            val (r, g, b) = at(x, y)
+            assertTrue("red at $x,$y: $r $g $b", r > 190 && g < 60 && b < 80)
+            val blue = at(x + 220, y)
+            assertTrue("blue at $x,$y: $blue", blue[0] < 40 && blue[1] < 80 && blue[2] > 170)
+            assertTrue("black at $x,$y: ${at(x, y + 300)}", at(x, y + 300).all { it < 40 })
+            val yellow = at(x + 220, y + 300)
+            assertTrue("yellow at $x,$y: $yellow", yellow[0] > 230 && yellow[2] < 130)
+        }
+        for ((x, y) in listOf(20 to 20, 240 to 320, 460 to 620)) {
+            assertTrue("paper at $x,$y: ${at(x, y)}", at(x, y).all { it > 245 })
+        }
+        val red = page { _, _ -> Triple(220, 40, 40) }(240, 320)
+        assertTrue("a red page: $red", red[0] > 200 && red[1] < 130)
+    }
+
+    /** A hand's shadow with a hard edge, half as light as the paper, is no part of the page. */
+    @Test
+    fun aHardShadowGoes() {
+        val w = 480
+        val h = 640
+        val pixels = IntArray(w * h) { i ->
+            val v = if (i % w > 200 && i / w > 250) 120 else 235
+            0xFF shl 24 or (v shl 16) or ((v * 0.97f).toInt() shl 8) or (v * 0.9f).toInt()
+        }
+        PageClean.clean(pixels, w, h)
+        for ((x, y) in listOf(100 to 100, 340 to 450, 460 to 620)) {
+            val at = List(3) { pixels[y * w + x] shr (16 - 8 * it) and 0xFF }
+            assertTrue("paper at $x,$y: $at", at.all { it > 245 })
+        }
+    }
+
     @Test
     fun aPdfSaysWhereEachOfItsPartsIs() {
         val out = ByteArrayOutputStream()
