@@ -1733,6 +1733,38 @@ fn a_reply_keeps_the_cursor_as_notifications_arrive() {
     assert_eq!(texts, ["on my way home", ""]);
 }
 
+/// A new text's contacts are searched as they are typed: the box and the list
+/// under it are two, each with a name of its own.
+#[test]
+fn a_new_texts_contacts_are_searched() {
+    let fixture = Fixture::new();
+    pair_phone(fixture.state(), PHONE, "Test Phone");
+    let contacts = (0..40)
+        .map(|n| pocketdesk_core::protocol::phone_action::PhoneContact {
+            name: format!("Person {n}"),
+            numbers: vec![format!("55501{n:02}")],
+        })
+        .collect();
+    pocketdesk_core::local::phone_contacts::keep(fixture.state(), PHONE, contacts, 1, &|_| true)
+        .expect("contacts");
+    let mut app = fixture.open(Some(Tab::Messages));
+    until(&mut app, "Person 3");
+    let boxes = || egui::accesskit::Role::TextInput;
+    let count = app.get_all_by_role(boxes()).count();
+    let search = app.get_all_by_role(boxes()).last().expect("the search box");
+    search.focus();
+    app.run_steps(2);
+    for word in ["Person", " 3", "7"] {
+        app.event(egui::Event::Text(word.into()));
+        app.run_steps(3);
+    }
+    assert_eq!(app.get_all_by_role(boxes()).count(), count);
+    let typed = app.get_all_by_role(boxes()).last().and_then(|b| b.value());
+    assert_eq!(typed.as_deref(), Some("Person 37"));
+    assert!(app.query_by_label("Person 37").is_some());
+    assert!(app.query_by_label("Person 3").is_none());
+}
+
 /// L1: Clear on the Notifications page asks the phone to clear it.
 #[test]
 fn the_notifications_page_clears_on_the_phone() {
