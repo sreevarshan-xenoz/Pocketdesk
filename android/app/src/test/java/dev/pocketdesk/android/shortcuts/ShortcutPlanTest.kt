@@ -212,6 +212,15 @@ class ShortcutPlanTest {
     }
 
     @Test
+    fun aFileOfThisAppsOwnIsNotTakenFromAnotherApp() {
+        val own = "dev.pocketdesk.android.clipboard"
+        assertFalse(ShortcutPlan.namesOurs(listOf("com.android.providers.media.documents", null), own))
+        assertTrue(ShortcutPlan.namesOurs(listOf("com.example.files", own), own))
+        assertTrue("with a user's number", ShortcutPlan.namesOurs(listOf("0@$own"), own))
+        assertFalse(ShortcutPlan.namesOurs(listOf("$own.example"), own))
+    }
+
+    @Test
     fun otherAppsChooseAComputerOnlyWhenThePersonLetsThem() {
         val hosts = listOf(host("10.0.0.1"), host("mypc.local"))
         assertEquals(

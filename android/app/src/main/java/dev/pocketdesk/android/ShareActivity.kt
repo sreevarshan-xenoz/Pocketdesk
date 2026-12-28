@@ -12,6 +12,7 @@ import dev.pocketdesk.android.links.LinkRule
 import dev.pocketdesk.android.service.TransferService
 import dev.pocketdesk.android.shortcuts.ShortcutPlan
 import dev.pocketdesk.android.shortcuts.Shortcuts
+import dev.pocketdesk.android.ui.ClipboardImages
 
 /**
  * Share target (Tier 1 #4, F7): text goes to the desktop clipboard; one or
@@ -96,6 +97,8 @@ class ShareActivity : ComponentActivity() {
         when {
             uris.isNotEmpty() && !ShortcutPlan.shareable(uris.map { it.scheme }) ->
                 done(getString(R.string.share_not_content))
+            ShortcutPlan.namesOurs(uris.map { it.authority }, ClipboardImages.authority(this)) ->
+                done(getString(R.string.share_unreadable))
             uris.isNotEmpty() -> {
                 // The service reads the files under this screen's grant. A
                 // share that gave no permission to read them (the sender
