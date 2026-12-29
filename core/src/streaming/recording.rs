@@ -1,7 +1,7 @@
 //! A session kept as a video: the pictures and the sound as the computer
-//! sent them, in an MP4, with nothing coded again. The pictures' parameter
-//! sets stay in them, since the computer's encoder may start over in the
-//! middle; a picture of another size or codec needs a file of its own.
+//! sent them, in an MP4, with nothing coded again. A file's header says how
+//! its pictures are read, and many players look nowhere else: when that
+//! changes, with the size, the codec or the encoder, another file starts.
 
 use std::io::{self, Seek, SeekFrom, Write};
 use std::time::{Duration, Instant};
@@ -16,9 +16,16 @@ const SOUND_SCALE: u64 = 48_000;
 const PACKET: u64 = SOUND_SCALE / 50;
 /// One with no sound in it, for where the computer sent none.
 const SILENCE: &[u8] = &[0xfc, 0xff, 0xfe];
-/// Sound this many packets off its picture is brought back to it, by silence
-/// or by leaving some out: less is how packets come over a network.
+/// Sound this many packets before its picture is brought back to it at once,
+/// by silence: less is how packets come over a network, one late, the next
+/// with it.
 const OFF: u64 = 10;
+/// Sound is never later than its picture by more than this many packets: the
+/// rest is left out, such as what waited in a network that had stopped.
+const LATE: u64 = 2;
+/// Sound that stayed before its picture through this many packets has lost
+/// time that no later packet makes up, as a clock that runs slower does.
+const LOOK: u32 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Codec {
@@ -26,7 +33,7 @@ pub enum Codec {
     H265,
 }
 
-/// What a file's pictures are: read from a keyframe, one file has one.
+/// What a file's pictures are: read from a keyframe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shape {
     pub codec: Codec,
@@ -78,6 +85,22 @@ fn sets(unit: &[u8]) -> Option<Sets<'_>> {
         sps,
         pps,
     })
+}
+
+/// The chroma and the depths over 8 bits that the H.264 SPS of a High
+/// profile says; none for the others.
+fn high_details(sps: &[u8]) -> Option<(u8, u8, u8)> {
+    if !matches!(sps.get(1)?, 100 | 110 | 122 | 244) {
+        return None;
+    }
+    let rbsp = unescape(sps.get(4..)?);
+    let mut r = Bits::new(&rbsp);
+    r.ue()?; // its own number
+    let chroma = r.ue()?.min(3) as u8;
+    if chroma == 3 {
+        r.bit()?;
+    }
+    Some((chroma, r.ue()?.min(7) as u8, r.ue()?.min(7) as u8))
 }
 
 /// What an H.265 SPS says beside the size.
@@ -175,6 +198,8 @@ pub struct Mp4<W: Write + Seek> {
     sound: Vec<Sample>,
     /// The last packet of sound's number.
     heard: Option<u64>,
+    /// The least that sound was before its picture, over how many packets.
+    early: (u64, u32),
 }
 
 /// Where the recorded data's box starts, after the file's kind.
@@ -208,13 +233,16 @@ impl<W: Write + Seek> Mp4<W> {
             pictures: Vec::new(),
             sound: Vec::new(),
             heard: None,
+            early: (u64::MAX, 0),
         };
         file.picture(unit, true, now)?;
         Ok(Some(file))
     }
 
-    pub fn shape(&self) -> &Shape {
-        &self.shape
+    /// Whether the keyframe `unit` is read as this file's header says. One
+    /// with no parameter sets goes by those before it.
+    fn holds(&self, unit: &[u8]) -> bool {
+        sets(unit).is_none_or(|sets| video_entry(&sets) == self.entry)
     }
 
     /// The bytes in the file so far.
@@ -248,19 +276,28 @@ impl<W: Write + Seek> Mp4<W> {
     /// `now`. One out of its turn is left out.
     pub fn sound(&mut self, number: u64, packet: &[u8], now: Instant) -> io::Result<()> {
         let next = self.sound.len() as u64;
-        let place = match self.heard {
-            // One of a new count is a new connection's.
+        let due = self.units(now, SOUND_SCALE) / PACKET;
+        let mut place = match self.heard {
             Some(heard) if number <= heard && heard - number < 100 => return Ok(()),
             Some(heard) if number > heard && number - heard < 100 => next + (number - heard - 1),
-            _ => next,
+            // The first, or one of a new connection's count.
+            _ => next.max(due),
         };
         self.heard = Some(number);
-        let due = self.units(now, SOUND_SCALE) / PACKET;
-        // What waited somewhere comes at once, after its time was filled.
-        if place > due + OFF {
+        if place > due + LATE {
+            self.early = (u64::MAX, 0);
             return Ok(());
         }
-        let place = if due > place + OFF { due } else { place };
+        let before = due.saturating_sub(place);
+        self.early = (self.early.0.min(before), self.early.1 + 1);
+        if before > OFF {
+            place = due;
+        } else if self.early.1 >= LOOK {
+            place += self.early.0;
+        }
+        if before > OFF || self.early.1 >= LOOK {
+            self.early = (u64::MAX, 0);
+        }
         for _ in next..place {
             let silence = self.write(SILENCE)?;
             self.sound.push(silence);
@@ -506,6 +543,10 @@ fn video_entry(sets: &Sets<'_>) -> Vec<u8> {
                 set(b, sets.sps);
                 b.push(1);
                 set(b, sets.pps);
+                // The profiles from High on say these too.
+                if let Some((chroma, luma_depth, chroma_depth)) = high_details(sets.sps) {
+                    b.extend([0xfc | chroma, 0xf8 | luma_depth, 0xf8 | chroma_depth, 0]);
+                }
             }),
         ),
         Codec::H265 => (b"hvc1", hevc_config(sets, set)),
@@ -654,12 +695,10 @@ impl<W: Write + Seek> Recording<W> {
             came,
         } = &piece
         {
-            let shape = sets(unit).map(|s| s.shape);
-            let other = |now: &Shape| shape.as_ref().is_some_and(|new| new != now);
-            if self.file.as_ref().is_some_and(|f| other(f.shape())) {
+            if self.file.as_ref().is_some_and(|f| !f.holds(unit)) {
                 self.close(*came, unix)?;
             }
-            if self.file.is_none() && shape.is_none() {
+            if self.file.is_none() && sets(unit).is_none() {
                 return Ok(());
             }
         }
@@ -697,7 +736,7 @@ impl<W: Write + Seek> Recording<W> {
         if let Some(Piece::Picture { unit, came, .. }) = held.next() {
             self.file = Mp4::start(out, &unit, came)?;
         }
-        // One of another size among them asks for the next file.
+        // One that needs a file of its own among them asks for the next.
         for piece in held {
             self.add(piece, unix)?;
         }
@@ -896,12 +935,46 @@ mod tests {
         for n in 10..60 {
             file.sound(n, &[1], t + ms(1200)).unwrap();
         }
-        assert!((60..=60 + OFF + 1).contains(&(file.sound.len() as u64)));
+        assert_eq!(file.sound.len() as u64, 61 + LATE);
         for n in 60..120 {
             file.sound(n, &[1], t + ms(n * 20)).unwrap();
         }
-        let off = (file.sound.len() as i64 - 120).unsigned_abs();
-        assert!(off <= OFF + 1, "{off}");
+        let late = file.sound.len() as i64 - 120;
+        assert!((0..=LATE as i64).contains(&late), "{late}");
+    }
+
+    #[test]
+    fn sound_keeps_to_its_picture_from_the_first_packet_on() {
+        let t = Instant::now();
+        let start = || {
+            Mp4::start(Cursor::new(Vec::new()), &key(&AVC, 0x65), t)
+                .unwrap()
+                .unwrap()
+        };
+        let mut file = start();
+        file.sound(5, &[1], t + ms(180)).unwrap();
+        assert_eq!(file.sound.len(), 10, "it was heard at 180 ms");
+        // Three at a time, as a network brings them: none is lost or moved.
+        for n in 6..306u64 {
+            let came = 180 + (n - 5).div_ceil(3) * 60;
+            file.sound(n, &[1], t + ms(came)).unwrap();
+        }
+        assert_eq!(file.sound.len(), 310);
+        // A new connection counts from the start again.
+        file.sound(0, &[1], t + ms(7000)).unwrap();
+        assert_eq!(file.sound.len(), 351);
+
+        // A computer whose clock is a hundredth slower, and one faster.
+        for each in [20_200, 19_800] {
+            let mut file = start();
+            for n in 0..3000u64 {
+                let came = Duration::from_micros(n * each);
+                file.sound(n, &[1], t + came).unwrap();
+                let due = came.as_millis() as i64 / 20 + 1;
+                let off = file.sound.len() as i64 - due;
+                assert!((-3..=LATE as i64).contains(&off), "{each} {n}: {off}");
+            }
+        }
     }
 
     #[test]
@@ -934,6 +1007,30 @@ mod tests {
         // It ends before there was a file for that.
         all.close(t + ms(500), 0).unwrap();
         assert_eq!(all.done(), 1);
+    }
+
+    #[test]
+    fn an_encoder_that_says_something_else_gets_a_file_of_its_own() {
+        let t = Instant::now();
+        let mut all = Recording::<Cursor<Vec<u8>>>::default();
+        let mut keyframe = |sets: &[&str], at| {
+            let (unit, came) = (key(sets, 0x65), t + ms(at));
+            let piece = Piece::Picture {
+                unit,
+                key: true,
+                came,
+            };
+            all.add(piece, 0).unwrap();
+            if all.wants() {
+                all.give(Cursor::new(Vec::new()), 0).unwrap();
+            }
+            all.done()
+        };
+        assert_eq!(keyframe(&AVC, 0), 0);
+        assert_eq!(keyframe(&AVC, 100), 0, "the same again");
+        assert_eq!(keyframe(&[], 200), 0, "it goes by those before");
+        assert_eq!(keyframe(&[AVC[0], "68ebe3cb22d0"], 300), 1);
+        assert_eq!(high_details(&hex(AVC[0])), Some((1, 0, 0)));
     }
 
     /// Real streams, and ffmpeg's word on what became of them.
@@ -997,6 +1094,7 @@ mod tests {
                 }
                 for number in n as u64 * 5..(n as u64 + 1) * 5 {
                     let packet = SILENCE.to_vec();
+                    let came = t + ms(number * 20);
                     all.add(
                         Piece::Sound {
                             number,

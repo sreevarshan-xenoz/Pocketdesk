@@ -4362,6 +4362,8 @@ Built 2026-12-29. "Record the session" in the session's menu writes the computer
 
 - [ ] A minute of a video with speech on the computer, recorded: the phone's gallery plays it, picture and sound together to the end, and it can be scrubbed. The same file plays on the computer. (where: owner)
 - [ ] The red dot counts, and a tap on it ends the recording; "Saved in Movies/Pocketdesk" and Open come up. (where: owner)
+- [ ] With the phone on its side, the dot alone stays once the controls are away, and a touch there goes to the computer. (where: owner)
+- [ ] The Wi-Fi off for some seconds while a video with speech is recorded, and on again: sound and picture are together after it. (where: owner)
 - [ ] A single window picked while it records: two videos, each at its own size. (where: owner)
 - [ ] The session left, and the phone's screen turned off, while it records: the video up to then is saved. (where: owner)
 - [ ] With "Sound in recordings" off, the video is silent. (where: owner)
