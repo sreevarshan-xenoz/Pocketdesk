@@ -286,11 +286,11 @@ mod ddc {
         (most > 0).then_some((now, most))
     }
 
-    async fn read(bus: u32) -> Result<(u32, u32), String> {
+    /// None: it cannot be told how bright to be.
+    async fn read(bus: u32) -> Result<Option<(u32, u32)>, String> {
         let bus = bus.to_string();
         let said = run(&["getvcp", "10", "--brief", "--bus", &bus], MONITOR).await?;
-        said.and_then(|said| reading(&said))
-            .ok_or_else(|| "the monitor did not say how bright it is".to_string())
+        Ok(said.and_then(|said| reading(&said)))
     }
 
     pub(super) async fn screens() -> Result<Vec<Screen>, String> {
@@ -303,19 +303,28 @@ mod ddc {
             .collect();
         let mut all = Vec::new();
         let mut told = BTreeSet::new();
+        let mut late = None;
         for (bus, name, read) in asked {
-            if let Ok(Ok((now, most))) = read.await {
-                told.insert(bus);
-                all.push(Screen {
-                    id: format!("ddc:{bus}"),
-                    name,
-                    built_in: false,
-                    percent: percent(now, 0, most),
-                });
+            match read.await {
+                Ok(Ok(Some((now, most)))) => {
+                    told.insert(bus);
+                    all.push(Screen {
+                        id: format!("ddc:{bus}"),
+                        name,
+                        built_in: false,
+                        percent: percent(now, 0, most),
+                    });
+                }
+                Ok(Err(why)) => late = Some(why),
+                Ok(Ok(None)) | Err(_) => {}
             }
         }
         *TOLD.lock().unwrap_or_else(|e| e.into_inner()) = told;
-        Ok(all)
+        // Those that answered; that none did is not that there are none.
+        match late {
+            Some(why) if all.is_empty() => Err(why),
+            _ => Ok(all),
+        }
     }
 
     pub(super) async fn set(which: &str, percent: u8) -> Result<(), String> {
@@ -327,7 +336,9 @@ mod ddc {
         {
             return Err(NOT_THERE.to_string());
         }
-        let (_, most) = read(bus).await?;
+        let (_, most) = read(bus)
+            .await?
+            .ok_or("the monitor did not say how bright it is")?;
         let (to, bus) = (value(percent, 0, most).to_string(), bus.to_string());
         run(&["setvcp", "10", &to, "--bus", &bus], MONITOR)
             .await?

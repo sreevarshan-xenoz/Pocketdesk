@@ -5,6 +5,7 @@
 //! through what the monitor itself takes over its cable (DDC/CI); one that
 //! takes neither is not listed. Never below 1%, so no screen goes out.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use pocketdesk_core::error::Result;
@@ -84,10 +85,14 @@ static AT_IT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const WITHIN: Duration = Duration::from_secs(18);
 
 /// Do what `phone` asks: the answer's body. A monitor that does not answer
-/// keeps its turn, so that no second ask waits on it too.
+/// keeps its turn, so that no second ask waits on it too; one that was being
+/// set may still take it.
 async fn obey(ask: Ask, phone: String) -> Value {
+    let setting = matches!(ask, Ask::Set { .. });
+    let begun = AtomicBool::new(false);
     let turn = async {
         let at_it = AT_IT.lock().await;
+        begun.store(true, Ordering::Relaxed);
         let done = tokio::spawn(async move {
             let _at_it = at_it;
             carry_out(ask, &phone).await
@@ -97,7 +102,11 @@ async fn obey(ask: Ask, phone: String) -> Value {
     match tokio::time::timeout(WITHIN, turn).await {
         Ok(Ok(body)) => body,
         Ok(Err(e)) => json!({ "ok": false, "error": e.to_string() }),
-        Err(_) => json!({ "ok": false, "error": "a screen did not answer in time" }),
+        Err(_) => json!({
+            "ok": false,
+            "unsure": setting && begun.load(Ordering::Relaxed),
+            "error": "a screen did not answer in time",
+        }),
     }
 }
 
