@@ -288,6 +288,7 @@ object RustCore {
     private external fun nativeStopMic(): String
     private external fun nativeSendPowerCommand(address: String, port: Int, action: String): String
     private external fun nativePowerLater(address: String, port: Int, action: String, inSecs: Int): String
+    private external fun nativeBrightness(address: String, port: Int, screen: String, percent: Int): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
@@ -1655,6 +1656,14 @@ object RustCore {
      */
     fun programs(address: String, port: Int, end: String = "", force: Boolean = false): Result<String> =
         envelope(nativePrograms(address, port, end, force))
+
+    /**
+     * How bright the computer's screens are, or with [screen] (one's id) a change of that one to
+     * [percent]. The answer's JSON, `{"silent":true}` from a computer that does not know of this.
+     * Blocks a few seconds.
+     */
+    fun brightness(address: String, port: Int, screen: String = "", percent: Int = 0): Result<String> =
+        envelope(nativeBrightness(address, port, screen, percent))
 
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =

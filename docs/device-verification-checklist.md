@@ -4316,3 +4316,14 @@ Built 2026-12-28. "End programs from phones" in the computer app's Settings on, 
 - [ ] On the Windows PC, the list has the browser once, by its own name, and neither Explorer nor anything of Windows'. (where: owner)
 - [ ] On the Windows PC, Notepad with text not saved: "End" brings up its own question on the computer, and the phone says that it is still open; Cancel there leaves it. (where: owner)
 - [ ] On the Windows PC, a program that does not respond: "Not responding" and first in the list; "Force it" ends it, and the computer says who asked. (where: owner)
+
+## 319. Screen brightness from the phone
+
+Built 2026-12-29. "Power" in the computer's menu on the phone, then "Screen brightness". No real screen has been changed by it yet.
+
+- [ ] On the Windows PC, each monitor that takes it is listed by its name, and its slider makes that one brighter or darker. (where: owner)
+- [ ] On a Windows laptop, "Built-in screen" is there once, and Windows' own slider follows it. (where: owner)
+- [ ] On a Linux laptop, "Built-in screen" changes it, with the server run as a service too. (where: owner)
+- [ ] On the Linux computer with `ddcutil` installed (or on KDE Plasma 6.2 or newer), a monitor is listed by its name and changes; without it, the phone says what is needed. (where: owner)
+- [ ] The slider all the way to the left leaves a picture that can still be seen, or at least a screen that is on. (where: owner)
+- [ ] "Screen brightness from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)

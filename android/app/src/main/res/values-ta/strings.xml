@@ -890,6 +890,15 @@
     <string name="power_done_shut_down">கணினி அணைகிறது.</string>
     <string name="power_failed">கணினி அதைச் செய்யவில்லை: %1$s</string>
     <string name="power_silent">கணினியைக் கேட்டோம், ஆனால் பதில் வரவில்லை. Pocketdesk 0.9.1 அல்லது அதற்கு முந்தையது பதில் தருவதில்லை.</string>
+    <string name="brightness">திரையின் ஒளிர்வு</string>
+    <string name="brightness_title">திரையின் ஒளிர்வு: %1$s</string>
+    <string name="brightness_asking">கணினியிடம் கேட்கிறது…</string>
+    <string name="brightness_none">ஒளிர்வை மாற்றக்கூடிய திரை எதையும் கணினி கண்டறியவில்லை. Linux இல் ஒரு மானிட்டருக்கு KDE Plasma 6.2 அல்லது புதியது, அல்லது ddcutil நிரல் தேவை.</string>
+    <string name="brightness_built_in">உள்ளமைந்த திரை</string>
+    <string name="brightness_screen">திரை %1$d</string>
+    <string name="brightness_off">இதை இங்கிருந்து மாற்ற, கணினியின் Pocketdesk செயலியில் Settings இல் \"Screen brightness from phones\" ஐ இயக்கவும்.</string>
+    <string name="brightness_silent">இந்தக் கணினி பதிலளிக்கவில்லை. Pocketdesk 0.9.2 அல்லது பழையது இதை அறியாது: அதைப் புதுப்பிக்கவும்.</string>
+    <string name="brightness_failed">ஒளிர்வை மாற்றவோ படிக்கவோ முடியவில்லை: %1$s</string>
     <string name="power_later">பின்னர்…</string>
     <string name="power_later_title">பின்னர்: %1$s</string>
     <string name="power_later_at">ஒரு நேரத்தில்</string>

@@ -47,7 +47,8 @@ import kotlinx.coroutines.withContext
 /**
  * The computer's power: sleep and hibernate go at a tap; restart and shut
  * down are asked about first, since they end what is open there. "Later…"
- * plans one for a time, and a plan there is is shown first. [onAsk] runs
+ * plans one for a time, and a plan there is is shown first. How bright its
+ * screens are is here too. [onAsk] runs
  * what it is given off the main thread in the caller's scope (this
  * dialog's own ends as it closes) and says what came of it.
  */
@@ -56,6 +57,7 @@ fun PowerDialog(name: String, address: String, controlPort: Int, onDismiss: () -
     val context = LocalContext.current
     var sure by remember { mutableStateOf<PowerAction?>(null) }
     var later by remember { mutableStateOf(false) }
+    var brightness by remember { mutableStateOf(false) }
     val plan by produceState<PowerPlan?>(null, address) {
         value = withContext(Dispatchers.IO) { (powerLater(context, address, controlPort) as? PowerLaterReply.Now)?.plan }
     }
@@ -68,6 +70,10 @@ fun PowerDialog(name: String, address: String, controlPort: Int, onDismiss: () -
             onDismiss()
             onAsk { planPower(context, address, controlPort, action, secs()) }
         }
+        return
+    }
+    if (brightness) {
+        BrightnessDialog(name, address, controlPort, onDismiss)
         return
     }
     val asked = sure
@@ -114,6 +120,8 @@ fun PowerDialog(name: String, address: String, controlPort: Int, onDismiss: () -
                     }
                 }
                 PowerRow(LlIcons.Clock, stringResource(R.string.power_later)) { later = true }
+                HorizontalDivider()
+                PowerRow(LlIcons.Sun, stringResource(R.string.brightness)) { brightness = true }
             }
         },
         confirmButton = {

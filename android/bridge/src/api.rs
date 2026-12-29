@@ -1783,6 +1783,11 @@ mod reply_tests {
             super::programs_body("a1", false),
             json!({"end": "a1", "force": false})
         );
+        assert_eq!(super::brightness_body("", 40), json!({}));
+        assert_eq!(
+            super::brightness_body("ddc:4", 40),
+            json!({"set": "ddc:4", "percent": 40})
+        );
         // Asked, then nothing heard; or never asked.
         assert!(super::lost_after_asking("Connection closed by peer"));
         assert!(super::lost_after_asking("Read error: reset"));
@@ -4246,6 +4251,29 @@ fn programs_body(end: &str, force: bool) -> serde_json::Value {
         serde_json::json!({})
     } else {
         serde_json::json!({ "end": end, "force": force })
+    }
+}
+
+/// Ask how bright the computer's screens are (`screen` empty), or to set the
+/// one it calls `screen`. Its answer `{ok, error?, off?, screens?, percent?}`,
+/// or `{silent: true}` from one that does not know of this.
+pub async fn brightness(
+    address: String,
+    port: u16,
+    screen: String,
+    percent: u32,
+) -> Result<serde_json::Value, String> {
+    let body = brightness_body(&screen, percent);
+    let kind = "kdeconnect.pocketdesk.brightness";
+    // A monitor takes its time over its cable.
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
+}
+
+fn brightness_body(screen: &str, percent: u32) -> serde_json::Value {
+    if screen.is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "set": screen, "percent": percent })
     }
 }
 
