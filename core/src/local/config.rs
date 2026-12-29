@@ -333,6 +333,10 @@ pub struct Config {
     /// change one.
     #[serde(default = "default_true")]
     pub phone_brightness: bool,
+    /// Offer this computer's printers to a phone with Files, in its own
+    /// print dialog, and print what it sends.
+    #[serde(default = "default_true")]
+    pub phone_printing: bool,
     /// Let a phone with Input add a screen of its own shape (T10j; Sway and Hyprland).
     #[serde(default = "default_true")]
     pub virtual_screens: bool,
@@ -1001,6 +1005,7 @@ impl Default for Config {
             share_state: true,
             end_programs: false,
             phone_brightness: true,
+            phone_printing: true,
             virtual_screens: true,
             lend_windows: true,
             borrowed_window_follows_size: true,
@@ -1318,6 +1323,7 @@ impl Config {
         "share_state",
         "end_programs",
         "phone_brightness",
+        "phone_printing",
         "virtual_screens",
         "lend_windows",
         "borrowed_window_follows_size",

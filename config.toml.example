@@ -364,6 +364,9 @@ video_quality = "balanced"
 # Let a phone with the Power permission change how bright this computer's
 # screens are (under "Power").
 # phone_brightness = true
+# Offer this computer's printers to phones that may send files here, in the
+# phone's own print dialog.
+# phone_printing = true
 # Let a phone with Input add a screen of its own shape (Sway and Hyprland).
 # virtual_screens = true
 # Let my other computers (paired both ways, with the Input permission) borrow

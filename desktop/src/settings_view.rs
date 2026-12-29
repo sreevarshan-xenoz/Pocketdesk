@@ -272,6 +272,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Screen brightness from phones",
         Section::Phones,
     ),
+    ("phone_printing", "Print from phones", Section::Phones),
     ("phone_battery_alerts", "Phones' batteries", Section::Phones),
     (
         "charged_alert",
@@ -940,6 +941,7 @@ pub fn applies_live(key: &str) -> bool {
             | "share_state"
             | "end_programs"
             | "phone_brightness"
+            | "phone_printing"
             | "home_assistant"
             | "mqtt_broker"
             | "mqtt_user"
@@ -2266,6 +2268,13 @@ impl SettingsForm {
                         ui,
                         &mut e.phone_brightness,
                         "phones that may lock and sleep it can make its screens brighter or darker",
+                    );
+                });
+                row(ui, "phone_printing", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.phone_printing,
+                        "phones that may send files here find this computer's printers in their own print dialog",
                     );
                 });
                 row(ui, "phone_battery_alerts", |ui| {

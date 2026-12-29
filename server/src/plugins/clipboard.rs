@@ -244,7 +244,7 @@ fn follows_the_mouse(packet: &NetworkPacket, device_id: &str) -> bool {
 /// How an image reaches the phone that asked: dialing it back at home, or
 /// on a stream of its own link by the internet road when the request names
 /// no port (2e, as files do since 2c).
-fn transfer_route(
+pub(crate) fn transfer_route(
     packet: &NetworkPacket,
     sender: &dyn DeviceSender,
 ) -> std::result::Result<share::Route, String> {
@@ -257,7 +257,7 @@ fn transfer_route(
     share::route(share::reach(sender, port)?, sender)
 }
 
-fn transfer_key(packet: &NetworkPacket) -> Option<String> {
+pub(crate) fn transfer_key(packet: &NetworkPacket) -> Option<String> {
     packet
         .body
         .get("key")

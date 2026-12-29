@@ -173,6 +173,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         "kdeconnect.share.request"
         | "kdeconnect.pocketdesk.file_fetch"
         | "kdeconnect.pocketdesk.file_offer_declined"
+        // A document for a printer here.
+        | crate::protocol::print::PRINT
         // A phone folder kept on the computer (a run's deletions and end).
         | crate::protocol::kept::KEEP_RUN
         // The phone's storage on the computer (T10g).
@@ -639,6 +641,7 @@ mod tests {
             ("kdeconnect.pocketdesk.privacy", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.programs", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.brightness", Some(Capability::Power)),
+            ("kdeconnect.pocketdesk.print", Some(Capability::Files)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),
             ("kdeconnect.pocketdesk.terminal", Some(Capability::Exec)),

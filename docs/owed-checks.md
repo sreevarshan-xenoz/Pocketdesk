@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1631 open items.
+1636 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 260 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 265 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1025,6 +1025,14 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Linux computer with `ddcutil` installed (or on KDE Plasma 6.2 or newer), a monitor is listed by its name and changes; without it, the phone says what is needed. (where: owner)
 - The slider all the way to the left leaves a picture that can still be seen, or at least a screen that is on. (where: owner)
 - "Screen brightness from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+**320. Print from the phone**
+
+- On the Windows PC, a printer it has: a page of text and a photo come out sharp, whole, and as large as they should be, on the paper that was picked. (where: owner)
+- On the Windows PC, two copies on both sides, and black and white, as the printer can: as asked. (where: owner)
+- On the Windows PC, a document with a page that lies sideways: that page is printed the long way. (where: owner)
+- On the Linux computer, the same three, its printer set up in the system's own settings. (where: owner)
+- A printer that is off: the phone does not wait for ever, and the document is in the computer's own queue. (where: owner)
 
 ## A phone with a SIM
 

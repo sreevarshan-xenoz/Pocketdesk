@@ -4327,3 +4327,13 @@ Built 2026-12-29. "Power" in the computer's menu on the phone, then "Screen brig
 - [ ] On the Linux computer with `ddcutil` installed (or on KDE Plasma 6.2 or newer), a monitor is listed by its name and changes; without it, the phone says what is needed. (where: owner)
 - [ ] The slider all the way to the left leaves a picture that can still be seen, or at least a screen that is on. (where: owner)
 - [ ] "Screen brightness from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+## 320. Print from the phone
+
+Built 2026-12-29. Print to a real printer on Windows has not been tried: there the pages are drawn by Windows' own reader of PDFs, which only a Windows PC has.
+
+- [ ] On the Windows PC, a printer it has: a page of text and a photo come out sharp, whole, and as large as they should be, on the paper that was picked. (where: owner)
+- [ ] On the Windows PC, two copies on both sides, and black and white, as the printer can: as asked. (where: owner)
+- [ ] On the Windows PC, a document with a page that lies sideways: that page is printed the long way. (where: owner)
+- [ ] On the Linux computer, the same three, its printer set up in the system's own settings. (where: owner)
+- [ ] A printer that is off: the phone does not wait for ever, and the document is in the computer's own queue. (where: owner)
