@@ -1,0 +1,84 @@
+package dev.pocketdesk.android.nfc
+
+import java.security.SecureRandom
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** What a tag does when the phone touches it; [word] is how it is kept. */
+enum class TagDoes(val word: String) {
+    /** Opens the computer's screen. */
+    SCREEN("screen"),
+    WAKE("wake"),
+    SLEEP("sleep"),
+
+    /** Presses a button of the computer's deck. */
+    BUTTON("button"),
+}
+
+/**
+ * A tag this phone wrote: [id] is all there is on it. The computer is the one saved at [address],
+ * or, once paired, [pairedId] wherever it is now. [button] is a deck button's label.
+ */
+data class NfcTag(
+    val id: String,
+    val address: String,
+    val pairedId: String?,
+    val does: TagDoes,
+    val button: String? = null,
+)
+
+/**
+ * The tags' rules, kept apart from Android so they are tested. A tag holds a random number and
+ * nothing else: what it does is kept on the phone that wrote it, so one that somebody else wrote,
+ * or changed, does nothing here, and one that is read says nothing of the computer.
+ */
+object NfcTags {
+    /** The record's type on the tag, `dev.pocketdesk:tag`. The manifest has it too. */
+    const val DOMAIN = "dev.pocketdesk"
+    const val TYPE = "tag"
+
+    /** Touched again within this, it is the same touch: a tag at the edge of its reach comes and goes. */
+    const val SAME_TOUCH_MS = 2_000L
+
+    private val ID = Regex("[0-9a-f]{32}")
+
+    fun newId(): String = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+
+    /** The id in a record's [payload], or null when it is none. */
+    fun idOf(payload: ByteArray): String? =
+        payload.takeIf { it.size == 32 }?.toString(Charsets.US_ASCII)?.takeIf(ID::matches)
+
+    /** The tags kept as [json]; those that do not read are left out. */
+    fun read(json: String?): List<NfcTag> {
+        val all = runCatching { JSONArray(json.orEmpty()) }.getOrNull() ?: return emptyList()
+        return (0 until all.length()).mapNotNull { at ->
+            val said = all.optJSONObject(at) ?: return@mapNotNull null
+            val does = TagDoes.entries.firstOrNull { it.word == said.optString("does") } ?: return@mapNotNull null
+            val button = said.optString("button").ifBlank { null }
+            NfcTag(
+                id = said.optString("id").takeIf(ID::matches) ?: return@mapNotNull null,
+                address = said.optString("address").ifBlank { return@mapNotNull null },
+                pairedId = said.optString("paired").ifBlank { null },
+                does = does,
+                button = button,
+            ).takeIf { does != TagDoes.BUTTON || button != null }
+        }.distinctBy { it.id }
+    }
+
+    fun write(tags: List<NfcTag>): String = JSONArray().apply {
+        for (tag in tags) {
+            put(
+                JSONObject()
+                    .put("id", tag.id)
+                    .put("address", tag.address)
+                    .put("paired", tag.pairedId)
+                    .put("does", tag.does.word)
+                    .put("button", tag.button),
+            )
+        }
+    }.toString()
+
+    /** Whether tag [id], at [nowMs], is the touch that [last] (an id and when) already was. */
+    fun sameTouch(last: Pair<String, Long>?, id: String, nowMs: Long): Boolean =
+        last != null && last.first == id && nowMs - last.second in 0 until SAME_TOUCH_MS
+}

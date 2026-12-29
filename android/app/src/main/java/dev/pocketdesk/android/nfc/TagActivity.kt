@@ -1,0 +1,149 @@
+package dev.pocketdesk.android.nfc
+
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.nfc.NdefMessage
+import android.nfc.NdefRecord
+import android.nfc.NfcAdapter
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.widget.Toast
+import dev.pocketdesk.android.HostStore
+import dev.pocketdesk.android.R
+import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.shortcuts.DeckWidgetPlan
+import dev.pocketdesk.android.shortcuts.ShortcutPlan
+import dev.pocketdesk.android.shortcuts.Shortcuts
+import dev.pocketdesk.android.shortcuts.WidgetAsk
+import dev.pocketdesk.android.ui.Deck
+import dev.pocketdesk.android.ui.PowerAction
+import dev.pocketdesk.android.ui.PowerOutcome
+import dev.pocketdesk.android.ui.PowerReply
+import dev.pocketdesk.android.ui.plainErrorText
+import dev.pocketdesk.android.wake.Waker
+
+/**
+ * The phone touched one of Pocketdesk's tags: Android starts this, which shows nothing itself, and
+ * it does what the phone keeps for that tag. Exported, for Android's sake; an app that starts it
+ * would have to know a tag's number.
+ */
+class TagActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Recents replays the intent: that is no touch.
+        val replayed = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed) runCatching { touched(intent) }.onFailure { Log.w(TAG, "A tag was not read", it) }
+        finish()
+    }
+
+    private fun touched(intent: Intent) {
+        // Android reads no tag on a locked phone; should one do, nothing is done.
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        val id = idIn(intent) ?: return
+        val tag = TagStore.tags(this).firstOrNull { it.id == id }
+        if (tag == null) {
+            Toast.makeText(this, R.string.nfc_not_ours, Toast.LENGTH_LONG).show()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (NfcTags.sameTouch(last, id, now)) return
+        last = id to now
+        val host = TagStore.host(this, tag)
+        when {
+            host == null -> Toast.makeText(this, R.string.shortcut_not_saved, Toast.LENGTH_LONG).show()
+            tag.does == TagDoes.SCREEN ->
+                startActivity(Shortcuts.intent(this, ShortcutPlan.Kind.CONNECT, host.address))
+            else -> sendBroadcast(
+                Intent(this, TagReceiver::class.java)
+                    .putExtra(TagReceiver.EXTRA_ID, id)
+                    .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+            )
+        }
+    }
+
+    private fun idIn(intent: Intent): String? {
+        if (intent.action != NfcAdapter.ACTION_NDEF_DISCOVERED) return null
+        val messages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.toList()
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES)?.filterIsInstance<NdefMessage>()
+        }
+        val type = "${NfcTags.DOMAIN}:${NfcTags.TYPE}"
+        return messages.orEmpty().flatMap { it.records.toList() }
+            .firstOrNull { it.tnf == NdefRecord.TNF_EXTERNAL_TYPE && String(it.type, Charsets.US_ASCII) == type }
+            ?.let { NfcTags.idOf(it.payload) }
+    }
+
+    private companion object {
+        const val TAG = "NfcTag"
+
+        /** The last touch that did something: the tag's id, and when. */
+        var last: Pair<String, Long>? = null
+    }
+}
+
+/** What a tag asks of its computer with nothing on screen, under a broadcast's own time. Not exported. */
+class TagReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val tag = TagStore.tags(app).firstOrNull { it.id == intent.getStringExtra(EXTRA_ID) } ?: return
+        val host = TagStore.host(app, tag) ?: return
+        val name = HostStore.shownName(app, host.address)
+        val late = { say(app, name, app.getString(R.string.deck_widget_no_answer)) }
+        WidgetAsk.bounded(this, "nfc-tag", onTimeout = late) {
+            val label = if (tag.does == TagDoes.BUTTON) tag.button.orEmpty() else name
+            say(app, label, runCatching { carryOut(app, host, tag) }.getOrElse { app.plainErrorText(it.message) })
+        }
+    }
+
+    /** Do it; how it went, in words. */
+    private fun carryOut(app: Context, host: HostStore.Host, tag: NfcTag): String = when (tag.does) {
+        TagDoes.WAKE -> {
+            WidgetAsk.ask(app) { Waker.wake(app, host.address).map { "" } }.getOrThrow()
+            app.getString(R.string.nfc_waking)
+        }
+        TagDoes.SLEEP -> {
+            val asked = WidgetAsk.ask(app) {
+                RustCore.sendPowerCommand(host.address, host.controlPort, PowerAction.SLEEP.wire)
+            }
+            when (val said = PowerReply.read(asked.getOrThrow())) {
+                PowerOutcome.Done -> app.getString(R.string.nfc_sleeping)
+                PowerOutcome.Silent -> app.getString(R.string.power_silent)
+                is PowerOutcome.Refused -> app.plainErrorText(said.why)
+            }
+        }
+        TagDoes.BUTTON -> press(app, host, tag.button.orEmpty())
+        TagDoes.SCREEN -> ""
+    }
+
+    private fun press(app: Context, host: HostStore.Host, label: String): String {
+        val listed = WidgetAsk.ask(app) { RustCore.listDeck(host.address, host.controlPort) }.getOrThrow()
+        // Its place in the deck may have changed since the tag was written.
+        val button = Deck.parse(listed).firstOrNull { it.label == label } ?: return app.getString(R.string.nfc_no_button)
+        val answer = WidgetAsk.ask(app) { RustCore.pressDeck(host.address, host.controlPort, button.index, button.label) }
+        val outcome = Deck.outcome(answer.getOrThrow())
+        return when (DeckWidgetPlan.said(outcome)) {
+            DeckWidgetPlan.Said.Done -> app.getString(R.string.deck_done)
+            DeckWidgetPlan.Said.Waiting -> app.getString(R.string.deck_waiting)
+            else -> app.plainErrorText(outcome.reason)
+        }
+    }
+
+    private fun say(app: Context, what: String, words: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, app.getString(R.string.deck_widget_said, what, words), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    companion object {
+        const val EXTRA_ID = "id"
+    }
+}

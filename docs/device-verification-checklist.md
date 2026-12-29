@@ -4341,3 +4341,15 @@ Built 2026-12-29. Print in any app on the phone, and the computer's printer pick
 - [ ] Away from home, over the internet: the same, and it prints. (where: owner)
 - [ ] The job cancelled in the phone's print notification while it is sent: nothing is printed. The computer switched off after the printer was picked: the notification says that it was not printed, and why. (where: owner)
 - [ ] "Print on the computer" off in the phone's Settings: Pocketdesk is gone from Android's print settings; on again, it is back, and "Not in the print dialog?" opens them. (where: owner)
+
+## 321. NFC tags
+
+Built 2026-12-29. A tag written on the phone and touched with it: opens a computer's screen, wakes it, puts it to sleep, or presses a deck button. No real tag has been written or read yet. Needs a phone with NFC and a tag that can be written (an NTAG213 sticker).
+
+- [ ] Settings → Automation → "Set up a tag": a new sticker held to the phone is ready in about a second, and does nothing while it still lies there. (where: owner)
+- [ ] Touched with the phone unlocked and Pocketdesk closed, one tag of each kind: the screen opens; the computer wakes; it sleeps; the button is pressed, and a short message says so. (where: owner)
+- [ ] The tag left against the phone for ten seconds: it does its work once. (where: owner)
+- [ ] The phone locked: nothing happens. (where: owner)
+- [ ] A tag that already had something on it (a web address) is set up as well, and opens Pocketdesk's action only. A bank card held to the phone while setting up: it says that it cannot be written, and the card still works. (where: owner)
+- [ ] "Remove" beside a tag, then touched: "This tag is not set up on this phone", or nothing at all once none is left. (where: owner)
+- [ ] NFC off in Android: Settings says so, and opens Android's switch. (where: owner)

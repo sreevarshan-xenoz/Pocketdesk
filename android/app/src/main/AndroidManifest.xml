@@ -125,6 +125,9 @@
     <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <!-- BF3: Yes to the computer's question takes the fingerprint or screen lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Tags that open, wake or put to sleep a computer. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <!-- Item 9: a paired Wear OS watch calls the phone over Bluetooth, only
          with "Watch controls" on, and the permission is asked only then. It
@@ -444,6 +447,31 @@
         <!-- G7: the tile's wake, under a broadcast so closing the shade does not cut it off. -->
         <receiver
             android:name=".shortcuts.WakeTileReceiver"
+            android:exported="false" />
+
+        <!-- NFC tags: Android starts this for a tag with Pocketdesk's own
+             kind of record on it. Off until the phone has written one
+             (TagStore), and it does only what is kept here for its number. -->
+        <activity
+            android:name=".nfc.TagActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="ext"
+                    android:pathPrefix="/dev.pocketdesk:tag"
+                    android:scheme="vnd.android.nfc" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".nfc.TagReceiver"
             android:exported="false" />
 
         <!-- O1: automation apps start the computer's tasks and press its

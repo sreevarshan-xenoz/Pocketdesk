@@ -1,0 +1,279 @@
+package dev.pocketdesk.android.ui
+
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.pocketdesk.android.HostStore
+import dev.pocketdesk.android.R
+import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.nfc.NfcTag
+import dev.pocketdesk.android.nfc.NfcTags
+import dev.pocketdesk.android.nfc.TagDoes
+import dev.pocketdesk.android.nfc.TagStore
+import dev.pocketdesk.android.nfc.TagWriter
+import dev.pocketdesk.android.shortcuts.WidgetAsk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Settings "NFC tags": the tags this phone wrote, each taken away here, and the way to set up
+ * another. Nothing on a phone that has no NFC.
+ */
+@Composable
+fun NfcTagsSetting() {
+    val context = LocalContext.current
+    val adapter = remember { NfcAdapter.getDefaultAdapter(context) } ?: return
+    var version by remember { mutableIntStateOf(0) }
+    var adding by remember { mutableStateOf(false) }
+    val resumes = rememberResumes()
+    val tags = (version + resumes).let { TagStore.tags(context) }
+    val on = resumes.let { adapter.isEnabled }
+
+    val title = stringResource(R.string.nfc_title)
+    val summary = stringResource(R.string.nfc_summary)
+    SettingRow(title, summary)
+    tags.forEach { tag ->
+        val does = tagDoes(tag.does, tag.button)
+        val computer = TagStore.host(context, tag)?.let { HostStore.shownName(context, it.address) } ?: tag.address
+        SettingsBlock(title, summary, does, computer) {
+            ListItem(
+                headlineContent = { Text(does) },
+                supportingContent = { Text(computer) },
+                modifier = Modifier.padding(start = 24.dp),
+                trailingContent = {
+                    val label = stringResource(R.string.nfc_remove_named, does, computer)
+                    TextButton(
+                        onClick = {
+                            TagStore.remove(context, tag.id)
+                            version++
+                        },
+                        modifier = Modifier.semantics { contentDescription = label },
+                    ) { Text(stringResource(R.string.kept_remove)) }
+                },
+            )
+        }
+    }
+    if (on) {
+        SettingLink(stringResource(R.string.nfc_add), null) { adding = true }
+    } else {
+        SettingLink(stringResource(R.string.nfc_off), stringResource(R.string.nfc_off_summary)) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+        }
+    }
+    if (adding) {
+        NewTagDialog(adapter) {
+            adding = false
+            version++
+        }
+    }
+}
+
+@Composable
+private fun tagDoes(does: TagDoes, button: String?): String = when (does) {
+    TagDoes.SCREEN -> stringResource(R.string.nfc_does_screen)
+    TagDoes.WAKE -> stringResource(R.string.nfc_does_wake)
+    TagDoes.SLEEP -> stringResource(R.string.nfc_does_sleep)
+    TagDoes.BUTTON -> if (button == null) stringResource(R.string.nfc_does_button) else stringResource(R.string.nfc_does_button_named, button)
+}
+
+/** Which computer and what the tag does, then the tag held to the phone. */
+@Composable
+private fun NewTagDialog(adapter: NfcAdapter, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val hosts = remember { HostStore.hosts(context) }
+    var host by remember { mutableStateOf(HostStore.lastHost(context) ?: hosts.firstOrNull()) }
+    var does by remember { mutableStateOf(TagDoes.SCREEN) }
+    var button by remember { mutableStateOf<String?>(null) }
+    var holding by remember { mutableStateOf<NfcTag?>(null) }
+    var said by remember { mutableStateOf<TagWriter.Outcome?>(null) }
+    val written = said == TagWriter.Outcome.WRITTEN
+
+    holding?.let { tag ->
+        WriteTag(adapter, tag.id) { outcome ->
+            // One written stays so, whatever else is touched after it.
+            if (said != TagWriter.Outcome.WRITTEN) {
+                if (outcome == TagWriter.Outcome.WRITTEN) TagStore.add(context, tag)
+                said = outcome
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.nfc_add)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val to = host
+                when {
+                    to == null -> Text(stringResource(R.string.nfc_no_computer))
+                    holding == null -> {
+                        if (hosts.size > 1) {
+                            Heading(stringResource(R.string.nfc_which))
+                            Choices(hosts, to, { HostStore.shownName(context, it.address) }) {
+                                host = it
+                                button = null
+                            }
+                        }
+                        Heading(stringResource(R.string.nfc_what))
+                        Choices(TagDoes.entries, does, { tagDoes(it, null) }) { does = it }
+                        if (does == TagDoes.BUTTON) Buttons(to, button) { button = it }
+                    }
+                    written -> Text(stringResource(R.string.nfc_written), modifier = Modifier.announced())
+                    else -> {
+                        Text(stringResource(R.string.nfc_hold))
+                        said?.let {
+                            Text(
+                                stringResource(whyNot(it)),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.announced(),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val to = host
+            if (to != null && holding == null) {
+                TextButton(
+                    enabled = does != TagDoes.BUTTON || button != null,
+                    onClick = {
+                        holding = NfcTag(
+                            id = NfcTags.newId(),
+                            address = to.address,
+                            pairedId = HostStore.pairedDesktopId(context, to.address),
+                            does = does,
+                            button = button.takeIf { does == TagDoes.BUTTON },
+                        )
+                    },
+                ) { Text(stringResource(R.string.nfc_next)) }
+            } else if (to == null || written) {
+                TextButton(onClick = onDone) { Text(stringResource(R.string.settings_info_close)) }
+            }
+        },
+        dismissButton = if (written || host == null) {
+            null
+        } else {
+            { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } }
+        },
+    )
+}
+
+private fun whyNot(outcome: TagWriter.Outcome): Int = when (outcome) {
+    TagWriter.Outcome.READ_ONLY -> R.string.nfc_read_only
+    TagWriter.Outcome.TOO_SMALL -> R.string.nfc_too_small
+    TagWriter.Outcome.WRONG_KIND -> R.string.nfc_wrong_kind
+    TagWriter.Outcome.LOST, TagWriter.Outcome.WRITTEN -> R.string.nfc_lost
+}
+
+@Composable
+private fun Heading(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(top = 8.dp),
+)
+
+@Composable
+private fun <T> Choices(all: List<T>, picked: T?, name: @Composable (T) -> String, onPick: (T) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        all.forEach { one ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = one == picked, role = Role.RadioButton) { onPick(one) }
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = one == picked, onClick = null)
+                Text(name(one))
+            }
+        }
+    }
+}
+
+/** The deck's buttons, asked of the computer: one is picked by its label. */
+@Composable
+private fun Buttons(host: HostStore.Host, picked: String?, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    var answer by remember(host) { mutableStateOf<Result<List<String>>?>(null) }
+    LaunchedEffect(host) {
+        answer = withContext(Dispatchers.IO) {
+            WidgetAsk.ask(context.applicationContext) { RustCore.listDeck(host.address, host.controlPort) }
+                .mapCatching { json -> Deck.parse(json).map { it.label }.distinct() }
+        }
+    }
+    val labels = answer?.getOrNull()
+    Heading(stringResource(R.string.nfc_which_button))
+    when {
+        answer == null -> Text(stringResource(R.string.deck_loading))
+        labels == null -> Text(
+            stringResource(R.string.deck_failed, context.plainErrorText(answer?.exceptionOrNull()?.message)),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.announced(),
+        )
+        labels.isEmpty() -> Text(stringResource(R.string.deck_none), modifier = Modifier.announced())
+        else -> Choices(labels, picked, { it }, onPick)
+    }
+}
+
+/**
+ * While shown, a tag held to the phone gets [id], and is given to no app: neither what was on it
+ * nor what it now does starts as it is written.
+ */
+@Composable
+private fun WriteTag(adapter: NfcAdapter, id: String, onOutcome: (TagWriter.Outcome) -> Unit) {
+    val activity = LocalActivity.current ?: return
+    // Reading is Android's only while the app is in front: again each time it comes back.
+    val resumes = rememberResumes()
+    DisposableEffect(adapter, id, resumes) {
+        val kinds = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
+            NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V
+        runCatching {
+            adapter.enableReaderMode(activity, { tag ->
+                val outcome = TagWriter.write(tag, id)
+                // Left on the phone's back, it would do its work at once.
+                if (outcome == TagWriter.Outcome.WRITTEN) adapter.ignore(tag, IGNORED_MS, null, null)
+                activity.runOnUiThread { onOutcome(outcome) }
+            }, kinds, null)
+        }
+        onDispose { runCatching { adapter.disableReaderMode(activity) } }
+    }
+}
+
+/** How long a tag just written must be away before it counts as touched. */
+private const val IGNORED_MS = 1_000
