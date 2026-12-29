@@ -28,6 +28,7 @@ pub mod phone_location;
 pub mod phone_media;
 pub mod phone_photos;
 pub mod phone_screen;
+pub mod print;
 pub mod quiet;
 pub mod relpath;
 pub mod remote_devices;

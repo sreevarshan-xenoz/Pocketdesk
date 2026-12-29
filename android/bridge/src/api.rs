@@ -2402,7 +2402,7 @@ pub(crate) fn refusal_text(what: &str, reason: &str, by_link: bool) -> String {
 /// the resumable exchange (T6a), counting into the transfer progress when
 /// `counted`. Returns where it continued from, once the desktop says it
 /// saved the file.
-async fn send_over<R, S>(
+pub(crate) async fn send_over<R, S>(
     file: &mut R,
     size: u64,
     stream: &mut S,
@@ -4283,7 +4283,7 @@ const ANSWERS_IN: Duration = Duration::from_secs(6);
 
 /// Ask with a packet of `kind`, which its answer has too, `body` with an id
 /// of its own; `{silent: true}` when it was asked and nothing came in `wait`.
-async fn ask_or_silent(
+pub(crate) async fn ask_or_silent(
     address: &str,
     port: u16,
     kind: &str,
@@ -5590,6 +5590,7 @@ mod send_file_tests {
         let quick = Pace {
             idle: Duration::from_millis(100),
             min_bytes_per_sec: 1 << 20,
+            ..Pace::DEFAULT
         };
         let mut file: &[u8] = &[7u8; 64 * 1024];
         let outcome = tokio::time::timeout(

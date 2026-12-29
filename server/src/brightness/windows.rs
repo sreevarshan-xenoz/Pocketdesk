@@ -22,8 +22,12 @@ const NOT_THERE: &str = "that screen is not there any more";
 /// The screens that can be changed, and how bright they are.
 pub(super) async fn screens() -> Result<Vec<Screen>, String> {
     tokio::task::spawn_blocking(|| {
+        let mut late = None;
         let panels = wmi::panels().unwrap_or_else(|e| {
-            // As on every desktop PC.
+            if wmi::is_late(&e) {
+                late = Some("Windows did not say in time which screens it has");
+            }
+            // Else as on every desktop PC.
             tracing::debug!("No screen of its own to change: {e}");
             Vec::new()
         });
@@ -47,10 +51,13 @@ pub(super) async fn screens() -> Result<Vec<Screen>, String> {
             });
             None::<()>
         });
-        all
+        match late {
+            Some(why) if all.is_empty() => Err(why.to_string()),
+            _ => Ok(all),
+        }
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
 }
 
 pub(super) async fn set(id: &str, percent: u8) -> Result<(), String> {
@@ -199,7 +206,7 @@ fn names() -> HashMap<String, String> {
 
 /// A laptop's own screen, as `root\wmi` has it.
 mod wmi {
-    use windows::Win32::Foundation::E_UNEXPECTED;
+    use windows::Win32::Foundation::{E_FAIL, E_UNEXPECTED, ERROR_TIMEOUT};
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
         CoSetProxyBlanket, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
@@ -208,12 +215,19 @@ mod wmi {
     use windows::Win32::System::Variant::{VARIANT, VT_BSTR, VT_I4, VT_UI1};
     use windows::Win32::System::Wmi::{
         IWbemClassObject, IWbemLocator, IWbemServices, WBEM_FLAG_FORWARD_ONLY,
-        WBEM_FLAG_RETURN_IMMEDIATELY, WbemLocator,
+        WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_S_TIMEDOUT, WbemLocator,
     };
-    use windows::core::{BSTR, HSTRING, Result};
+    use windows::core::{BSTR, HRESULT, HSTRING, Result};
 
     /// How long Windows may take for one answer.
     const WAIT_MS: i32 = 3_000;
+
+    const LATE: HRESULT = HRESULT::from_win32(ERROR_TIMEOUT.0);
+
+    /// Whether `e` is that Windows took too long.
+    pub(super) fn is_late(e: &windows::core::Error) -> bool {
+        e.code() == LATE
+    }
 
     /// Windows' own management data under `namespace`.
     fn service(namespace: &str) -> Result<IWbemServices> {
@@ -245,9 +259,11 @@ mod wmi {
             let rows = service.ExecQuery(&"WQL".into(), &query.into(), flags, None)?;
             loop {
                 let (mut one, mut count) = ([None], 0);
-                rows.Next(WAIT_MS, &mut one, &mut count).ok()?;
+                let said = rows.Next(WAIT_MS, &mut one, &mut count);
+                said.ok()?;
                 match one {
                     [Some(object)] if count == 1 => found.push(object),
+                    _ if said.0 == WBEM_S_TIMEDOUT.0 => return Err(LATE.into()),
                     _ => return Ok(found),
                 }
             }
@@ -307,15 +323,21 @@ mod wmi {
             for (name, value) in values {
                 takes.Put(&HSTRING::from(*name), 0, value, 0)?;
             }
+            let mut gives = None;
             service.ExecMethod(
                 &object.into(),
                 &method,
                 Default::default(),
                 None,
                 &takes,
+                Some(&mut gives),
                 None,
-                None,
-            )
+            )?;
+            // Not every method says how it went; one that does says 0 for well.
+            match gives.map(|gives| number(&gives, "ReturnValue")) {
+                Some(Ok(1..)) => Err(E_FAIL.into()),
+                _ => Ok(()),
+            }
         }
     }
 

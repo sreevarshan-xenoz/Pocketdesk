@@ -19,7 +19,7 @@ sealed interface BrightnessReply {
     /** Its owner has turned this off. */
     data object Off : BrightnessReply
 
-    /** It said nothing: a Pocketdesk that does not know of this, or a monitor that is slow. */
+    /** It said nothing, or that a monitor did not: a Pocketdesk that does not know of this, or a change that may have been made. */
     data object Silent : BrightnessReply
 
     companion object {
@@ -30,7 +30,7 @@ sealed interface BrightnessReply {
         fun read(json: String): BrightnessReply = runCatching {
             val reply = JSONObject(json)
             when {
-                reply.optBoolean("silent") -> Silent
+                reply.optBoolean("silent") || reply.optBoolean("unsure") -> Silent
                 reply.optBoolean("off") -> Off
                 !reply.optBoolean("ok") -> Refused(reply.optString("error").ifBlank { null })
                 reply.has("percent") -> Set(held(reply.optInt("percent")))

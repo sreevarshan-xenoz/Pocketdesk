@@ -2313,6 +2313,23 @@ where
     F: FnOnce(Vec<u8>) -> Fut,
     Fut: std::future::Future<Output = Result<()>>,
 {
+    receive_bytes_while(route, key, size, max, false, keep).await
+}
+
+/// [`receive_bytes`]; with `wanted`, `keep` is dropped when the phone goes
+/// away before it is done, as one does that cancelled what it sent.
+pub(crate) async fn receive_bytes_while<F, Fut>(
+    route: Route,
+    key: &str,
+    size: u64,
+    max: u64,
+    wanted: bool,
+    keep: F,
+) -> Result<()>
+where
+    F: FnOnce(Vec<u8>) -> Fut,
+    Fut: std::future::Future<Output = Result<()>>,
+{
     if size == 0 || size > max {
         return Err(io_error(
             "receive",
@@ -2335,9 +2352,16 @@ where
         |_, _| {},
     )
     .await;
-    let kept = match received {
-        Ok(_) => keep(memory.into_bytes()).await,
-        Err(e) => return Err(io_error("receive", e)),
+    if let Err(e) = received {
+        return Err(io_error("receive", e));
+    }
+    // The phone has nothing more to say: what it reads is its going away.
+    let mut more = [0u8; 1];
+    let kept = tokio::select! {
+        kept = keep(memory.into_bytes()) => kept,
+        _ = tokio::io::AsyncReadExt::read(&mut stream, &mut more), if wanted => {
+            return Err(io_error("receive", "the phone stopped it"));
+        }
     };
     transfer::finish(&mut stream, kept.is_ok(), Pace::DEFAULT).await;
     kept
@@ -3016,6 +3040,33 @@ mod tests {
             matches!(status.await.unwrap(), Err(TransferError::NotSaved)),
             "received but not used is not saved"
         );
+    }
+
+    #[tokio::test]
+    async fn work_on_bytes_the_phone_takes_back_is_dropped() {
+        struct Dropped(Option<tokio::sync::oneshot::Sender<()>>);
+        impl Drop for Dropped {
+            fn drop(&mut self) {
+                let _ = self.0.take().unwrap().send(());
+            }
+        }
+        let (from, sending) = phone_sending(vec![1, 2, 3]).await;
+        let (began, begun) = tokio::sync::oneshot::channel();
+        let (end, ended) = tokio::sync::oneshot::channel();
+        let route = Route::dial(from, desktop_tls());
+        let receiving = tokio::spawn(async move {
+            receive_bytes_while(route, KEY, 3, 10, true, |_| async move {
+                let _held = Dropped(Some(end));
+                let _ = began.send(());
+                std::future::pending().await
+            })
+            .await
+        });
+        begun.await.unwrap();
+        sending.abort();
+        let wait = std::time::Duration::from_secs(10);
+        tokio::time::timeout(wait, ended).await.unwrap().unwrap();
+        assert!(receiving.await.unwrap().is_err());
     }
 
     #[tokio::test]

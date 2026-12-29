@@ -30,6 +30,7 @@ class BrightnessTest {
         assertEquals(BrightnessReply.Refused("no"), BrightnessReply.read("""{"ok":false,"error":"no"}"""))
         assertEquals(BrightnessReply.Refused(null), BrightnessReply.read("""{"ok":false}"""))
         assertEquals(BrightnessReply.Silent, BrightnessReply.read("""{"silent":true}"""))
+        assertEquals(BrightnessReply.Silent, BrightnessReply.read("""{"ok":false,"unsure":true,"error":"late"}"""))
         assertEquals(BrightnessReply.Refused(null), BrightnessReply.read("nonsense"))
     }
 }

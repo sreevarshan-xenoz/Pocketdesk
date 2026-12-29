@@ -289,6 +289,9 @@ object RustCore {
     private external fun nativeSendPowerCommand(address: String, port: Int, action: String): String
     private external fun nativePowerLater(address: String, port: Int, action: String, inSecs: Int): String
     private external fun nativeBrightness(address: String, port: Int, screen: String, percent: Int): String
+    private external fun nativePrinters(address: String, port: Int): String
+    private external fun nativePrint(address: String, port: Int, fd: Int, id: String, job: String): String
+    private external fun nativeCancelPrint(id: String)
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
@@ -1664,6 +1667,21 @@ object RustCore {
      */
     fun brightness(address: String, port: Int, screen: String = "", percent: Int = 0): Result<String> =
         envelope(nativeBrightness(address, port, screen, percent))
+
+    /**
+     * The computer's printers: the answer's JSON, `{"silent":true}` from a computer that does not know
+     * of this. Blocks up to half a minute.
+     */
+    fun printers(address: String, port: Int): Result<String> = envelope(nativePrinters(address, port))
+
+    /**
+     * Print the PDF in [file], which this closes, as [job] (JSON) says; [cancelPrint] with [id] stops it.
+     * Blocks until the computer's print system has it.
+     */
+    fun print(address: String, port: Int, file: android.os.ParcelFileDescriptor, id: String, job: String): Result<Unit> =
+        envelope(nativePrint(address, port, file.detachFd(), id, job)).map { }
+
+    fun cancelPrint(id: String) = nativeCancelPrint(id)
 
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =
