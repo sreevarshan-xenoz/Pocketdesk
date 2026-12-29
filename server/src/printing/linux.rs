@@ -209,6 +209,22 @@ fn printer(id: String, is_default: bool, options: &str, said: &str) -> Printer {
     }
 }
 
+/// What makes a printer print in colour whose driver is set to grey, from
+/// what `lpoptions -l` says of it.
+fn in_colour(said: &str) -> Option<String> {
+    let line = said.lines().find(|line| line.starts_with("ColorModel/"))?;
+    let all = line.split_once(':')?.1.split_whitespace();
+    let is_grey = |word: &str| {
+        let word = word.to_ascii_lowercase();
+        word.contains("gray") || word.contains("mono") || word.contains("black") || word == "k"
+    };
+    let set = all.clone().find_map(|word| word.strip_prefix('*'))?;
+    let other = all
+        .clone()
+        .find(|word| !is_grey(word) && !word.starts_with('*'));
+    is_grey(set).then(|| other.map(|word| format!("ColorModel={word}")))?
+}
+
 /// Give `pdf` to the printer's queue.
 pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
     if !is_name(&job.printer) || !names().await?.contains(&job.printer) {
@@ -227,9 +243,18 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
         // One whole copy after another: CUPS does each page so many times.
         args.extend(["-o", "collate=true"]);
     }
-    if !job.colour {
-        // The standard's word, and the drivers'.
-        args.extend(["-o", "print-color-mode=monochrome", "-o", "ColorModel=Gray"]);
+    // The standard's word, and the drivers'.
+    let model = if job.colour {
+        args.extend(["-o", "print-color-mode=color"]);
+        let ask = ["-p", &job.printer, "-l"];
+        let said = timeout(ASKED, run("lpoptions", &ask, b"")).await;
+        said.ok().and_then(Result::ok).and_then(|s| in_colour(&s))
+    } else {
+        args.extend(["-o", "print-color-mode=monochrome"]);
+        Some("ColorModel=Gray".to_string())
+    };
+    if let Some(model) = &model {
+        args.extend(["-o", model]);
     }
     let paper = PAPERS
         .iter()
@@ -252,6 +277,16 @@ PageSize/Media Size: Letter Custom.WIDTHxHEIGHT 11x17 Tabloid *A4 A2 B5 ISOB5 4x
 Resolution/Output Resolution: *600dpi
 Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble
 ";
+
+    #[test]
+    fn a_printer_set_to_grey_is_asked_for_colour() {
+        let of = |choices: &str| in_colour(&format!("{CHOICES}ColorModel/Color Mode: {choices}\n"));
+        assert_eq!(of("*Gray RGB CMYK").as_deref(), Some("ColorModel=RGB"));
+        assert_eq!(of("KGray *Gray CMYK").as_deref(), Some("ColorModel=CMYK"));
+        assert_eq!(of("Gray *RGB CMYK"), None, "in colour as it is");
+        assert_eq!(of("*Gray Black"), None, "it has none");
+        assert_eq!(in_colour(CHOICES), None);
+    }
 
     #[test]
     fn a_printer_is_read_as_cups_tells_it() {
