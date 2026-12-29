@@ -1,5 +1,6 @@
 package dev.pocketdesk.android.nfc
 
+import dev.pocketdesk.android.ui.Deck
 import java.security.SecureRandom
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,8 @@ enum class TagDoes(val word: String) {
 
 /**
  * A tag this phone wrote: [id] is all there is on it. The computer is the one saved at [address],
- * or, once paired, [pairedId] wherever it is now. [button] is a deck button's label.
+ * or, once paired, [pairedId] wherever it is now. [button] is a deck button's label, and [place] where
+ * in the deck it was, for a deck may have two of a name.
  */
 data class NfcTag(
     val id: String,
@@ -25,6 +27,7 @@ data class NfcTag(
     val pairedId: String?,
     val does: TagDoes,
     val button: String? = null,
+    val place: Int? = null,
 )
 
 /**
@@ -64,6 +67,7 @@ object NfcTags {
                 pairedId = said.optString("paired").ifBlank { null },
                 does = does,
                 button = button,
+                place = said.optInt("place", -1).takeIf { it >= 0 },
             ).takeIf { does != TagDoes.BUTTON || button != null }
         }.distinctBy { it.id }
     }
@@ -76,10 +80,24 @@ object NfcTags {
                     .put("address", tag.address)
                     .put("paired", tag.pairedId)
                     .put("does", tag.does.word)
-                    .put("button", tag.button),
+                    .put("button", tag.button)
+                    .put("place", tag.place),
             )
         }
     }.toString()
+
+    /**
+     * The button of a deck that [tag] presses, wherever it is there now. Of two with its name it is
+     * the one in its old place; when neither is, null: another would be pressed for it.
+     */
+    fun button(deck: List<Deck.Button>, tag: NfcTag): Deck.Button? {
+        val named = deck.filter { it.label == tag.button }
+        return named.singleOrNull() ?: named.firstOrNull { it.index == tag.place }
+    }
+
+    /** What [button] is called among those of its [deck]: with its number where another has its name. */
+    fun called(deck: List<Deck.Button>, button: Deck.Button): String =
+        if (deck.count { it.label == button.label } > 1) "${button.label} (${button.index + 1})" else button.label
 
     /** Whether tag [id], at [nowMs], is the touch that [last] (an id and when) already was. */
     fun sameTouch(last: Pair<String, Long>?, id: String, nowMs: Long): Boolean =

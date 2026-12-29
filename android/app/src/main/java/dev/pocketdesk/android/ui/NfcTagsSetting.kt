@@ -154,12 +154,14 @@ private fun tagDoes(does: TagDoes, button: String?): String = when (does) {
 private fun NewTagDialog(adapter: NfcAdapter, on: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val hosts = remember { HostStore.hosts(context) }
-    var host by remember { mutableStateOf(HostStore.lastHost(context) ?: hosts.firstOrNull()) }
+    var address by rememberSaveable { mutableStateOf((HostStore.lastHost(context) ?: hosts.firstOrNull())?.address) }
+    val host = remember(address) { hosts.firstOrNull { it.address == address } ?: hosts.firstOrNull() }
     // What the phone does not know how to wake is not offered it.
     val wakes = remember(host) { host?.let { Waker.canWake(Waker.planFor(context, it.address)) } == true }
     var does by rememberSaveable { mutableStateOf(TagDoes.SCREEN) }
     if (does == TagDoes.WAKE && !wakes) does = TagDoes.SCREEN
     var button by rememberSaveable { mutableStateOf<String?>(null) }
+    var place by rememberSaveable { mutableStateOf<Int?>(null) }
     var holding by remember { mutableStateOf<NfcTag?>(null) }
     var said by remember { mutableStateOf<TagWriter.Outcome?>(null) }
     val written = said == TagWriter.Outcome.WRITTEN
@@ -195,13 +197,16 @@ private fun NewTagDialog(adapter: NfcAdapter, on: Boolean, onDone: () -> Unit) {
                             Text(HostStore.shownName(context, to.address))
                         } else {
                             Choices(hosts, to, { HostStore.shownName(context, it.address) }) {
-                                host = it
+                                address = it.address
                                 button = null
                             }
                         }
                         Heading(stringResource(R.string.nfc_what))
                         Choices(TagDoes.entries.filter { it != TagDoes.WAKE || wakes }, does, { tagDoes(it, null) }) { does = it }
-                        if (does == TagDoes.BUTTON) Buttons(to, button) { button = it }
+                        if (does == TagDoes.BUTTON) Buttons(to, button, place) {
+                            button = it.label
+                            place = it.index
+                        }
                     }
                     written -> Text(stringResource(R.string.nfc_written), modifier = Modifier.announced())
                     else -> {
@@ -229,6 +234,7 @@ private fun NewTagDialog(adapter: NfcAdapter, on: Boolean, onDone: () -> Unit) {
                             pairedId = HostStore.pairedDesktopId(context, to.address),
                             does = does,
                             button = button.takeIf { does == TagDoes.BUTTON },
+                            place = place.takeIf { does == TagDoes.BUTTON },
                         )
                     },
                 ) { Text(stringResource(R.string.nfc_next)) }
@@ -278,28 +284,36 @@ private fun <T> Choices(all: List<T>, picked: T?, name: @Composable (T) -> Strin
     }
 }
 
-/** The deck's buttons, asked of the computer: one is picked by its label. */
+/** The deck's buttons, asked of the computer; the one picked is [picked], in its [place]. */
 @Composable
-private fun Buttons(host: HostStore.Host, picked: String?, onPick: (String) -> Unit) {
+private fun Buttons(host: HostStore.Host, picked: String?, place: Int?, onPick: (Deck.Button) -> Unit) {
     val context = LocalContext.current
-    var answer by remember(host) { mutableStateOf<Result<List<String>>?>(null) }
+    var answer by remember(host) { mutableStateOf<Result<List<Deck.Button>>?>(null) }
     LaunchedEffect(host) {
         answer = withContext(Dispatchers.IO) {
-            WidgetAsk.ask(context.applicationContext) { RustCore.listDeck(host.address, host.controlPort) }
-                .mapCatching { json -> Deck.parse(json).map { it.label }.distinct() }
+            WidgetAsk.ask(context.applicationContext) {
+                // Away from home, over the internet; a link to another computer stays.
+                if (RustCore.controlPeer() == null) linkFromAway(context, host.address, host.controlPort)
+                RustCore.listDeck(host.address, host.controlPort)
+            }.mapCatching(Deck::parse)
         }
     }
-    val labels = answer?.getOrNull()
+    val deck = answer?.getOrNull()
     Heading(stringResource(R.string.nfc_which_button))
     when {
         answer == null -> Text(stringResource(R.string.deck_loading))
-        labels == null -> Text(
+        deck == null -> Text(
             stringResource(R.string.deck_failed, context.plainErrorText(answer?.exceptionOrNull()?.message)),
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.announced(),
         )
-        labels.isEmpty() -> Text(stringResource(R.string.deck_none), modifier = Modifier.announced())
-        else -> Choices(labels, picked, { it }, onPick)
+        deck.isEmpty() -> Text(stringResource(R.string.deck_none), modifier = Modifier.announced())
+        else -> Choices(
+            deck,
+            deck.firstOrNull { it.label == picked && it.index == place },
+            { NfcTags.called(deck, it) },
+            onPick,
+        )
     }
 }
 

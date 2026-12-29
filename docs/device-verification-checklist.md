@@ -4354,3 +4354,4 @@ Built 2026-12-29. A tag written on the phone and touched with it: opens a comput
 - [ ] "Remove" beside a tag, then touched: "This tag is not set up on this phone", or nothing of Pocketdesk's once none is left. (where: owner)
 - [ ] A tag of Pocketdesk's held to the phone while the computer is still being picked: nothing happens. Set up again for something else, the list has it once, with its new work. (where: owner)
 - [ ] NFC off in Android: Settings says so, and opens Android's switch. (where: owner)
+- [ ] Away from home, on mobile data with the app closed, a tag that presses a deck button does so within half a minute. (where: owner)

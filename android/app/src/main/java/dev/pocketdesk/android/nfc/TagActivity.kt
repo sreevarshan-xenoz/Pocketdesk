@@ -16,7 +16,9 @@ import android.widget.Toast
 import androidx.core.content.IntentCompat
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
+import dev.pocketdesk.android.automation.AutomationRule
 import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.notify.PhoneLink
 import dev.pocketdesk.android.shortcuts.DeckWidgetPlan
 import dev.pocketdesk.android.shortcuts.ShortcutPlan
 import dev.pocketdesk.android.shortcuts.Shortcuts
@@ -25,6 +27,7 @@ import dev.pocketdesk.android.ui.Deck
 import dev.pocketdesk.android.ui.PowerAction
 import dev.pocketdesk.android.ui.PowerOutcome
 import dev.pocketdesk.android.ui.PowerReply
+import dev.pocketdesk.android.ui.linkFromAway
 import dev.pocketdesk.android.ui.plainErrorText
 import dev.pocketdesk.android.wake.Waker
 
@@ -90,9 +93,20 @@ class TagReceiver : BroadcastReceiver() {
         val tag = TagStore.tags(app).firstOrNull { it.id == intent.getStringExtra(EXTRA_ID) } ?: return
         val host = TagStore.host(app, tag) ?: return
         val name = HostStore.shownName(app, host.address)
+        // Away from home the computer is there over the internet only. The link is brought up as other
+        // apps' presses may (AutomationRule): it is taken from no computer, nor the background's.
+        val link = {
+            val own = PhoneLink.target(app)?.let { it.address to it.controlPort }
+            val to = host.address to host.controlPort
+            if (AutomationRule.link(RustCore.controlPeer(), to, own) == AutomationRule.Link.CONNECT) {
+                linkFromAway(app, host.address, host.controlPort)
+            }
+            ""
+        }
         val late = { say(app, name, app.getString(R.string.deck_widget_no_answer)) }
         WidgetAsk.bounded(this, "nfc-tag", onTimeout = late) {
             if (tag.does == TagDoes.WAKE) return@bounded toast(app, wake(app, host, name))
+            WidgetAsk.ask(app) { runCatching(link) }
             val label = if (tag.does == TagDoes.BUTTON) tag.button.orEmpty() else name
             say(app, label, runCatching { carryOut(app, host, tag) }.getOrElse { app.plainErrorText(it.message) })
         }
@@ -117,14 +131,14 @@ class TagReceiver : BroadcastReceiver() {
                 is PowerOutcome.Refused -> app.plainErrorText(said.why)
             }
         }
-        TagDoes.BUTTON -> press(app, host, tag.button.orEmpty())
+        TagDoes.BUTTON -> press(app, host, tag)
         TagDoes.SCREEN, TagDoes.WAKE -> ""
     }
 
-    private fun press(app: Context, host: HostStore.Host, label: String): String {
+    private fun press(app: Context, host: HostStore.Host, tag: NfcTag): String {
         val listed = WidgetAsk.ask(app) { RustCore.listDeck(host.address, host.controlPort) }.getOrThrow()
         // Its place in the deck may have changed since the tag was written.
-        val button = Deck.parse(listed).firstOrNull { it.label == label } ?: return app.getString(R.string.nfc_no_button)
+        val button = NfcTags.button(Deck.parse(listed), tag) ?: return app.getString(R.string.nfc_no_button)
         val answer = WidgetAsk.ask(app) { RustCore.pressDeck(host.address, host.controlPort, button.index, button.label) }
         val outcome = Deck.outcome(answer.getOrThrow())
         return when (DeckWidgetPlan.said(outcome)) {

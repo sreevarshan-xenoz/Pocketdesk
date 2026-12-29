@@ -51,7 +51,8 @@ object TagWriter {
                     it.maxSize < message.toByteArray().size -> Outcome.TOO_SMALL
                     else -> {
                         it.writeNdefMessage(message)
-                        Outcome.WRITTEN
+                        // Read from the tag again: Android may say nothing of one that was not written.
+                        if (idIn(listOfNotNull(it.ndefMessage)) == id) Outcome.WRITTEN else Outcome.LOST
                     }
                 }
             }

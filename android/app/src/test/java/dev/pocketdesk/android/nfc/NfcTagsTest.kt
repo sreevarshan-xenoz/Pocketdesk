@@ -1,5 +1,6 @@
 package dev.pocketdesk.android.nfc
 
+import dev.pocketdesk.android.ui.Deck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -23,7 +24,7 @@ class NfcTagsTest {
     @Test
     fun `the tags are kept as they are`() {
         val tags = listOf(
-            NfcTag(id, "192.0.2.4", "desk-id", TagDoes.BUTTON, "Say \"hi\""),
+            NfcTag(id, "192.0.2.4", "desk-id", TagDoes.BUTTON, "Say \"hi\"", 3),
             NfcTag(id.reversed(), "desk.local", null, TagDoes.SLEEP),
         )
         assertEquals(tags, NfcTags.read(NfcTags.write(tags)))
@@ -44,6 +45,20 @@ class NfcTagsTest {
         bad.forEach { assertTrue(it, NfcTags.read("[$it]").isEmpty()) }
         val good = """{"id":"$id","address":"a","does":"wake"}"""
         assertEquals(1, NfcTags.read("[${bad.joinToString()},$good,$good]").size)
+    }
+
+    @Test
+    fun `a tag presses its own button and no other`() {
+        val deck = listOf("Copy", "Mute", "Copy").mapIndexed { at, label -> Deck.Button(at, label, "keys") }
+        fun pressed(label: String, place: Int?) =
+            NfcTags.button(deck, NfcTag(id, "a", null, TagDoes.BUTTON, label, place))?.index
+        assertEquals(1, pressed("Mute", 1))
+        assertEquals("it moved", 1, pressed("Mute", 5))
+        assertEquals(2, pressed("Copy", 2))
+        assertNull("one of two, and not known which", pressed("Copy", 1))
+        assertNull(pressed("Copy", null))
+        assertNull(pressed("Gone", 0))
+        assertEquals(listOf("Copy (1)", "Mute", "Copy (3)"), deck.map { NfcTags.called(deck, it) })
     }
 
     @Test
