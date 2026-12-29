@@ -47,7 +47,7 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
     // Why the last change was not made.
     var failed by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    // One change after another, and only the newest of those that wait.
+    // One change after another, and only the newest of those that wait: each screen's last, by its number.
     val changes = remember { Mutex() }
     val wanted = remember { mutableMapOf<String, Int>() }
     LaunchedEffect(address, controlPort) {
@@ -56,12 +56,13 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
 
     val unsure = stringResource(R.string.brightness_unsure)
 
-    /** Set [screen] to [percent]; [done] hears whether it was, unless a newer change waits. */
+    /** Set [screen] to [percent]; [done] hears that it was, or that it was not and no newer change waits. */
     fun set(screen: ComputerScreen, percent: Int, done: (Boolean) -> Unit) {
-        wanted[screen.id] = percent
+        val turn = (wanted[screen.id] ?: 0) + 1
+        wanted[screen.id] = turn
         scope.launch {
             changes.withLock {
-                if (wanted[screen.id] != percent) return@withLock
+                if (wanted[screen.id] != turn) return@withLock
                 val answer = withContext(Dispatchers.IO) {
                     askBrightness(context, address, controlPort, screen.id, percent)
                 }
@@ -71,7 +72,10 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
                     BrightnessReply.Silent -> unsure
                     else -> context.whyNot(answer)
                 }
-                if (answer != BrightnessReply.Silent) done(answer is BrightnessReply.Set)
+                when {
+                    answer is BrightnessReply.Set -> done(true)
+                    answer != BrightnessReply.Silent && wanted[screen.id] == turn -> done(false)
+                }
             }
         }
     }
