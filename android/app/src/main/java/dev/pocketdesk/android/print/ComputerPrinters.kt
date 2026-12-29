@@ -55,7 +55,8 @@ object ComputerPrinters {
             ComputerPrinter(
                 id = id,
                 name = said.optString("name").trim().ifBlank { id },
-                colour = said.optBoolean("colour"),
+                // Null when it did not say: the print dialog has both then.
+                colour = said.optBoolean("colour", true),
                 bothSides = said.optBoolean("both_sides"),
                 papers = (0 until (papers?.length() ?: 0)).map { papers!!.optString(it) },
             )

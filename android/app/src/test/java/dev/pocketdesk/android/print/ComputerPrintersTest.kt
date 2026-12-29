@@ -12,11 +12,12 @@ class ComputerPrintersTest {
     fun `the printers are read, each once`() {
         val said = """{"ok":true,"printers":[
             {"id":"Office_HP","name":" Office HP ","default":true,"colour":true,"both_sides":true,"papers":["a4","letter"]},
-            {"id":"Office_HP","name":"again"}, {"name":"no id"}, {"id":"Plain","name":""}, 7]}"""
+            {"id":"Office_HP","name":"again"}, {"name":"no id"}, {"id":"Plain","name":"","colour":null}, {"id":"Grey","colour":false}, 7]}"""
         assertEquals(
             listOf(
                 ComputerPrinter("Office_HP", "Office HP", colour = true, bothSides = true, papers = listOf("a4", "letter")),
-                ComputerPrinter("Plain", "Plain", colour = false, bothSides = false, papers = emptyList()),
+                ComputerPrinter("Plain", "Plain", colour = true, bothSides = false, papers = emptyList()),
+                ComputerPrinter("Grey", "Grey", colour = false, bothSides = false, papers = emptyList()),
             ),
             ComputerPrinters.read(said),
         )

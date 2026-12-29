@@ -55,7 +55,7 @@ class ComputerPrintService : PrintService() {
     override fun onPrintJobQueued(job: PrintJob) {
         val info = job.info
         val parts = info.printerId?.localId?.let(ComputerPrinters::parts)
-        val host = parts?.let { (computer, _) -> ComputerPrinters.host(computer, HostStore.hosts(this)) { idOf(it) } }
+        val host = parts?.let { (computer, _) -> ComputerPrinters.host(computer, reachedFirst(computer)) { idOf(it) } }
         val document = job.document.data
         if (parts == null || host == null || document == null) {
             job.fail(getString(R.string.print_no_computer))
@@ -74,6 +74,9 @@ class ComputerPrintService : PrintService() {
             paper = info.attributes.mediaSize?.let(::paperOf),
         )
         val name = nameOf(job)
+        // Now, for a cancel may be the next call.
+        stopped -= name
+        sending += name
         job.start()
         scope.launch {
             val sent = withContext(Dispatchers.IO) { send(host, name, document, ask) }
@@ -91,6 +94,7 @@ class ComputerPrintService : PrintService() {
 
     override fun onRequestCancelPrintJob(job: PrintJob) {
         val name = nameOf(job)
+        if (name in sending) stopped += name
         job.cancel()
         // Again until it ended: it may not have come to the bridge yet.
         scope.launch(Dispatchers.IO) {
@@ -102,11 +106,11 @@ class ComputerPrintService : PrintService() {
     }
 
     private fun send(host: HostStore.Host, name: String, document: ParcelFileDescriptor, ask: PrintAsk): Result<Unit> {
-        sending += name
         val kept = File(folder(), name)
         return try {
             keep(document, kept)
             RustCore.start(applicationContext)
+            if (name in stopped) throw IOException("cancelled")
             val file = ParcelFileDescriptor.open(kept, ParcelFileDescriptor.MODE_READ_ONLY)
             RustCore.print(host.address, host.controlPort, file, name, ask.json())
         } catch (e: Throwable) {
@@ -114,6 +118,7 @@ class ComputerPrintService : PrintService() {
         } finally {
             kept.delete()
             sending -= name
+            stopped -= name
         }
     }
 
@@ -134,6 +139,10 @@ class ComputerPrintService : PrintService() {
         }
     }
 
+    /** The saved computers, the one [computer] last answered at first. */
+    private fun reachedFirst(computer: String) =
+        HostStore.hosts(this).sortedBy { it.address != answered[computer] }
+
     private fun folder() = File(cacheDir, "print").apply { mkdirs() }
 
     private fun nameOf(job: PrintJob) = "${job.id.hashCode().toUInt()}.pdf"
@@ -150,7 +159,10 @@ class ComputerPrintService : PrintService() {
             look?.cancel()
         }
 
-        override fun onValidatePrinters(printerIds: MutableList<PrinterId>) = lookNow()
+        // Android asks right after the start, about those it remembers: that look finds them.
+        override fun onValidatePrinters(printerIds: MutableList<PrinterId>) {
+            if (look?.isActive != true) lookNow()
+        }
 
         override fun onStartPrinterStateTracking(printerId: PrinterId) {
             // One Android remembers, picked before the look came to it.
@@ -168,6 +180,7 @@ class ComputerPrintService : PrintService() {
             look?.cancel()
             look = scope.launch {
                 val app = applicationContext
+                val told = mutableSetOf<String>()
                 for (host in HostStore.hosts(app)) {
                     launch {
                         val answer = withContext(Dispatchers.IO) {
@@ -178,14 +191,20 @@ class ComputerPrintService : PrintService() {
                         }
                         val found = answer.getOrNull()?.let(ComputerPrinters::read)
                         if (found == null) Log.i(TAG, "A computer told of no printers", answer.exceptionOrNull())
-                        if (!isDestroyed) show(host, found.orEmpty())
+                        val computer = ComputerPrinters.name(host, ::idOf)
+                        if (found != null) {
+                            told += computer
+                            answered[computer] = host.address
+                        }
+                        // Silent at one address and heard at another: it is there.
+                        val there = found == null && computer in told
+                        if (!isDestroyed && !there) show(host, computer, found.orEmpty())
                     }
                 }
             }
         }
 
-        private fun show(host: HostStore.Host, found: List<ComputerPrinter>) {
-            val computer = ComputerPrinters.name(host, ::idOf)
+        private fun show(host: HostStore.Host, computer: String, found: List<ComputerPrinter>) {
             val now = found.map { printer(computer, HostStore.shownName(applicationContext, host.address), it) }
             val ids = now.map { it.id }.toSet()
             val gone = printers.map { it.id }.filter { it !in ids && ComputerPrinters.parts(it.localId)?.first == computer }
@@ -221,6 +240,12 @@ class ComputerPrintService : PrintService() {
 
         /** The documents on their way. */
         private val sending: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Those of them that were cancelled. */
+        private val stopped: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** The address each computer last answered at: one may be saved under several. */
+        private val answered = ConcurrentHashMap<String, String>()
 
         private val PAPERS: Map<String, MediaSize> by lazy {
             mapOf(
