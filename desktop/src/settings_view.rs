@@ -267,6 +267,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ("link_rules", "Links by site", Section::Phones),
     ("share_state", "This computer's state", Section::Phones),
     ("end_programs", "End programs from phones", Section::Phones),
+    (
+        "phone_brightness",
+        "Screen brightness from phones",
+        Section::Phones,
+    ),
     ("phone_battery_alerts", "Phones' batteries", Section::Phones),
     (
         "charged_alert",
@@ -934,6 +939,7 @@ pub fn applies_live(key: &str) -> bool {
             | "phone_command"
             | "share_state"
             | "end_programs"
+            | "phone_brightness"
             | "home_assistant"
             | "mqtt_broker"
             | "mqtt_user"
@@ -2253,6 +2259,13 @@ impl SettingsForm {
                         ui,
                         &mut e.end_programs,
                         "phones that may lock and sleep it see the programs that use the most here, and can end one",
+                    );
+                });
+                row(ui, "phone_brightness", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.phone_brightness,
+                        "phones that may lock and sleep it can make its screens brighter or darker",
                     );
                 });
                 row(ui, "phone_battery_alerts", |ui| {

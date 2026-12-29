@@ -329,6 +329,10 @@ pub struct Config {
     /// this computer, and end the one it picks.
     #[serde(default)]
     pub end_programs: bool,
+    /// Tell a phone with Power how bright this computer's screens are, and
+    /// change one.
+    #[serde(default = "default_true")]
+    pub phone_brightness: bool,
     /// Let a phone with Input add a screen of its own shape (T10j; Sway and Hyprland).
     #[serde(default = "default_true")]
     pub virtual_screens: bool,
@@ -996,6 +1000,7 @@ impl Default for Config {
             link_rules: Vec::new(),
             share_state: true,
             end_programs: false,
+            phone_brightness: true,
             virtual_screens: true,
             lend_windows: true,
             borrowed_window_follows_size: true,
@@ -1312,6 +1317,7 @@ impl Config {
         "link_rules",
         "share_state",
         "end_programs",
+        "phone_brightness",
         "virtual_screens",
         "lend_windows",
         "borrowed_window_follows_size",

@@ -361,6 +361,9 @@ video_quality = "balanced"
 # Let a phone with the Power permission see which of my programs use the most of
 # this computer (under "How it is doing"), and end one that is stuck.
 # end_programs = false
+# Let a phone with the Power permission change how bright this computer's
+# screens are (under "Power").
+# phone_brightness = true
 # Let a phone with Input add a screen of its own shape (Sway and Hyprland).
 # virtual_screens = true
 # Let my other computers (paired both ways, with the Input permission) borrow

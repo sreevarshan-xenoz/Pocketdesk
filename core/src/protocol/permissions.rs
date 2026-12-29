@@ -196,6 +196,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | "kdeconnect.pocketdesk.privacy"
         // Which programs run here, and ending one.
         | "kdeconnect.pocketdesk.programs"
+        // How bright its screens are.
+        | "kdeconnect.pocketdesk.brightness"
         | "kdeconnect.pocketdesk.wol" => Capability::Power,
         "kdeconnect.pocketdesk.exec" | crate::protocol::terminal::TERMINAL => Capability::Exec,
         "kdeconnect.pocketdesk.tasks" | "kdeconnect.pocketdesk.task_run" => Capability::Tasks,
@@ -636,6 +638,7 @@ mod tests {
             ("kdeconnect.pocketdesk.power_later", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.privacy", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.programs", Some(Capability::Power)),
+            ("kdeconnect.pocketdesk.brightness", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),
             ("kdeconnect.pocketdesk.terminal", Some(Capability::Exec)),
