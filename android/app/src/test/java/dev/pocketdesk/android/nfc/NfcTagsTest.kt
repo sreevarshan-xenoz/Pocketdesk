@@ -14,9 +14,10 @@ class NfcTagsTest {
     fun `a tag's number is random and read back from its record`() {
         val one = NfcTags.newId()
         assertNotEquals(one, NfcTags.newId())
-        assertEquals(one, NfcTags.idOf(one.toByteArray()))
-        val others = listOf("", "0", id.uppercase(), id + "0", id.dropLast(1) + "g", "é".repeat(16))
-        others.forEach { assertNull(it, NfcTags.idOf(it.toByteArray())) }
+        assertEquals(one, NfcTags.idOf(NfcTags.payload(one)))
+        assertEquals(id, NfcTags.idOf(NfcTags.payload(id)))
+        assertEquals(16, NfcTags.payload(id).size)
+        listOf(0, 15, 17, 32).forEach { assertNull(NfcTags.idOf(ByteArray(it))) }
     }
 
     @Test

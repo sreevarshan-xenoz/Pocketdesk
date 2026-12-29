@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1647 open items.
+1648 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 276 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 277 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1040,12 +1040,13 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 **321. NFC tags**
 
-- Settings → Automation → "Set up a tag": a new sticker held to the phone is ready in about a second, and does nothing while it still lies there. (where: owner)
+- Settings → Automation → "Set up an NFC tag": a new sticker held to the phone is ready in about a second, and does nothing while it still lies there; taken away and touched, with "The tag is ready" still open, it does its work. (where: owner)
 - Touched with the phone unlocked and Pocketdesk closed, one tag of each kind: the screen opens; the computer wakes; it sleeps; the button is pressed, and a short message says so. (where: owner)
 - The tag left against the phone for ten seconds: it does its work once. (where: owner)
 - The phone locked: nothing happens. (where: owner)
 - A tag that already had something on it (a web address) is set up as well, and opens Pocketdesk's action only. A bank card held to the phone while setting up: it says that it cannot be written, and the card still works. (where: owner)
-- "Remove" beside a tag, then touched: "This tag is not set up on this phone", or nothing at all once none is left. (where: owner)
+- "Remove" beside a tag, then touched: "This tag is not set up on this phone", or nothing of Pocketdesk's once none is left. (where: owner)
+- A tag of Pocketdesk's held to the phone while the computer is still being picked: nothing happens. Set up again for something else, the list has it once, with its new work. (where: owner)
 - NFC off in Android: Settings says so, and opens Android's switch. (where: owner)
 
 ## A phone with a SIM

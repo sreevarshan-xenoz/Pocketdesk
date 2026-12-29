@@ -19,12 +19,24 @@ object TagWriter {
         /** Not one that takes such a message: a bank card, a ticket. */
         WRONG_KIND,
 
-        /** Taken away too soon. */
+        /** Taken away too soon, most likely. */
         LOST,
     }
 
     fun message(id: String) =
-        NdefMessage(NdefRecord.createExternal(NfcTags.DOMAIN, NfcTags.TYPE, id.toByteArray(Charsets.US_ASCII)))
+        NdefMessage(NdefRecord.createExternal(NfcTags.DOMAIN, NfcTags.TYPE, NfcTags.payload(id)))
+
+    /** Pocketdesk's number in a tag's [messages], if one is there. */
+    fun idIn(messages: List<NdefMessage>): String? {
+        val type = "${NfcTags.DOMAIN}:${NfcTags.TYPE}"
+        return messages.flatMap { it.records.toList() }
+            .firstOrNull { it.tnf == NdefRecord.TNF_EXTERNAL_TYPE && String(it.type, Charsets.US_ASCII) == type }
+            ?.let { NfcTags.idOf(it.payload) }
+    }
+
+    /** The number [tag] had as it came to the phone. */
+    fun idOn(tag: Tag): String? =
+        runCatching { Ndef.get(tag)?.cachedNdefMessage }.getOrNull()?.let { idIn(listOf(it)) }
 
     /** Write [id] on [tag]. Blocks while the tag is asked: call it off the main thread. */
     fun write(tag: Tag, id: String): Outcome = try {

@@ -6,15 +6,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.nfc.NdefMessage
-import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.IntentCompat
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
@@ -31,8 +30,8 @@ import dev.pocketdesk.android.wake.Waker
 
 /**
  * The phone touched one of Pocketdesk's tags: Android starts this, which shows nothing itself, and
- * it does what the phone keeps for that tag. Exported, for Android's sake; an app that starts it
- * would have to know a tag's number.
+ * it does what the phone keeps for that tag. Exported, for Android's sake: an app in front
+ * that has read a tag's number can do what that tag does, as whoever holds the tag can.
  */
 class TagActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +55,7 @@ class TagActivity : Activity() {
         if (NfcTags.sameTouch(last, id, now)) return
         last = id to now
         val host = TagStore.host(this, tag)
+        host?.let { TagStore.follow(this, tag, it.address) }
         when {
             host == null -> Toast.makeText(this, R.string.shortcut_not_saved, Toast.LENGTH_LONG).show()
             tag.does == TagDoes.SCREEN ->
@@ -70,16 +70,9 @@ class TagActivity : Activity() {
 
     private fun idIn(intent: Intent): String? {
         if (intent.action != NfcAdapter.ACTION_NDEF_DISCOVERED) return null
-        val messages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.toList()
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES)?.filterIsInstance<NdefMessage>()
-        }
-        val type = "${NfcTags.DOMAIN}:${NfcTags.TYPE}"
-        return messages.orEmpty().flatMap { it.records.toList() }
-            .firstOrNull { it.tnf == NdefRecord.TNF_EXTERNAL_TYPE && String(it.type, Charsets.US_ASCII) == type }
-            ?.let { NfcTags.idOf(it.payload) }
+        val messages =
+            IntentCompat.getParcelableArrayExtra(intent, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)
+        return TagWriter.idIn(messages.orEmpty().filterIsInstance<NdefMessage>())
     }
 
     private companion object {
@@ -99,17 +92,21 @@ class TagReceiver : BroadcastReceiver() {
         val name = HostStore.shownName(app, host.address)
         val late = { say(app, name, app.getString(R.string.deck_widget_no_answer)) }
         WidgetAsk.bounded(this, "nfc-tag", onTimeout = late) {
+            if (tag.does == TagDoes.WAKE) return@bounded toast(app, wake(app, host, name))
             val label = if (tag.does == TagDoes.BUTTON) tag.button.orEmpty() else name
             say(app, label, runCatching { carryOut(app, host, tag) }.getOrElse { app.plainErrorText(it.message) })
         }
     }
 
+    private fun wake(app: Context, host: HostStore.Host, name: String): String {
+        if (!Waker.canWake(Waker.planFor(app, host.address))) return app.getString(R.string.shortcut_no_wake, name)
+        val sent = WidgetAsk.ask(app) { Waker.wake(app, host.address).map { "" } }
+        val why = sent.exceptionOrNull() ?: return app.getString(R.string.wake_sent, name)
+        return app.getString(R.string.deck_widget_said, name, app.plainErrorText(why.message))
+    }
+
     /** Do it; how it went, in words. */
     private fun carryOut(app: Context, host: HostStore.Host, tag: NfcTag): String = when (tag.does) {
-        TagDoes.WAKE -> {
-            WidgetAsk.ask(app) { Waker.wake(app, host.address).map { "" } }.getOrThrow()
-            app.getString(R.string.nfc_waking)
-        }
         TagDoes.SLEEP -> {
             val asked = WidgetAsk.ask(app) {
                 RustCore.sendPowerCommand(host.address, host.controlPort, PowerAction.SLEEP.wire)
@@ -121,7 +118,7 @@ class TagReceiver : BroadcastReceiver() {
             }
         }
         TagDoes.BUTTON -> press(app, host, tag.button.orEmpty())
-        TagDoes.SCREEN -> ""
+        TagDoes.SCREEN, TagDoes.WAKE -> ""
     }
 
     private fun press(app: Context, host: HostStore.Host, label: String): String {
@@ -137,10 +134,11 @@ class TagReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun say(app: Context, what: String, words: String) {
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(app, app.getString(R.string.deck_widget_said, what, words), Toast.LENGTH_LONG).show()
-        }
+    private fun say(app: Context, what: String, words: String) =
+        toast(app, app.getString(R.string.deck_widget_said, what, words))
+
+    private fun toast(app: Context, words: String) {
+        Handler(Looper.getMainLooper()).post { Toast.makeText(app, words, Toast.LENGTH_LONG).show() }
     }
 
     companion object {

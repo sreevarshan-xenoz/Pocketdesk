@@ -44,9 +44,12 @@ object NfcTags {
 
     fun newId(): String = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
+    /** [id] as it is on the tag: sixteen bytes, for the smallest stickers have room for little more. */
+    fun payload(id: String): ByteArray = id.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
     /** The id in a record's [payload], or null when it is none. */
     fun idOf(payload: ByteArray): String? =
-        payload.takeIf { it.size == 32 }?.toString(Charsets.US_ASCII)?.takeIf(ID::matches)
+        payload.takeIf { it.size == 16 }?.joinToString("") { "%02x".format(it) }
 
     /** The tags kept as [json]; those that do not read are left out. */
     fun read(json: String?): List<NfcTag> {

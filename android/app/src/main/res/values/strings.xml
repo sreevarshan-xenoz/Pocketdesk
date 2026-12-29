@@ -1500,9 +1500,11 @@
     <string name="kept_remove_named">Stop keeping %1$s</string>
     <string name="nfc_title">NFC tags</string>
     <string name="nfc_summary">Touch a tag with the phone, unlocked, and it opens a computer\'s screen, wakes it, puts it to sleep or presses a button of its deck. The tag holds only a number: what it does is kept on this phone, and another phone does nothing with it.</string>
-    <string name="nfc_add">Set up a tag</string>
+    <string name="nfc_add">Set up an NFC tag</string>
     <string name="nfc_off">NFC is off</string>
     <string name="nfc_off_summary">Turn it on in Android\'s settings to use tags</string>
+    <string name="nfc_not_allowed">Android does not give tags to Pocketdesk</string>
+    <string name="nfc_not_allowed_summary">Tags do nothing until you allow it in Android\'s NFC settings</string>
     <string name="nfc_remove_named">Remove the tag: %1$s, %2$s</string>
     <string name="nfc_which">Computer</string>
     <string name="nfc_what">What the tag does</string>
@@ -1515,13 +1517,12 @@
     <string name="nfc_next">Next</string>
     <string name="nfc_hold">Hold the tag to the back of the phone until this says it is ready. What was on the tag is replaced.</string>
     <string name="nfc_written">The tag is ready. Take it away, then touch it with the phone to try it.</string>
-    <string name="nfc_lost">The tag was taken away too soon. Hold it still and try again.</string>
+    <string name="nfc_lost">The tag was not written. Hold it still against the phone, and try again.</string>
     <string name="nfc_read_only">This tag cannot be written: it is locked. Try another.</string>
     <string name="nfc_too_small">This tag has too little room. Try another.</string>
     <string name="nfc_wrong_kind">This one cannot be written. An NFC sticker, such as an NTAG213, can.</string>
     <string name="nfc_no_computer">Save a computer on the home screen first.</string>
     <string name="nfc_not_ours">This tag is not set up on this phone.</string>
-    <string name="nfc_waking">Sent the wake</string>
     <string name="nfc_sleeping">Going to sleep</string>
     <string name="nfc_no_button">Its deck has no such button any more</string>
     <string name="kept_status_never">Not run yet</string>

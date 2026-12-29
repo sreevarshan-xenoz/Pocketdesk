@@ -20,6 +20,13 @@ object TagStore {
 
     fun remove(ctx: Context, id: String) = save(ctx, tags(ctx).filterNot { it.id == id })
 
+    /** [tag] was written at [address] before the phone and the computer were paired: it follows the computer now. */
+    fun follow(ctx: Context, tag: NfcTag, address: String) {
+        if (tag.pairedId != null) return
+        val paired = HostStore.pairedDesktopId(ctx, address) ?: return
+        save(ctx, tags(ctx).map { if (it.id == tag.id) it.copy(pairedId = paired) else it })
+    }
+
     /** The saved computer [tag] is for, or null when it was removed. */
     fun host(ctx: Context, tag: NfcTag): HostStore.Host? =
         ShortcutPlan.savedHost(tag.address, HostStore.hosts(ctx), tag.pairedId) { HostStore.pairedDesktopId(ctx, it) }

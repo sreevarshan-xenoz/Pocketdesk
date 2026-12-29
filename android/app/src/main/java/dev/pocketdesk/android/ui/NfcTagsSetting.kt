@@ -1,7 +1,11 @@
 package dev.pocketdesk.android.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.nfc.NfcAdapter
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,8 +40,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.bridge.RustCore
@@ -45,6 +53,8 @@ import dev.pocketdesk.android.nfc.TagDoes
 import dev.pocketdesk.android.nfc.TagStore
 import dev.pocketdesk.android.nfc.TagWriter
 import dev.pocketdesk.android.shortcuts.WidgetAsk
+import dev.pocketdesk.android.wake.Waker
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -57,10 +67,10 @@ fun NfcTagsSetting() {
     val context = LocalContext.current
     val adapter = remember { NfcAdapter.getDefaultAdapter(context) } ?: return
     var version by remember { mutableIntStateOf(0) }
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val resumes = rememberResumes()
     val tags = (version + resumes).let { TagStore.tags(context) }
-    val on = resumes.let { adapter.isEnabled }
+    val on = rememberNfcOn(adapter)
 
     val title = stringResource(R.string.nfc_title)
     val summary = stringResource(R.string.nfc_summary)
@@ -87,6 +97,11 @@ fun NfcTagsSetting() {
         }
     }
     if (on) {
+        if (tags.isNotEmpty() && resumes.let { notAllowed(adapter) }) {
+            SettingLink(stringResource(R.string.nfc_not_allowed), stringResource(R.string.nfc_not_allowed_summary), true) {
+                runCatching { context.startActivity(Intent(NfcAdapter.ACTION_CHANGE_TAG_INTENT_PREFERENCE)) }
+            }
+        }
         SettingLink(stringResource(R.string.nfc_add), null) { adding = true }
     } else {
         SettingLink(stringResource(R.string.nfc_off), stringResource(R.string.nfc_off_summary)) {
@@ -94,11 +109,36 @@ fun NfcTagsSetting() {
         }
     }
     if (adding) {
-        NewTagDialog(adapter) {
+        NewTagDialog(adapter, on) {
             adding = false
             version++
         }
     }
+}
+
+/** Whether Android's NFC settings keep tags from Pocketdesk (Android 15). */
+@Suppress("NewApi") // asked for first
+private fun notAllowed(adapter: NfcAdapter): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+        runCatching { adapter.isTagIntentAppPreferenceSupported && !adapter.isTagIntentAllowed }.getOrDefault(false)
+
+/** Whether NFC is on, also as it is switched in the shade over the app. */
+@Composable
+private fun rememberNfcOn(adapter: NfcAdapter): Boolean {
+    val context = LocalContext.current
+    val resumes = rememberResumes()
+    var on by remember(resumes) { mutableStateOf(adapter.isEnabled) }
+    DisposableEffect(adapter, resumes) {
+        val changed = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                on = adapter.isEnabled
+            }
+        }
+        val what = IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
+        ContextCompat.registerReceiver(context, changed, what, ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { context.unregisterReceiver(changed) }
+    }
+    return on
 }
 
 @Composable
@@ -111,23 +151,28 @@ private fun tagDoes(does: TagDoes, button: String?): String = when (does) {
 
 /** Which computer and what the tag does, then the tag held to the phone. */
 @Composable
-private fun NewTagDialog(adapter: NfcAdapter, onDone: () -> Unit) {
+private fun NewTagDialog(adapter: NfcAdapter, on: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val hosts = remember { HostStore.hosts(context) }
     var host by remember { mutableStateOf(HostStore.lastHost(context) ?: hosts.firstOrNull()) }
-    var does by remember { mutableStateOf(TagDoes.SCREEN) }
-    var button by remember { mutableStateOf<String?>(null) }
+    // What the phone does not know how to wake is not offered it.
+    val wakes = remember(host) { host?.let { Waker.canWake(Waker.planFor(context, it.address)) } == true }
+    var does by rememberSaveable { mutableStateOf(TagDoes.SCREEN) }
+    if (does == TagDoes.WAKE && !wakes) does = TagDoes.SCREEN
+    var button by rememberSaveable { mutableStateOf<String?>(null) }
     var holding by remember { mutableStateOf<NfcTag?>(null) }
     var said by remember { mutableStateOf<TagWriter.Outcome?>(null) }
     val written = said == TagWriter.Outcome.WRITTEN
 
-    holding?.let { tag ->
-        WriteTag(adapter, tag.id) { outcome ->
-            // One written stays so, whatever else is touched after it.
-            if (said != TagWriter.Outcome.WRITTEN) {
-                if (outcome == TagWriter.Outcome.WRITTEN) TagStore.add(context, tag)
-                said = outcome
+    // Not once it is written: it is tried then, with this still open.
+    if (!written) {
+        WriteTag(adapter, holding?.id) { outcome, was ->
+            if (outcome == TagWriter.Outcome.WRITTEN) {
+                // One used again does its new work only.
+                was?.let { TagStore.remove(context, it) }
+                holding?.let { TagStore.add(context, it) }
             }
+            said = outcome
         }
     }
 
@@ -139,21 +184,28 @@ private fun NewTagDialog(adapter: NfcAdapter, onDone: () -> Unit) {
                 val to = host
                 when {
                     to == null -> Text(stringResource(R.string.nfc_no_computer))
+                    !on -> Text(
+                        stringResource(R.string.nfc_off),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.announced(),
+                    )
                     holding == null -> {
-                        if (hosts.size > 1) {
-                            Heading(stringResource(R.string.nfc_which))
+                        Heading(stringResource(R.string.nfc_which))
+                        if (hosts.size == 1) {
+                            Text(HostStore.shownName(context, to.address))
+                        } else {
                             Choices(hosts, to, { HostStore.shownName(context, it.address) }) {
                                 host = it
                                 button = null
                             }
                         }
                         Heading(stringResource(R.string.nfc_what))
-                        Choices(TagDoes.entries, does, { tagDoes(it, null) }) { does = it }
+                        Choices(TagDoes.entries.filter { it != TagDoes.WAKE || wakes }, does, { tagDoes(it, null) }) { does = it }
                         if (does == TagDoes.BUTTON) Buttons(to, button) { button = it }
                     }
                     written -> Text(stringResource(R.string.nfc_written), modifier = Modifier.announced())
                     else -> {
-                        Text(stringResource(R.string.nfc_hold))
+                        Text(stringResource(R.string.nfc_hold), modifier = Modifier.announced())
                         said?.let {
                             Text(
                                 stringResource(whyNot(it)),
@@ -204,7 +256,7 @@ private fun Heading(text: String) = Text(
     text,
     style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(top = 8.dp),
+    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
 )
 
 @Composable
@@ -252,28 +304,38 @@ private fun Buttons(host: HostStore.Host, picked: String?, onPick: (String) -> U
 }
 
 /**
- * While shown, a tag held to the phone gets [id], and is given to no app: neither what was on it
- * nor what it now does starts as it is written.
+ * While shown, a tag held to the phone is given to no app: neither what was on it nor what it now
+ * does starts. With an [id], it gets that; [onOutcome] hears null as it begins, then how it went
+ * and the number of Pocketdesk's that was on it before.
  */
 @Composable
-private fun WriteTag(adapter: NfcAdapter, id: String, onOutcome: (TagWriter.Outcome) -> Unit) {
+private fun WriteTag(adapter: NfcAdapter, id: String?, onOutcome: (TagWriter.Outcome?, String?) -> Unit) {
     val activity = LocalActivity.current ?: return
+    val hear by rememberUpdatedState(onOutcome)
     // Reading is Android's only while the app is in front: again each time it comes back.
     val resumes = rememberResumes()
     DisposableEffect(adapter, id, resumes) {
         val kinds = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or
             NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V
+        // Only the first gets the number, should another come at once.
+        val done = AtomicBoolean()
         runCatching {
             adapter.enableReaderMode(activity, { tag ->
-                val outcome = TagWriter.write(tag, id)
-                // Left on the phone's back, it would do its work at once.
-                if (outcome == TagWriter.Outcome.WRITTEN) adapter.ignore(tag, IGNORED_MS, null, null)
-                activity.runOnUiThread { onOutcome(outcome) }
+                if (id != null && !done.get()) {
+                    // The same words again are said again.
+                    activity.runOnUiThread { hear(null, null) }
+                    val was = TagWriter.idOn(tag)
+                    val outcome = TagWriter.write(tag, id)
+                    if (outcome == TagWriter.Outcome.WRITTEN) done.set(true)
+                    activity.runOnUiThread { hear(outcome, was) }
+                }
+                // Left on the phone's back, it would do its work as this closes.
+                runCatching { adapter.ignore(tag, IGNORED_MS, null, null) }
             }, kinds, null)
         }
         onDispose { runCatching { adapter.disableReaderMode(activity) } }
     }
 }
 
-/** How long a tag just written must be away before it counts as touched. */
+/** How long a tag must be away from the phone before it counts as touched. */
 private const val IGNORED_MS = 1_000
