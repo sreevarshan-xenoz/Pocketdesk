@@ -4351,17 +4351,17 @@ pub async fn receive_audio(timeout_ms: u64) -> Vec<(u64, Vec<u8>)> {
         return packets;
     };
     if let Ok(Some(packet)) = tokio::time::timeout_at(deadline, rx.recv()).await {
+        crate::record::sound(packet.sequence, &packet.data, packet.timestamp);
         packets.push((packet.sequence, packet.data));
         while packets.len() < MAX_AUDIO_PACKETS_PER_RECEIVE {
             match rx.try_recv() {
-                Ok(packet) => packets.push((packet.sequence, packet.data)),
+                Ok(packet) => {
+                    crate::record::sound(packet.sequence, &packet.data, packet.timestamp);
+                    packets.push((packet.sequence, packet.data));
+                }
                 Err(_) => break,
             }
         }
-    }
-    let now = std::time::Instant::now();
-    for (sequence, data) in &packets {
-        crate::record::sound(*sequence, data, now);
     }
     packets
 }

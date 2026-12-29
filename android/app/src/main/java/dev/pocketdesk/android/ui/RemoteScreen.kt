@@ -1404,9 +1404,7 @@ fun RemoteScreen(
                                 details = dev.pocketdesk.android.Prefs.connectionDetails(context),
                                 live = status is StreamStatus.Up,
                             )
-                            recording.ms?.let {
-                                RecordingMark(it, { recording.turn(false) }, Modifier.padding(top = 6.dp))
-                            }
+                            if (recording.on) RecordingMark(recording, Modifier.padding(top = 6.dp))
                             // A live WAN link keeps a small badge reporting *how* it
                             // is connected (R4 A1) — punched-direct vs relayed, since
                             // relayed is a normal first-class state iroh keeps trying
@@ -1674,6 +1672,11 @@ fun RemoteScreen(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 voice = voice,
             )
+        }
+
+        // Always to be seen, also where the controls are not (RecordingMark).
+        if (recording.on && (!chromeVisible || tv || inPictureInPicture)) {
+            RecordingDot(Modifier.windowInsetsPadding(WindowInsets.systemBars).padding(8.dp))
         }
 
         if (tv && !inPictureInPicture && status is StreamStatus.Up) {
@@ -1996,7 +1999,7 @@ fun RemoteScreen(
                 (context.findActivity() as? dev.pocketdesk.android.MainActivity)
                     ?.enterSessionPictureInPicture(videoSize.width, videoSize.height)
             },
-            recording = recording.ms != null,
+            recording = recording.on,
             onSetRecording = { on ->
                 showQuick = false
                 recording.turn(on)

@@ -1569,6 +1569,9 @@
     <string name="slides_not_reached">El programa de las diapositivas está abierto pero no responde. Puede que tenga un diálogo abierto, o que se instalara como Flatpak o Snap, a los que no se puede preguntar.</string>
     <string name="row_record">Grabar la sesión</string>
     <string name="record_stop">Grabando. Detener</string>
+    <string name="record_on">Grabando</string>
+    <string name="record_slow">El almacenamiento del teléfono es demasiado lento.</string>
+    <string name="record_no_file">El teléfono no pudo crear el archivo.</string>
     <string name="record_open">Abrir</string>
     <string name="record_saved_app">Guardado en Movies, en la carpeta propia de la aplicación.</string>
     <string name="record_full">La grabación terminó: el teléfono está casi lleno.</string>

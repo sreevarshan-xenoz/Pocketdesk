@@ -1579,6 +1579,9 @@
     <string name="slides_not_reached">The program with the slides is open there but does not answer. A dialog may be open in it, or it was installed as a Flatpak or Snap, which cannot be asked.</string>
     <string name="row_record">Record the session</string>
     <string name="record_stop">Recording. Stop</string>
+    <string name="record_on">Recording</string>
+    <string name="record_slow">The phone\'s storage is too slow.</string>
+    <string name="record_no_file">The phone could not make the file.</string>
     <string name="record_open">Open</string>
     <string name="record_saved_app">Saved in Movies in the app\'s own folder.</string>
     <string name="record_full">The recording ended: the phone is nearly full.</string>

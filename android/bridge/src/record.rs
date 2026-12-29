@@ -15,6 +15,13 @@ use pocketdesk_core::streaming::recording::{Piece, Recording};
 /// The most on its way to the storage: past it, that is too slow.
 const MOST_WAITING: usize = 48 << 20;
 
+/// How often a recording asks for a picture that stands on its own: a player
+/// can only start at one, and the computer may send them half a minute apart.
+const KEYFRAMES: Duration = Duration::from_secs(10);
+
+/// What [`State::error`] says when the storage does not keep up.
+const SLOW: &str = "slow";
+
 /// How often the time and size told are brought up to date.
 const TELL: Duration = Duration::from_millis(250);
 
@@ -36,13 +43,15 @@ pub struct State {
     pub ms: u64,
     /// The bytes in the file being written.
     pub bytes: u64,
-    /// Why it ended by itself.
+    /// Why it ended by itself: `slow`, or what the storage said.
     pub error: Option<String>,
 }
 
 struct Active {
     words: Sender<Word>,
     waiting: Arc<AtomicUsize>,
+    /// Too much waited, and nothing more is taken.
+    slow: Arc<AtomicBool>,
     state: Arc<Mutex<State>>,
     thread: JoinHandle<()>,
 }
@@ -71,15 +80,16 @@ pub fn start(sound: bool) {
     }
     let (words, heard) = channel();
     let waiting = Arc::new(AtomicUsize::new(0));
+    let slow = Arc::new(AtomicBool::new(false));
     let state = Arc::new(Mutex::new(State {
         on: true,
         ..State::default()
     }));
-    let (left, told) = (waiting.clone(), state.clone());
+    let (left, full, told) = (waiting.clone(), slow.clone(), state.clone());
     let thread = std::thread::Builder::new()
         .name("recording".into())
         .spawn(move || {
-            let ended = write(&heard, &left, &told);
+            let ended = write(&heard, &left, &full, &told);
             let mut told = lock(&told);
             told.on = false;
             told.wants = false;
@@ -89,6 +99,7 @@ pub fn start(sound: bool) {
         *active = Some(Active {
             words,
             waiting,
+            slow,
             state,
             thread,
         });
@@ -97,7 +108,12 @@ pub fn start(sound: bool) {
     }
 }
 
-fn write(heard: &Receiver<Word>, waiting: &AtomicUsize, told: &Mutex<State>) -> Result<(), String> {
+fn write(
+    heard: &Receiver<Word>,
+    waiting: &AtomicUsize,
+    slow: &AtomicBool,
+    told: &Mutex<State>,
+) -> Result<(), String> {
     let mut all = Recording::<File>::default();
     let ended = loop {
         let word = match heard.recv_timeout(TELL) {
@@ -116,8 +132,8 @@ fn write(heard: &Receiver<Word>, waiting: &AtomicUsize, told: &Mutex<State>) -> 
             None => Ok(()),
         };
         let went = went.and_then(|()| {
-            let slow = waiting.load(Ordering::Relaxed) > MOST_WAITING;
-            let why = || std::io::Error::other("the phone's storage is too slow");
+            let slow = slow.load(Ordering::Relaxed);
+            let why = || std::io::Error::other(SLOW);
             (!slow).then_some(()).ok_or_else(why)
         });
         if let Err(why) = went {
@@ -146,7 +162,12 @@ fn hand(piece: impl FnOnce() -> Piece) {
     if let Some(active) = &*lock(&ACTIVE) {
         let piece = piece();
         let size = piece.size();
-        active.waiting.fetch_add(size, Ordering::Relaxed);
+        if active.waiting.fetch_add(size, Ordering::Relaxed) + size > MOST_WAITING {
+            // The writer hears of it once the storage lets it go on.
+            active.slow.store(true, Ordering::Relaxed);
+            ON.store(false, Ordering::Relaxed);
+            return;
+        }
         if active.words.send(Word::Piece(piece)).is_err() {
             active.waiting.fetch_sub(size, Ordering::Relaxed);
         }
@@ -177,9 +198,12 @@ pub(crate) fn sound(number: u64, packet: &[u8], came: Instant) {
 /// How it goes. A recording that ended by itself says so until the next.
 pub fn state() -> State {
     let active = lock(&ACTIVE);
-    active
-        .as_ref()
-        .map_or_else(State::default, |a| lock(&a.state).clone())
+    active.as_ref().map_or_else(State::default, |a| {
+        let mut state = lock(&a.state).clone();
+        // One that broke off did not say so itself.
+        state.on &= !a.thread.is_finished();
+        state
+    })
 }
 
 /// The file it waits for.
@@ -200,9 +224,23 @@ pub fn stop() -> State {
     lock(&active.state).clone()
 }
 
-/// Ask the computer for a picture that stands on its own, for a recording to
-/// start with: one comes by itself only now and then.
-pub async fn ask_keyframe() {
+/// Ask the computer for pictures that stand on their own while it records:
+/// one to start with, and the others for a player to go to.
+pub async fn ask_keyframes() {
+    // One recording's, though another starts soon after it.
+    let ours = || {
+        lock(&ACTIVE)
+            .as_ref()
+            .map(|a| Arc::as_ptr(&a.state) as usize)
+    };
+    let first = ours();
+    while first.is_some() && ours() == first && ON.load(Ordering::Relaxed) {
+        ask_keyframe().await;
+        tokio::time::sleep(KEYFRAMES).await;
+    }
+}
+
+async fn ask_keyframe() {
     let connection = {
         let guard = crate::session::STREAMING_HANDLE.lock().await;
         guard.as_ref().map(|h| h.connection.clone())
@@ -262,5 +300,20 @@ mod tests {
         }
         let ended = stop();
         assert!(ended.error.is_some() && ended.done == 0, "{ended:?}");
+
+        // More than the storage takes is not kept in memory for it.
+        start(true);
+        let lot = vec![0; 1 << 20];
+        let active = lock(&ACTIVE);
+        let a = active.as_ref().unwrap();
+        a.waiting.store(MOST_WAITING, Ordering::Relaxed);
+        drop(active);
+        picture(&lot, false, now());
+        assert!(!ON.load(Ordering::Relaxed));
+        while state().on {
+            assert!(now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(stop().error.as_deref(), Some(SLOW));
     }
 }

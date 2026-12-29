@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,32 +57,28 @@ import kotlinx.coroutines.CoroutineScope
 private const val WAIT_FOR_SESSION_MS = 30_000L
 
 /**
- * The session's recording: how long it goes ([ms], null while there is none), and [turn] it on or
- * off. It ends with the session, or when the computer has been gone for a while ([up] is false);
+ * The session's recording: whether it is [on], how long it goes ([ms], read only where it is shown,
+ * for it changes all the time), and [turn] it on or off. It ends with the session, or when the computer has been gone for a while ([up] is false);
  * what became of it is said in [snackbar], or in a toast once the session is over.
  */
-class SessionRecording(val ms: Long?, val turn: (Boolean) -> Unit)
+class SessionRecording(private val time: State<Long?>, val turn: (Boolean) -> Unit) {
+    val on by derivedStateOf { time.value != null }
+    val ms get() = time.value ?: 0
+}
 
 @Composable
 fun rememberSessionRecording(up: Boolean, snackbar: SnackbarHostState, scope: CoroutineScope): SessionRecording {
     val context = LocalContext.current
     val app = context.applicationContext
-    val ms by SessionRecorder.ms.collectAsState()
+    val time = SessionRecorder.ms.collectAsState()
     var here by remember { mutableStateOf(true) }
-    LaunchedEffect(up, ms != null) {
-        if (!up && ms != null) {
-            delay(WAIT_FOR_SESSION_MS)
-            SessionRecorder.stop()
-        }
-    }
     DisposableEffect(Unit) {
         onDispose {
             here = false
             if (context.findActivity()?.isChangingConfigurations != true) SessionRecorder.stop()
         }
     }
-    return SessionRecording(ms) { on ->
-        if (!on) return@SessionRecording SessionRecorder.stop()
+    val begin = {
         SessionRecorder.start(app, Prefs.recordSound(app)) { ended ->
             app.mainExecutor().execute {
                 val said = said(app, ended)
@@ -94,6 +94,14 @@ fun rememberSessionRecording(up: Boolean, snackbar: SnackbarHostState, scope: Co
             }
         }
     }
+    val recording = remember { SessionRecording(time) { on -> if (on) begin() else SessionRecorder.stop() } }
+    LaunchedEffect(up, recording.on) {
+        if (!up && recording.on) {
+            delay(WAIT_FOR_SESSION_MS)
+            SessionRecorder.stop()
+        }
+    }
+    return recording
 }
 
 private fun Context.mainExecutor() = androidx.core.content.ContextCompat.getMainExecutor(this)
@@ -106,6 +114,10 @@ private fun said(app: Context, ended: SessionRecorder.Ended): String {
     }
     val why = when {
         ended.full -> app.getString(R.string.record_full)
+        ended.error == SessionRecorder.SLOW ->
+            app.getString(R.string.record_failed, app.getString(R.string.record_slow))
+        ended.error == SessionRecorder.NO_FILE ->
+            app.getString(R.string.record_failed, app.getString(R.string.record_no_file))
         ended.error != null -> app.getString(R.string.record_failed, app.plainErrorText(ended.error))
         saved == null -> app.getString(R.string.record_nothing)
         else -> null
@@ -121,26 +133,36 @@ private fun show(context: Context, video: Uri) {
 
 /** The red dot and the time, over the picture while it is recorded: a tap ends the recording. */
 @Composable
-fun RecordingMark(ms: Long, onStop: () -> Unit, modifier: Modifier = Modifier) {
-    val clock = Recorded.clock(ms)
+fun RecordingMark(recording: SessionRecording, modifier: Modifier = Modifier) {
     // Without the seconds that go by, which a screen reader would say each time.
     val stop = stringResource(R.string.record_stop)
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .chromePlate(RoundedCornerShape(8.dp))
-            .clickable(onClick = onStop)
+            .clickable { recording.turn(false) }
             .clearAndSetSemantics {
                 contentDescription = stop
                 role = Role.Button
-                onClick { onStop(); true }
+                onClick { recording.turn(false); true }
             }
             .heightIn(min = 48.dp)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(12.dp).background(Color(0xFFFF5449), CircleShape))
+        Dot(Modifier.size(12.dp))
+        val clock by remember(recording) { derivedStateOf { Recorded.clock(recording.ms) } }
         Text(clock, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
+
+/** What stays of [RecordingMark] while the controls are away. It takes no touch: those are the computer's. */
+@Composable
+fun RecordingDot(modifier: Modifier = Modifier) {
+    val on = stringResource(R.string.record_on)
+    Dot(modifier.semantics { contentDescription = on }.size(14.dp).border(2.dp, Color.Black.copy(alpha = 0.6f), CircleShape))
+}
+
+@Composable
+private fun Dot(modifier: Modifier) = Box(modifier.background(Color(0xFFFF5449), CircleShape))

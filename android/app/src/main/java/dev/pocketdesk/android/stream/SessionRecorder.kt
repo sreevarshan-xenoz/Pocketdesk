@@ -9,15 +9,15 @@ import dev.pocketdesk.android.service.DownloadTarget
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /** How a recording goes, as the bridge tells it; kept apart from Android so it is tested. */
@@ -70,7 +70,8 @@ object SessionRecorder {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private var job: Job? = null
-    private val files = mutableListOf<DownloadTarget.Target>()
+    /** Ends the recording that goes on, once complete. */
+    private var end: CompletableDeferred<Unit>? = null
 
     /** How far it is, in ms; null while nothing is recorded. */
     private val going = MutableStateFlow<Long?>(null)
@@ -78,55 +79,69 @@ object SessionRecorder {
 
     /** Begin; [onEnd] hears, on another thread, what became of it, however it ends. */
     fun start(context: Context, sound: Boolean, onEnd: (Ended) -> Unit) = synchronized(lock) {
-        if (job != null) return@synchronized
+        if (end != null) return@synchronized
         val app = context.applicationContext
+        // One that was just ended is made whole first.
+        val before = job
+        val ending = CompletableDeferred<Unit>()
+        end = ending
         going.value = 0
         job = scope.launch {
-            RustCore.recordStart(sound)
-            var full = false
-            var failed: String? = null
-            var state = Recorded.read(RustCore.recordState())
-            while (state.on && going.value != null && !full) {
-                // One at a time: the last must be whole before another is wanted.
-                if (state.wants && files.size == state.done) {
-                    val name = "Pocketdesk ${SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.ROOT).format(Date())}.mp4"
-                    val file = DownloadTarget.createVideo(app, name)
-                    if (file == null) {
-                        failed = "the phone could not make the file"
-                        break
-                    }
-                    files += file
-                    RustCore.recordFile(file.descriptor.dup())
-                }
-                place(state.done)
-                going.update { if (it == null) null else state.ms }
-                delay(TELL_MS)
-                full = room(app) < Recorded.ROOM_KEPT
-                state = Recorded.read(RustCore.recordState())
-            }
-            val ended = Recorded.read(RustCore.recordStop())
-            place(ended.done)
-            val saved = files.filter { it.published }
-            files.forEach { it.discard() }
-            files.clear()
-            synchronized(lock) {
-                going.value = null
-                job = null
-            }
-            onEnd(Ended(saved.size, saved.lastOrNull()?.viewUri, full, failed ?: ended.error))
+            before?.join()
+            onEnd(record(app, sound, ending))
         }
     }
 
     /** End it; its last video is saved in a moment. */
-    fun stop() {
+    fun stop() = synchronized(lock) {
+        end?.complete(Unit)
+        end = null
         going.value = null
     }
 
-    /** The first [done] files are whole: people can see them now. */
-    private fun place(done: Int) = files.take(done).filterNot { it.published }.forEach {
-        runCatching { it.descriptor.close() }
-        it.publish()
+    private suspend fun record(app: Context, sound: Boolean, ending: CompletableDeferred<Unit>): Ended {
+        val files = mutableListOf<DownloadTarget.Target>()
+        var full = false
+        var failed: String? = null
+        if (!ending.isCompleted) RustCore.recordStart(sound)
+        var state = Recorded.read(RustCore.recordState())
+        while (state.on && !ending.isCompleted && !full) {
+            // One at a time: the last must be whole before another is wanted.
+            if (state.wants && files.size == state.done) {
+                val name = "Pocketdesk ${SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.ROOT).format(Date())}.mp4"
+                val file = DownloadTarget.createVideo(app, name)?.also { files += it }
+                val given = runCatching { RustCore.recordFile(checkNotNull(file).descriptor.dup()) }
+                if (given.isFailure) {
+                    failed = NO_FILE
+                    break
+                }
+            }
+            place(files, state.done)
+            synchronized(lock) { if (end === ending) going.value = state.ms }
+            withTimeoutOrNull(TELL_MS) { ending.await() }
+            full = room(app) < Recorded.ROOM_KEPT
+            state = Recorded.read(RustCore.recordState())
+        }
+        val ended = Recorded.read(RustCore.recordStop())
+        place(files, ended.done)
+        val saved = files.filter { it.published }
+        files.forEach { it.discard() }
+        synchronized(lock) {
+            if (end === ending) {
+                end = null
+                going.value = null
+            }
+        }
+        // Ended by the person as it filled up, it is just ended.
+        return Ended(saved.size, saved.lastOrNull()?.viewUri, full && !ending.isCompleted, failed ?: ended.error)
     }
+
+    /** The first [done] files are whole: people can see them now. */
+    private fun place(files: List<DownloadTarget.Target>, done: Int) =
+        files.take(done).filterNot { it.published }.forEach {
+            runCatching { it.descriptor.close() }
+            it.publish()
+        }
 
     private fun room(context: Context): Long {
         val dir = context.getExternalFilesDir(null) ?: Environment.getDataDirectory()
@@ -134,4 +149,8 @@ object SessionRecorder {
     }
 
     private const val TELL_MS = 500L
+
+    /** What [Ended.error] says when the phone made no file, and (the bridge's) when it was too slow. */
+    const val NO_FILE = "no file"
+    const val SLOW = "slow"
 }

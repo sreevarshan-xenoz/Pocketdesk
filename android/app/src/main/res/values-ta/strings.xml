@@ -1554,6 +1554,9 @@
     <string name="slides_not_reached">ஸ்லைடுகள் உள்ள நிரல் திறந்துள்ளது, ஆனால் பதிலளிக்கவில்லை. அதில் ஒரு உரையாடல் பெட்டி திறந்திருக்கலாம், அல்லது அது Flatpak அல்லது Snap ஆக நிறுவப்பட்டிருக்கலாம்; அவற்றைக் கேட்க முடியாது.</string>
     <string name="row_record">அமர்வைப் பதிவு செய்</string>
     <string name="record_stop">பதிவாகிறது. நிறுத்து</string>
+    <string name="record_on">பதிவாகிறது</string>
+    <string name="record_slow">தொலைபேசியின் சேமிப்பகம் மிகவும் மெதுவாக உள்ளது.</string>
+    <string name="record_no_file">தொலைபேசியால் கோப்பை உருவாக்க முடியவில்லை.</string>
     <string name="record_open">திற</string>
     <string name="record_saved_app">செயலியின் சொந்தக் கோப்புறையில் Movies இல் சேமிக்கப்பட்டது.</string>
     <string name="record_full">பதிவு முடிந்தது: தொலைபேசியில் இடம் கிட்டத்தட்ட இல்லை.</string>

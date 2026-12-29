@@ -2706,7 +2706,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRecordS
     sound: jboolean,
 ) {
     record::start(sound != 0);
-    RUNTIME.spawn(record::ask_keyframe());
+    RUNTIME.spawn(record::ask_keyframes());
 }
 
 /// How the recording goes: `{on, wants, done, ms, bytes, error}`.
