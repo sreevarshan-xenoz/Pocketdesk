@@ -899,6 +899,16 @@
     <string name="power_done_shut_down">The computer is shutting down.</string>
     <string name="power_failed">The computer did not do that: %1$s</string>
     <string name="power_silent">Asked the computer, but it did not answer. One with Pocketdesk 0.9.1 or older never does.</string>
+    <string name="brightness">Screen brightness</string>
+    <string name="brightness_title">Screen brightness: %1$s</string>
+    <string name="brightness_asking">Asking the computer…</string>
+    <string name="brightness_none">The computer found no screen it can make brighter or darker. For a monitor on Linux it needs KDE Plasma 6.2 or newer, or the ddcutil program.</string>
+    <string name="brightness_built_in">Built-in screen</string>
+    <string name="brightness_screen">Screen %1$d</string>
+    <string name="brightness_off">To change this from here, turn on \"Screen brightness from phones\" in the computer\'s Pocketdesk app, Settings.</string>
+    <string name="brightness_silent">This computer did not answer. One with Pocketdesk 0.9.2 or older does not know of this: update it.</string>
+    <string name="brightness_unsure">The computer did not say whether the brightness changed. Look at the screen to be sure.</string>
+    <string name="brightness_failed">The brightness could not be changed or read: %1$s</string>
     <string name="power_later">Later…</string>
     <string name="power_later_title">Later: %1$s</string>
     <string name="power_later_at">At a time</string>

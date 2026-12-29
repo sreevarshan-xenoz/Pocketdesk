@@ -201,7 +201,7 @@ fn describe(hwnd: HWND, monitors: &[(HMONITOR, HyprMonitor)]) -> Option<HyprWind
     })
 }
 
-fn monitor_handles() -> Vec<(HMONITOR, HyprMonitor)> {
+pub(crate) fn monitor_handles() -> Vec<(HMONITOR, HyprMonitor)> {
     unsafe extern "system" fn collect(
         monitor: HMONITOR,
         _: HDC,

@@ -2624,6 +2624,25 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeProgram
     to_jstring(&mut env, json)
 }
 
+/// How bright the computer's screens are (`screen` empty), or a change of
+/// one: `{"ok": {ok, error?, off?, screens?, percent?}}`, or `{"ok":
+/// {"silent": true}}` from a computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeBrightness(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    screen: JString<'_>,
+    percent: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let screen = jstring_to_string(&mut env, &screen);
+    let percent = percent.max(0) as u32;
+    let json = envelope(RUNTIME.block_on(api::brightness(address, port as u16, screen, percent)));
+    to_jstring(&mut env, json)
+}
+
 /// Open a terminal on the computer: its id.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTerminalOpen(

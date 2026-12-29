@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1625 open items.
+1631 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 254 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 260 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1016,6 +1016,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Windows PC, the list has the browser once, by its own name, and neither Explorer nor anything of Windows'. (where: owner)
 - On the Windows PC, Notepad with text not saved: "End" brings up its own question on the computer, and the phone says that it is still open; Cancel there leaves it. (where: owner)
 - On the Windows PC, a program that does not respond: "Not responding" and first in the list; "Force it" ends it, and the computer says who asked. (where: owner)
+
+**319. Screen brightness from the phone**
+
+- On the Windows PC, each monitor that takes it is listed by its name, and its slider makes that one brighter or darker. (where: owner)
+- On a Windows laptop, "Built-in screen" is there once, and Windows' own slider follows it. (where: owner)
+- On a Linux laptop, "Built-in screen" changes it, with the server run as a service too. (where: owner)
+- On the Linux computer with `ddcutil` installed (or on KDE Plasma 6.2 or newer), a monitor is listed by its name and changes; without it, the phone says what is needed. (where: owner)
+- The slider all the way to the left leaves a picture that can still be seen, or at least a screen that is on. (where: owner)
+- "Screen brightness from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 
 ## A phone with a SIM
 

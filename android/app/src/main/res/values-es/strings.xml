@@ -896,6 +896,16 @@
     <string name="power_done_shut_down">El equipo se está apagando.</string>
     <string name="power_failed">El equipo no lo hizo: %1$s</string>
     <string name="power_silent">Se pidió al equipo, pero no respondió. Uno con Pocketdesk 0.9.1 o anterior nunca lo hace.</string>
+    <string name="brightness">Brillo de la pantalla</string>
+    <string name="brightness_title">Brillo de la pantalla: %1$s</string>
+    <string name="brightness_asking">Preguntando al equipo…</string>
+    <string name="brightness_none">El equipo no encontró ninguna pantalla cuyo brillo pueda cambiar. Para un monitor en Linux necesita KDE Plasma 6.2 o posterior, o el programa ddcutil.</string>
+    <string name="brightness_built_in">Pantalla integrada</string>
+    <string name="brightness_screen">Pantalla %1$d</string>
+    <string name="brightness_off">Para cambiarlo desde aquí, activa \"Screen brightness from phones\" en la app Pocketdesk del equipo, Settings.</string>
+    <string name="brightness_silent">Este equipo no respondió. Con Pocketdesk 0.9.2 o anterior no conoce esta función: actualízalo.</string>
+    <string name="brightness_unsure">El equipo no dijo si el brillo cambió. Mira la pantalla para comprobarlo.</string>
+    <string name="brightness_failed">No se pudo cambiar ni leer el brillo: %1$s</string>
     <string name="power_later">Más tarde…</string>
     <string name="power_later_title">Más tarde: %1$s</string>
     <string name="power_later_at">A una hora</string>

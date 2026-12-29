@@ -10,6 +10,7 @@ pub(crate) mod away_lock;
 pub mod bench;
 pub(crate) mod bluetooth;
 pub mod borrow_window;
+pub mod brightness;
 pub mod browser_host;
 pub mod browser_link;
 pub mod cast_relay;
