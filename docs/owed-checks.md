@@ -1030,7 +1030,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - On the Windows PC, a printer it has: a page of text and a photo come out sharp, whole, and as large as they should be, on the paper that was picked. (where: owner)
 - On the Windows PC, two copies on both sides, and black and white, as the printer can: as asked. (where: owner)
-- On the Windows PC, a document with a page that lies sideways: that page is printed the long way. (where: owner)
+- On the Windows PC, a document with a page that lies sideways: that page is printed the long way; one whose pages all do, on both sides, turns at the edge that was picked. (where: owner)
 - On the Linux computer, the same three, its printer set up in the system's own settings. (where: owner)
 - A printer that is off: the phone does not wait for ever, and the document is in the computer's own queue. (where: owner)
 - In the phone's print dialog (a photo in the gallery, a page in the browser), the computer's printers are listed by their names with the computer's name under them, within a few seconds, with the app closed too; picked, the paper, colour and both sides are what that printer has. (where: owner)

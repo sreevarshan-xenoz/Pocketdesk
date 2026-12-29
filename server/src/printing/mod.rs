@@ -34,7 +34,8 @@ struct Printer {
     /// What its owner does.
     name: String,
     is_default: bool,
-    colour: bool,
+    /// None: it did not say.
+    colour: Option<bool>,
     both_sides: bool,
     /// Those it takes, by their name in the protocol, the one it has first.
     papers: Vec<&'static str>,

@@ -11,13 +11,13 @@ use windows::Storage::Streams::{DataReader, DataWriter, InMemoryRandomAccessStre
 use windows::Win32::Foundation::GetLastError;
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateDCW, DEVMODE_FIELD_FLAGS, DEVMODEW, DIB_RGB_COLORS,
-    DM_COLLATE, DM_COLOR, DM_COPIES, DM_DUPLEX, DM_IN_BUFFER, DM_ORIENTATION, DM_OUT_BUFFER,
-    DM_PAPERSIZE, DMCOLLATE_TRUE, DMCOLOR_COLOR, DMCOLOR_MONOCHROME, DMDUP_HORIZONTAL,
-    DMDUP_SIMPLEX, DMDUP_VERTICAL, DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT, DMPAPER_A3, DMPAPER_A4,
-    DMPAPER_A5, DMPAPER_A6, DMPAPER_B5, DMPAPER_LEGAL, DMPAPER_LETTER, DMPAPER_TABLOID, DeleteDC,
-    GET_DEVICE_CAPS_INDEX, GetDeviceCaps, HALFTONE, HDC, LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT,
-    PHYSICALOFFSETX, PHYSICALOFFSETY, PHYSICALWIDTH, ResetDCW, SRCCOPY, SetStretchBltMode,
-    StretchDIBits,
+    DM_COLLATE, DM_COLOR, DM_COPIES, DM_DUPLEX, DM_FORMNAME, DM_IN_BUFFER, DM_ORIENTATION,
+    DM_OUT_BUFFER, DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH, DMCOLLATE_TRUE, DMCOLOR_COLOR,
+    DMCOLOR_MONOCHROME, DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL, DMORIENT_LANDSCAPE,
+    DMORIENT_PORTRAIT, DMPAPER_A3, DMPAPER_A4, DMPAPER_A5, DMPAPER_A6, DMPAPER_B5, DMPAPER_LEGAL,
+    DMPAPER_LETTER, DMPAPER_TABLOID, DeleteDC, GET_DEVICE_CAPS_INDEX, GetDeviceCaps, HALFTONE, HDC,
+    LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT, PHYSICALOFFSETX, PHYSICALOFFSETY, PHYSICALWIDTH,
+    ResetDCW, SRCCOPY, SetStretchBltMode, StretchDIBits,
 };
 use windows::Win32::Graphics::Printing::{
     ClosePrinter, DocumentPropertiesW, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
@@ -43,6 +43,10 @@ const TAKEN: Duration = Duration::from_secs(90);
 /// How long Windows may take over one page.
 const PAGE: Duration = Duration::from_secs(60);
 
+/// Documents drawn at once, the pages after the first with them: each takes
+/// memory for a page and itself.
+static DRAWING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+
 /// The finest a page is drawn, in dots an inch: an A4 page is then 35 MB.
 const FINEST: f64 = 300.0;
 
@@ -65,8 +69,8 @@ fn failed(what: &str) -> String {
     format!("{what}: {}", why.trim())
 }
 
-/// The printers and their ports; those that ask on the computer's screen
-/// where to put a file are left out: nobody may be there to answer.
+/// The printers; those that ask on the computer's screen where to put a
+/// file, or whom to send it, are left out: nobody may be there to answer.
 fn names() -> Result<Vec<String>, String> {
     let which = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
     let (mut needed, mut count) = (0, 0);
@@ -105,15 +109,18 @@ fn names() -> Result<Vec<String>, String> {
     };
     Ok(all
         .iter()
-        .filter(|p| !text(p.pPortName).is_some_and(|port| asks_for_a_file(&port)))
+        .filter(|p| !text(p.pPortName).is_some_and(|port| asks_on_screen(&port)))
         .filter_map(|p| text(p.pPrinterName))
         .collect())
 }
 
-fn asks_for_a_file(port: &str) -> bool {
+/// By the port: a file's, the fax's, the note programs', or a folder's, where
+/// a maker of PDFs puts its own.
+fn asks_on_screen(port: &str) -> bool {
+    const ASK: [&str; 5] = ["PORTPROMPT:", "FILE:", "XPSPORT:", "SHRFAX:", "NUL:"];
     port.split(',').any(|one| {
-        let one = one.trim();
-        one.eq_ignore_ascii_case("PORTPROMPT:") || one.eq_ignore_ascii_case("FILE:")
+        let one = one.trim().to_ascii_uppercase();
+        ASK.contains(&one.as_str()) || one.ends_with("\\*.PDF")
     })
 }
 
@@ -168,7 +175,10 @@ fn printer(id: String, is_default: bool) -> Printer {
     Printer {
         name: id.clone(),
         is_default,
-        colour: capability(&name, DC_COLORDEVICE) == 1,
+        // Below nothing: the driver does not say.
+        colour: u32::try_from(capability(&name, DC_COLORDEVICE))
+            .ok()
+            .map(|can| can == 1),
         both_sides: capability(&name, DC_DUPLEX) == 1,
         papers,
         id,
@@ -469,6 +479,8 @@ fn run(
         }
         if let Some((number, _)) = PAPERS.iter().find(|(_, paper)| Some(*paper) == job.paper) {
             page.dmPaperSize = *number as i16;
+            // A length, width or name left from before would be used instead.
+            to.dmFields &= !(DM_PAPERLENGTH | DM_PAPERWIDTH | DM_FORMNAME);
             to.dmFields |= DM_PAPERSIZE;
         }
         if can.contains(DM_COLOR) {
@@ -502,37 +514,54 @@ fn run(
         lpszOutput: output.map_or(PCWSTR::null(), |o| PCWSTR(o.as_ptr())),
         ..Default::default()
     };
-    // SAFETY: the document's texts outlive the call.
-    if unsafe { StartDocW(to, &document) } <= 0 {
-        return Err(failed("the printer did not take the document"));
-    }
     let rounds = if by_driver { 1 } else { job.copies };
-    let done = (0..rounds).flat_map(|_| 0..count).try_for_each(|page| {
-        if stop.load(Ordering::Relaxed) {
-            return Err("the printer took too long".to_string());
-        }
-        let size = pages.size(page)?;
-        if is_wide(size) != lies {
-            lies = !lies;
-            setup.lie(lies);
-            // SAFETY: between two pages, as it must be.
-            if unsafe { ResetDCW(to, setup.get()) }.is_invalid() {
-                return Err(failed("the printer could not turn the page"));
-            }
-        }
-        one(to, pages, page, size)?;
-        taken();
-        Ok(())
-    });
-    // SAFETY: the document started above ends here, once.
-    unsafe {
-        if done.is_err() {
-            AbortDoc(to);
-        } else if EndDoc(to) <= 0 {
+    for round in 0..rounds {
+        // Each a document of its own, so that no copy starts on the back of
+        // the one before.
+        // SAFETY: the document's texts outlive the call.
+        if unsafe { StartDocW(to, &document) } <= 0 {
             return Err(failed("the printer did not take the document"));
         }
+        let still = || {
+            let ended = stop.load(Ordering::Relaxed);
+            (!ended)
+                .then_some(())
+                .ok_or_else(|| "the printer took too long".to_string())
+        };
+        let done = (0..count).try_for_each(|page| {
+            still()?;
+            let size = pages.size(page)?;
+            if is_wide(size) != lies {
+                lies = !lies;
+                setup.lie(lies);
+                // SAFETY: between two pages, as it must be.
+                if unsafe { ResetDCW(to, setup.get()) }.is_invalid() {
+                    return Err(failed("the printer could not turn the page"));
+                }
+            }
+            one(to, pages, page, size)?;
+            taken();
+            Ok(())
+        });
+        // Not when the phone has been told that nothing is printed.
+        let done = done.and_then(|()| still());
+        // SAFETY: the document started above ends here, once.
+        let ended = unsafe {
+            if done.is_err() {
+                AbortDoc(to);
+                done
+            } else if EndDoc(to) <= 0 {
+                Err(failed("the printer did not take the document"))
+            } else {
+                Ok(())
+            }
+        };
+        ended.map_err(|why| match round {
+            0 => why,
+            _ => format!("only {round} of {rounds} copies were printed: {why}"),
+        })?;
     }
-    done
+    Ok(())
 }
 
 fn is_wide((width, height): (f64, f64)) -> bool {
@@ -607,6 +636,9 @@ fn one(to: HDC, pages: &impl Pages, page: u32, size: (f64, f64)) -> Result<(), S
 
 pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
     let job = job.clone();
+    let turn = DRAWING
+        .try_acquire()
+        .map_err(|_| "the computer is still printing other documents")?;
     tokio::task::spawn_blocking(move || {
         if !names()?.contains(&job.printer) {
             return Err("that printer is not there any more".to_string());
@@ -618,6 +650,7 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
         std::thread::Builder::new()
             .name("printing".into())
             .spawn(move || {
+                let _turn = turn;
                 // SAFETY: undone below, on this thread.
                 let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
                 let first = tell.clone();
@@ -721,11 +754,12 @@ mod tests {
     }
 
     #[test]
-    fn a_printer_that_asks_for_a_file_is_told_by_its_port() {
-        assert!(asks_for_a_file("PORTPROMPT:"));
-        assert!(asks_for_a_file("LPT1:, file:"));
-        assert!(!asks_for_a_file("USB001"));
-        assert!(!asks_for_a_file("C:\\out\\FILE:x"));
+    fn a_printer_that_asks_on_the_screen_is_told_by_its_port() {
+        assert!(asks_on_screen("PORTPROMPT:"));
+        assert!(asks_on_screen("LPT1:, file:"));
+        assert!(asks_on_screen("Documents\\*.pdf") && asks_on_screen("SHRFAX:"));
+        assert!(!asks_on_screen("USB001"));
+        assert!(!asks_on_screen("C:\\out\\FILE:x"));
     }
 
     struct Drawn;

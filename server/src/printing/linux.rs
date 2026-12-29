@@ -5,12 +5,21 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::io::AsyncWriteExt;
+use tokio::task::JoinSet;
+use tokio::time::{Instant, timeout, timeout_at};
 
 use super::{Job, Printer, Sides};
 
-/// How long one of the programs may take. A phone waits thirty seconds for
-/// its document to be taken.
+/// How long one of the programs may take: two are run for a document, and a
+/// phone waits two minutes for it to be taken.
 const WAIT: Duration = Duration::from_secs(20);
+
+/// How long they may take to name the printers, and then to say what these
+/// can do. A phone waits twenty-five seconds.
+const NAMED: Duration = Duration::from_secs(15);
+const ASKED: Duration = Duration::from_secs(8);
+
+const SILENT: &str = "the computer's print system did not answer";
 
 /// The papers by their names in CUPS' drivers, and by those it takes.
 const PAPERS: &[(&str, &str, &str)] = &[
@@ -20,6 +29,7 @@ const PAPERS: &[(&str, &str, &str)] = &[
     ("A3", "a3", "A3"),
     ("A5", "a5", "A5"),
     ("A6", "a6", "A6"),
+    ("B5", "b5", "jis_b5_182x257mm"),
     ("JISB5", "b5", "jis_b5_182x257mm"),
     ("Tabloid", "tabloid", "Tabloid"),
     ("11x17", "tabloid", "Tabloid"),
@@ -48,10 +58,10 @@ async fn run(program: &str, args: &[&str], input: &[u8]) -> Result<String, Strin
         };
         tokio::join!(write, child.wait_with_output()).1
     };
-    let out = match tokio::time::timeout(WAIT, done).await {
+    let out = match timeout(WAIT, done).await {
         Ok(Ok(out)) => out,
         Ok(Err(e)) => return Err(format!("{program}: {e}")),
-        Err(_) => return Err("the computer's print system did not answer".to_string()),
+        Err(_) => return Err(SILENT.to_string()),
     };
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
@@ -88,29 +98,34 @@ fn is_name(name: &str) -> bool {
 }
 
 pub(super) async fn printers() -> Result<Vec<Printer>, String> {
-    let names = names().await?;
-    let default = run("lpstat", &["-d"], b"").await.unwrap_or_default();
-    let default = default_of(&default).map(str::to_string);
-    let asked: Vec<_> = names
-        .into_iter()
-        .take(super::MOST)
-        .map(|name| {
-            tokio::spawn(async move {
-                let options = run("lpoptions", &["-p", &name], b"").await;
-                let choices = run("lpoptions", &["-p", &name, "-l"], b"").await;
-                (
-                    name,
-                    options.unwrap_or_default(),
-                    choices.unwrap_or_default(),
-                )
-            })
-        })
+    let both = async { tokio::join!(names(), run("lpstat", &["-d"], b"")) };
+    let (names, default) = timeout(NAMED, both).await.map_err(|_| SILENT)?;
+    let mut names = names?;
+    names.truncate(super::MOST);
+    let default = default.unwrap_or_default();
+    let default = default_of(&default);
+    // One that did not say in time what it can do is still there to print on.
+    let mut all: Vec<Printer> = names
+        .iter()
+        .map(|name| printer(name.clone(), default == Some(name), "", ""))
         .collect();
-    let mut all = Vec::new();
-    for one in asked {
-        if let Ok((name, options, choices)) = one.await {
-            let is_default = default.as_ref() == Some(&name);
-            all.push(printer(name, is_default, &options, &choices));
+    let until = Instant::now() + ASKED;
+    let mut asked = JoinSet::new();
+    for (at, name) in names.into_iter().enumerate() {
+        asked.spawn(async move {
+            let (options, choices) = (["-p", &name], ["-p", &name, "-l"]);
+            let said = tokio::join!(
+                run("lpoptions", &options, b""),
+                run("lpoptions", &choices, b"")
+            );
+            (at, said)
+        });
+    }
+    while let Ok(Some(done)) = timeout_at(until, asked.join_next()).await {
+        if let Ok((at, (options, choices))) = done {
+            let (id, is_default) = (all[at].id.clone(), all[at].is_default);
+            let (options, choices) = (options.unwrap_or_default(), choices.unwrap_or_default());
+            all[at] = printer(id, is_default, &options, &choices);
         }
     }
     all.sort_by_key(|p| !p.is_default);
@@ -171,7 +186,7 @@ fn printer(id: String, is_default: bool, options: &str, said: &str) -> Printer {
     const COLOUR: u32 = 0x8;
     const BOTH_SIDES: u32 = 0x10;
     let kind = option(options, "printer-type");
-    let kind: u32 = kind.and_then(|k| k.parse().ok()).unwrap_or(0);
+    let kind: Option<u32> = kind.and_then(|k| k.parse().ok());
     let mut papers = Vec::new();
     for size in choices(said, "PageSize") {
         let known = PAPERS.iter().find(|(driver, _, _)| *driver == size);
@@ -186,8 +201,9 @@ fn printer(id: String, is_default: bool, options: &str, said: &str) -> Printer {
     Printer {
         name: info.unwrap_or_else(|| id.replace('_', " ")),
         is_default,
-        colour: kind & COLOUR != 0,
-        both_sides: kind & BOTH_SIDES != 0 || duplex.iter().any(|c| c.starts_with("Duplex")),
+        colour: kind.map(|kind| kind & COLOUR != 0),
+        both_sides: kind.is_some_and(|kind| kind & BOTH_SIDES != 0)
+            || duplex.iter().any(|c| c.starts_with("Duplex")),
         papers,
         id,
     }
@@ -207,6 +223,10 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
         Sides::ShortEdge => "sides=two-sided-short-edge",
     };
     args.extend(["-o", sides]);
+    if job.copies > 1 {
+        // One whole copy after another: CUPS does each page so many times.
+        args.extend(["-o", "collate=true"]);
+    }
     if !job.colour {
         // The standard's word, and the drivers'.
         args.extend(["-o", "print-color-mode=monochrome", "-o", "ColorModel=Gray"]);
@@ -228,7 +248,7 @@ mod tests {
     const OPTIONS: &str = "copies=1 device-uri=ipp://10.0.0.9/ printer-info='Ana\\'s \"big\" HP' \
                            printer-location printer-make-and-model='HP (w/ options)' printer-type=8425500";
     const CHOICES: &str = "\
-PageSize/Media Size: Letter Custom.WIDTHxHEIGHT 11x17 Tabloid *A4 A2 4x6
+PageSize/Media Size: Letter Custom.WIDTHxHEIGHT 11x17 Tabloid *A4 A2 B5 ISOB5 4x6
 Resolution/Output Resolution: *600dpi
 Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble
 ";
@@ -241,14 +261,14 @@ Duplex/2-Sided Printing: *None DuplexNoTumble DuplexTumble
                 id: "Office_HP".into(),
                 name: "Ana's \"big\" HP".into(),
                 is_default: true,
-                colour: true,
+                colour: Some(true),
                 both_sides: true,
-                papers: vec!["a4", "letter", "tabloid", "4x6"],
+                papers: vec!["a4", "letter", "tabloid", "b5", "4x6"],
             }
         );
         let bare = printer("Old_one".into(), false, "", "");
         assert_eq!(bare.name, "Old one");
-        assert!(!bare.colour && !bare.both_sides && bare.papers.is_empty());
+        assert!(bare.colour.is_none() && !bare.both_sides && bare.papers.is_empty());
         assert_eq!(
             option("a=1 printer-info=", "printer-info").as_deref(),
             Some("")
