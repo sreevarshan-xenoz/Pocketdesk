@@ -907,6 +907,7 @@
     <string name="brightness_screen">Screen %1$d</string>
     <string name="brightness_off">To change this from here, turn on \"Screen brightness from phones\" in the computer\'s Pocketdesk app, Settings.</string>
     <string name="brightness_silent">This computer did not answer. One with Pocketdesk 0.9.2 or older does not know of this: update it.</string>
+    <string name="brightness_unsure">The computer did not say whether the brightness changed. Look at the screen to be sure.</string>
     <string name="brightness_failed">The brightness could not be changed or read: %1$s</string>
     <string name="power_later">Later…</string>
     <string name="power_later_title">Later: %1$s</string>

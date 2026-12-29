@@ -898,6 +898,7 @@
     <string name="brightness_screen">திரை %1$d</string>
     <string name="brightness_off">இதை இங்கிருந்து மாற்ற, கணினியின் Pocketdesk செயலியில் Settings இல் \"Screen brightness from phones\" ஐ இயக்கவும்.</string>
     <string name="brightness_silent">இந்தக் கணினி பதிலளிக்கவில்லை. Pocketdesk 0.9.2 அல்லது பழையது இதை அறியாது: அதைப் புதுப்பிக்கவும்.</string>
+    <string name="brightness_unsure">ஒளிர்வு மாறியதா என்று கணினி சொல்லவில்லை. உறுதிசெய்யத் திரையைப் பாருங்கள்.</string>
     <string name="brightness_failed">ஒளிர்வை மாற்றவோ படிக்கவோ முடியவில்லை: %1$s</string>
     <string name="power_later">பின்னர்…</string>
     <string name="power_later_title">பின்னர்: %1$s</string>

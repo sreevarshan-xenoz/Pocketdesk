@@ -54,8 +54,10 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
         reply = withContext(Dispatchers.IO) { askBrightness(context, address, controlPort) }
     }
 
-    /** Set [screen] to [percent]; [back] when it was not. */
-    fun set(screen: ComputerScreen, percent: Int, back: () -> Unit) {
+    val unsure = stringResource(R.string.brightness_unsure)
+
+    /** Set [screen] to [percent]; [done] hears whether it was, unless a newer change waits. */
+    fun set(screen: ComputerScreen, percent: Int, done: (Boolean) -> Unit) {
         wanted[screen.id] = percent
         scope.launch {
             changes.withLock {
@@ -63,8 +65,13 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
                 val answer = withContext(Dispatchers.IO) {
                     askBrightness(context, address, controlPort, screen.id, percent)
                 }
-                failed = if (answer is BrightnessReply.Set) null else context.whyNot(answer)
-                if (answer !is BrightnessReply.Set && wanted[screen.id] == percent) back()
+                failed = when (answer) {
+                    is BrightnessReply.Set -> null
+                    // It was asked, and may have done it.
+                    BrightnessReply.Silent -> unsure
+                    else -> context.whyNot(answer)
+                }
+                if (answer != BrightnessReply.Silent) done(answer is BrightnessReply.Set)
             }
         }
     }
@@ -87,7 +94,7 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
                             Text(stringResource(R.string.brightness_none), modifier = Modifier.announced())
                         }
                         now.screens.forEachIndexed { at, screen ->
-                            ScreenRow(screen, at + 1) { percent, back -> set(screen, percent, back) }
+                            ScreenRow(screen, at + 1) { percent, done -> set(screen, percent, done) }
                         }
                     }
                     else -> Text(context.whyNot(now), modifier = Modifier.announced())
@@ -101,10 +108,10 @@ fun BrightnessDialog(name: String, address: String, controlPort: Int, onDismiss:
     )
 }
 
-/** [screen], the [number]th; [onSet] gets the percent, and what to do when it was not set. */
+/** [screen], the [number]th; [onSet] gets the percent, and what to do once it was set, or was not. */
 @Composable
-private fun ScreenRow(screen: ComputerScreen, number: Int, onSet: (Int, () -> Unit) -> Unit) {
-    // What it is at, and where the slider is.
+private fun ScreenRow(screen: ComputerScreen, number: Int, onSet: (Int, (Boolean) -> Unit) -> Unit) {
+    // What the computer last said it is at, and where the slider is.
     var isAt by remember(screen) { mutableFloatStateOf(screen.percent.toFloat()) }
     var slider by remember(screen) { mutableFloatStateOf(screen.percent.toFloat()) }
     val label = when {
@@ -122,11 +129,13 @@ private fun ScreenRow(screen: ComputerScreen, number: Int, onSet: (Int, () -> Un
             onValueChange = { slider = it },
             valueRange = BrightnessReply.LEAST.toFloat()..100f,
             onValueChangeFinished = {
-                val before = isAt
-                isAt = slider
-                onSet(slider.roundToInt()) {
-                    isAt = before
-                    slider = before
+                val percent = slider.roundToInt()
+                onSet(percent) { wasSet ->
+                    if (wasSet) {
+                        isAt = percent.toFloat()
+                    } else if (slider.roundToInt() == percent) {
+                        slider = isAt
+                    }
                 }
             },
             modifier = Modifier.semantics { contentDescription = label },
