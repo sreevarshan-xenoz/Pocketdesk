@@ -20,7 +20,7 @@ use super::{Screen, percent, value};
 const NOT_THERE: &str = "that screen is not there any more";
 
 /// The screens that can be changed, and how bright they are.
-pub(super) async fn screens() -> Vec<Screen> {
+pub(super) async fn screens() -> Result<Vec<Screen>, String> {
     tokio::task::spawn_blocking(|| {
         let panels = wmi::panels().unwrap_or_else(|e| {
             // As on every desktop PC.
@@ -50,7 +50,7 @@ pub(super) async fn screens() -> Vec<Screen> {
         all
     })
     .await
-    .unwrap_or_default()
+    .map_err(|e| e.to_string())
 }
 
 pub(super) async fn set(id: &str, percent: u8) -> Result<(), String> {
@@ -416,7 +416,7 @@ mod tests {
     /// On any PC, a virtual one included: nothing to change is no error.
     #[tokio::test]
     async fn a_screen_that_is_not_there_is_said_not_to_be() {
-        for screen in screens().await {
+        for screen in screens().await.unwrap() {
             assert!(screen.percent <= 100);
         }
         for id in ["ddc:none/0", "other:1", ""] {

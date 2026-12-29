@@ -4265,8 +4265,9 @@ pub async fn brightness(
 ) -> Result<serde_json::Value, String> {
     let body = brightness_body(&screen, percent);
     let kind = "kdeconnect.pocketdesk.brightness";
-    // A monitor takes its time over its cable.
-    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
+    // A monitor takes its time over its cable: the computer gives up on one
+    // after eighteen seconds, and says so.
+    ask_or_silent(&address, port, kind, body, Duration::from_secs(22)).await
 }
 
 fn brightness_body(screen: &str, percent: u32) -> serde_json::Value {

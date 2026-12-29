@@ -5,6 +5,8 @@
 //! through what the monitor itself takes over its cable (DDC/CI); one that
 //! takes neither is not listed. Never below 1%, so no screen goes out.
 
+use std::time::Duration;
+
 use pocketdesk_core::error::Result;
 use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use pocketdesk_core::protocol::permissions::Capability;
@@ -77,13 +79,36 @@ fn asked(body: &Value) -> std::result::Result<Ask, String> {
 /// One at a time: a monitor takes one change after another over its cable.
 static AT_IT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// Do what `phone` asks: the answer's body.
-async fn obey(ask: Ask, phone: &str) -> Value {
-    let _at_it = AT_IT.lock().await;
+/// How long an ask may take, its wait for an earlier one with it: a phone
+/// waits a little longer.
+const WITHIN: Duration = Duration::from_secs(18);
+
+/// Do what `phone` asks: the answer's body. A monitor that does not answer
+/// keeps its turn, so that no second ask waits on it too.
+async fn obey(ask: Ask, phone: String) -> Value {
+    let turn = async {
+        let at_it = AT_IT.lock().await;
+        let done = tokio::spawn(async move {
+            let _at_it = at_it;
+            carry_out(ask, &phone).await
+        });
+        done.await
+    };
+    match tokio::time::timeout(WITHIN, turn).await {
+        Ok(Ok(body)) => body,
+        Ok(Err(e)) => json!({ "ok": false, "error": e.to_string() }),
+        Err(_) => json!({ "ok": false, "error": "a screen did not answer in time" }),
+    }
+}
+
+async fn carry_out(ask: Ask, phone: &str) -> Value {
     match ask {
         Ask::List => {
-            let screens: Vec<Value> = system::screens()
-                .await
+            let screens = match system::screens().await {
+                Ok(screens) => screens,
+                Err(why) => return json!({ "ok": false, "error": why }),
+            };
+            let screens: Vec<Value> = screens
                 .into_iter()
                 .map(|s| {
                     json!({
@@ -184,7 +209,7 @@ impl Plugin for BrightnessPlugin {
         let connection = sender.connection_id().to_string();
         tokio::spawn(async move {
             let _turn = turn;
-            let body = obey(ask, &crate::state::phone_name(&device)).await;
+            let body = obey(ask, crate::state::phone_name(&device)).await;
             // Not for a phone no longer let in.
             if may(&device) {
                 crate::plugins::tasks::send_to(&device, &connection, &answer(&packet, body)).await;

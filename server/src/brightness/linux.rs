@@ -3,27 +3,35 @@
 //! logind (the file is root's), and another monitor's is asked of the
 //! `ddcutil` program, where it is installed and may use the bus.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use super::{Screen, percent, value};
 
-/// How long one ask of a service, and one run of `ddcutil`, may take.
+/// How long one ask of a service may take, one of a monitor, and the look
+/// for all of them, which tries each bus there is.
 const SERVICE: Duration = Duration::from_secs(3);
-const DDCUTIL: Duration = Duration::from_secs(6);
+const MONITOR: Duration = Duration::from_secs(4);
+const LOOK: Duration = Duration::from_secs(10);
 
 const BACKLIGHTS: &str = "/sys/class/backlight";
 
 /// The screens that can be changed, and how bright they are.
-pub(super) async fn screens() -> Vec<Screen> {
+pub(super) async fn screens() -> Result<Vec<Screen>, String> {
     if let Ok(bus) = session().await
         && let Some(all) = kde::screens(&bus).await
     {
-        return all;
+        return Ok(all);
     }
     let panel = Panel::find(Path::new(BACKLIGHTS)).map(|p| p.screen());
-    panel.into_iter().chain(ddc::screens().await).collect()
+    match ddc::screens().await {
+        Ok(others) => Ok(panel.into_iter().chain(others).collect()),
+        // The laptop's own is there all the same.
+        Err(why) => panel.map(|panel| vec![panel]).ok_or(why),
+    }
 }
 
 pub(super) async fn set(id: &str, percent: u8) -> Result<(), String> {
@@ -214,31 +222,37 @@ mod kde {
 mod ddc {
     use super::*;
 
-    async fn run(args: &[&str]) -> Result<String, String> {
+    /// The buses of the monitors told of last: no other is written to.
+    static TOLD: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+    /// What `ddcutil` says; None when it is not there or did not do it.
+    async fn run(args: &[&str], within: Duration) -> Result<Option<String>, String> {
         let mut command = tokio::process::Command::new("ddcutil");
         command
             .args(args)
             .env("LC_ALL", "C")
             .stdin(Stdio::null())
             .kill_on_drop(true);
-        match tokio::time::timeout(DDCUTIL, command.output()).await {
+        match tokio::time::timeout(within, command.output()).await {
             Ok(Ok(out)) if out.status.success() => {
-                Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+                Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()))
             }
-            Ok(Ok(_)) => Err("the monitor did not take it".to_string()),
-            Ok(Err(e)) => Err(format!("ddcutil: {e}")),
+            Ok(_) => Ok(None),
             Err(_) => Err("the monitor did not answer".to_string()),
         }
     }
 
     /// Each monitor's bus and name in what `ddcutil detect --brief` says.
     /// One it cannot speak with comes as an "Invalid display".
+    /// One on USB has no bus of this kind, and is left out.
     pub(super) fn found(said: &str) -> Vec<(u32, String)> {
         let mut all: Vec<(u32, String)> = Vec::new();
-        let mut valid = false;
+        // Whether the lines are of a display it can speak with, and of the
+        // last one in `all`.
+        let (mut valid, mut listed) = (false, false);
         for line in said.lines() {
             if !line.starts_with(char::is_whitespace) {
-                valid = line.starts_with("Display ");
+                (valid, listed) = (line.starts_with("Display "), false);
                 continue;
             }
             let Some((key, said)) = line.trim().split_once(':').filter(|_| valid) else {
@@ -247,10 +261,13 @@ mod ddc {
             match key {
                 "I2C bus" => {
                     let bus = said.trim().strip_prefix("/dev/i2c-");
-                    all.extend(bus.and_then(|b| b.parse().ok()).map(|b| (b, String::new())));
+                    if let Some(bus) = bus.and_then(|b| b.parse().ok()) {
+                        all.push((bus, String::new()));
+                        listed = true;
+                    }
                 }
                 // Its maker, model and serial number: the model alone.
-                "Monitor" => {
+                "Monitor" if listed => {
                     if let (Some(last), Some(model)) = (all.last_mut(), said.split(':').nth(1)) {
                         last.1 = model.trim().to_string();
                     }
@@ -270,21 +287,25 @@ mod ddc {
     }
 
     async fn read(bus: u32) -> Result<(u32, u32), String> {
-        let said = run(&["getvcp", "10", "--brief", "--bus", &bus.to_string()]).await?;
-        reading(&said).ok_or_else(|| "the monitor did not say how bright it is".to_string())
+        let bus = bus.to_string();
+        let said = run(&["getvcp", "10", "--brief", "--bus", &bus], MONITOR).await?;
+        said.and_then(|said| reading(&said))
+            .ok_or_else(|| "the monitor did not say how bright it is".to_string())
     }
 
-    pub(super) async fn screens() -> Vec<Screen> {
-        let Ok(said) = run(&["detect", "--brief"]).await else {
-            return Vec::new();
+    pub(super) async fn screens() -> Result<Vec<Screen>, String> {
+        let Some(said) = run(&["detect", "--brief"], LOOK).await? else {
+            return Ok(Vec::new());
         };
         let asked: Vec<_> = found(&said)
             .into_iter()
             .map(|(bus, name)| (bus, name, tokio::spawn(read(bus))))
             .collect();
         let mut all = Vec::new();
+        let mut told = BTreeSet::new();
         for (bus, name, read) in asked {
             if let Ok(Ok((now, most))) = read.await {
+                told.insert(bus);
                 all.push(Screen {
                     id: format!("ddc:{bus}"),
                     name,
@@ -293,22 +314,31 @@ mod ddc {
                 });
             }
         }
-        all
+        *TOLD.lock().unwrap_or_else(|e| e.into_inner()) = told;
+        Ok(all)
     }
 
     pub(super) async fn set(which: &str, percent: u8) -> Result<(), String> {
         let bus: u32 = which.parse().map_err(|_| NOT_THERE.to_string())?;
+        if !TOLD
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&bus)
+        {
+            return Err(NOT_THERE.to_string());
+        }
         let (_, most) = read(bus).await?;
-        let to = value(percent, 0, most).to_string();
-        run(&["setvcp", "10", &to, "--bus", &bus.to_string()])
-            .await
+        let (to, bus) = (value(percent, 0, most).to_string(), bus.to_string());
+        run(&["setvcp", "10", &to, "--bus", &bus], MONITOR)
+            .await?
             .map(drop)
+            .ok_or_else(|| "the monitor did not take it".to_string())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
 
     use super::*;
 
@@ -507,6 +537,10 @@ Display 2
    I2C bus:          /dev/i2c-11
    DRM connector:    card0-DP-2
    Monitor:          GSM::
+
+Display 3
+   USB bus:          3:5
+   Monitor:          APP:Cinema:1
 ";
         let found = ddc::found(said);
         assert_eq!(found, [(4, "DELL U2415".into()), (11, String::new())]);
@@ -518,7 +552,8 @@ Display 2
 
     #[tokio::test]
     async fn a_screen_that_is_not_there_is_said_not_to_be() {
-        for id in ["panel:none", "ddc:-1", "ddc:x", "other:1", ""] {
+        // A bus not told of is not written to.
+        for id in ["panel:none", "ddc:3", "ddc:-1", "ddc:x", "other:1", ""] {
             assert_eq!(set(id, 50).await, Err(NOT_THERE.to_string()), "{id}");
         }
     }
