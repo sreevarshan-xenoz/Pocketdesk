@@ -6,6 +6,7 @@ what every session loads small. `git log` holds the commit-level detail.
 
 Add each new entry at the top, at the milestone level.
 
+- 2026-12-29: **Printing from the phone: too many copies, and a removed computer.** More than 99 copies are refused with a reason, not made 99 in silence; a document for a computer that was removed since leaves nothing open on the phone. **Checked:** tests.
 - 2026-12-29: **Printing in colour on a printer set to grey (Linux).** A document sent in colour is printed in colour also where CUPS has the printer set to grey. **Checked:** tests, and the options as CUPS gets them. **Not checked:** a colour printer.
 - 2026-12-29: **Printing from the phone: done means the whole document.** The phone says that a document is printed only once the printer's queue has all of it, not its first page, and waits up to ten minutes for that; one cancelled while the computer still works on it is stopped there too. Two copies come out as two whole documents also from a Windows driver that repeats each page. **Checked:** tests, and with a stand-in phone that went away in the middle: the computer's print command ended with it. **Not checked:** a real printer.
 - 2026-12-29: **Printing from the phone, after a second look.** A job cancelled in its first moment is not sent. The print dialog asks each computer once as it opens, not twice, and a computer saved under two addresses keeps its printers when only one of them answers; a document goes by that one. **Checked:** tests, and the service on the emulated phone.

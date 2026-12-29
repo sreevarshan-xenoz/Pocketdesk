@@ -50,7 +50,8 @@ class ComputerPrintersTest {
         assertEquals("long", said.getString("sides"))
         assertFalse(said.getBoolean("colour"))
         assertFalse(said.has("paper"))
-        assertEquals(99, JSONObject(ask.copy(copies = 500, paper = "a4").json()).getInt("copies"))
+        // Not fewer in silence: the computer refuses them.
+        assertEquals(500, JSONObject(ask.copy(copies = 500, paper = "a4").json()).getInt("copies"))
     }
 
     @Test

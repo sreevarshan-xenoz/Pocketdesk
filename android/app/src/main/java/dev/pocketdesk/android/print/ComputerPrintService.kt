@@ -56,7 +56,8 @@ class ComputerPrintService : PrintService() {
         val info = job.info
         val parts = info.printerId?.localId?.let(ComputerPrinters::parts)
         val host = parts?.let { (computer, _) -> ComputerPrinters.host(computer, reachedFirst(computer)) { idOf(it) } }
-        val document = job.document.data
+        // Asked for last: what it gives is ours to close.
+        val document = if (host == null) null else job.document.data
         if (parts == null || host == null || document == null) {
             job.fail(getString(R.string.print_no_computer))
             return

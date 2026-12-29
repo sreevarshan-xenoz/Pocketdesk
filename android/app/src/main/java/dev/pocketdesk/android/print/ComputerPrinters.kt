@@ -26,16 +26,13 @@ data class PrintAsk(
     fun json(): String = JSONObject()
         .put("printer", printer)
         .put("title", title)
-        .put("copies", copies.coerceIn(1, MOST_COPIES))
+        // More than it prints at once, the computer refuses.
+        .put("copies", copies.coerceAtLeast(1))
         .put("colour", colour)
         .put("sides", sides.word)
         // Left out when null: the printer's own.
         .put("paper", paper)
         .toString()
-
-    private companion object {
-        const val MOST_COPIES = 99
-    }
 }
 
 /** The computers' printers as Android's print dialog knows them; kept apart from Android so it is tested. */
