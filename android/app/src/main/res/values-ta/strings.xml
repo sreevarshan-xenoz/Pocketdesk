@@ -1160,6 +1160,14 @@
     <string name="note_no_file">முதலில் %1$s இல் உள்ள Pocketdesk இல் குறிப்புகளுக்கு ஒரு கோப்பைத் தேர்ந்தெடுக்கவும் (அமைப்புகள், ஃபோன்கள்).</string>
     <string name="note_not_allowed">இந்த ஃபோன் %1$s இல் குறிப்புகளைச் சேர்க்க அனுமதி இல்லை. கணினியில் உள்ள Pocketdesk இல் (சாதனங்கள்) இதற்கு என் குறிப்புகளில் சேர் என்பதை இயக்கவும்.</string>
     <string name="note_not_written">%1$s ஆல் குறிப்பை அதன் குறிப்புக் கோப்பில் எழுத முடியவில்லை.</string>
+    <string name="settings_print">கணினியில் அச்சிடு</string>
+    <string name="settings_print_summary">கணினி இயங்கும்போது, இந்தத் தொலைபேசியின் எந்தச் செயலியின் அச்சிடும் உரையாடலிலும் கணினியின் அச்சுப்பொறிகள் தெரியும். கணினியின் Devices பக்கத்தில், இந்தத் தொலைபேசிக்கு \"Send files\" தேவை.</string>
+    <string name="settings_print_android">அச்சிடும் உரையாடலில் இல்லையா?</string>
+    <string name="settings_print_android_summary">Android இன் அச்சு அமைப்புகளைத் திறந்து அங்கே Pocketdesk ஐ இயக்கவும்</string>
+    <string name="print_failed">அச்சிடப்படவில்லை: %1$s</string>
+    <string name="print_no_computer">அச்சிடப்படவில்லை: அந்தக் கணினி இந்தத் தொலைபேசியில் இப்போது சேமிக்கப்படவில்லை</string>
+    <string name="print_too_large">ஆவணம் 64 MB ஐ விடப் பெரியது</string>
+    <string name="print_resolution">அங்குலத்துக்கு 300 புள்ளிகள்</string>
     <string name="settings_note_to_computer">கணினிக்குக் குறிப்பு</string>
     <string name="settings_note_to_computer_summary">பகிர்வுப் பட்டியலில்: உரை அல்லது இணைப்பு, நேரத்துடன், உங்கள் கணினியில் உள்ள Pocketdesk இல் தேர்ந்தெடுத்த குறிப்புக் கோப்பில் சேர்க்கப்படும்</string>
     <string name="card_state">அதன் நிலை</string>

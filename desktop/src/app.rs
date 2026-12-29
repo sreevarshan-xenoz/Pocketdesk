@@ -110,7 +110,7 @@ pub(crate) const PERMISSIONS: [(Capability, &str, &str); 26] = [
     (
         Capability::Files,
         "Send files",
-        "Send files to this computer, and share the phone's own folders and photos here.",
+        "Send files to this computer, print on its printers, and share the phone's own folders and photos here.",
     ),
     (
         Capability::Browse,

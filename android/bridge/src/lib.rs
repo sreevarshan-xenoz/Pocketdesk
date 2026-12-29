@@ -33,6 +33,7 @@ mod phone_actions;
 mod phone_file_requests;
 mod phone_screen;
 mod photo_requests;
+pub mod print;
 mod quiet_requests;
 mod rates;
 mod remote_devices;
@@ -2641,6 +2642,59 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeBrightn
     let percent = percent.max(0) as u32;
     let json = envelope(RUNTIME.block_on(api::brightness(address, port as u16, screen, percent)));
     to_jstring(&mut env, json)
+}
+
+/// The computer's printers: `{"ok": {ok, error?, off?, printers?}}`, or
+/// `{"ok": {"silent": true}}` from a computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePrinters(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(print::printers(address, port as u16)));
+    to_jstring(&mut env, json)
+}
+
+/// Print the PDF behind `fd`, which this takes over, as `job` (JSON) says;
+/// `id` is what [`Java_dev_pocketdesk_android_bridge_RustCore_nativeCancelPrint`]
+/// stops it by.
+#[cfg(unix)]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePrint(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    fd: jint,
+    id: JString<'_>,
+    job: JString<'_>,
+) -> jstring {
+    use std::os::fd::FromRawFd;
+    let address = jstring_to_string(&mut env, &address);
+    let id = jstring_to_string(&mut env, &id);
+    let job = serde_json::from_str(&jstring_to_string(&mut env, &job)).unwrap_or_default();
+    let done = if fd < 0 {
+        Err("no file descriptor".to_string())
+    } else {
+        // SAFETY: the caller gives up `fd` (ParcelFileDescriptor.detachFd),
+        // so this File is its only owner and closes it.
+        let file = unsafe { std::fs::File::from_raw_fd(fd) };
+        RUNTIME.block_on(print::print(address, port as u16, file, id, job))
+    };
+    to_jstring(&mut env, envelope_unit(done))
+}
+
+/// Stop the print job called `id`, if it is still on its way.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeCancelPrint(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    id: JString<'_>,
+) {
+    print::cancel(&jstring_to_string(&mut env, &id));
 }
 
 /// Open a terminal on the computer: its id.

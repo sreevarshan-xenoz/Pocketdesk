@@ -401,6 +401,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                         noteShown = it
                     },
                 )
+                PrintingSetting()
                 // BF1: `pocketdesk done` saying a command on the computer ended.
                 SettingSwitch(
                     stringResource(R.string.settings_computer_alerts),

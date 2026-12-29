@@ -4330,10 +4330,14 @@ Built 2026-12-29. "Power" in the computer's menu on the phone, then "Screen brig
 
 ## 320. Print from the phone
 
-Built 2026-12-29. Print to a real printer on Windows has not been tried: there the pages are drawn by Windows' own reader of PDFs, which only a Windows PC has.
+Built 2026-12-29. Print in any app on the phone, and the computer's printer picked there. Print to a real printer on Windows has not been tried: there the pages are drawn by Windows' own reader of PDFs, which only a Windows PC has.
 
 - [ ] On the Windows PC, a printer it has: a page of text and a photo come out sharp, whole, and as large as they should be, on the paper that was picked. (where: owner)
 - [ ] On the Windows PC, two copies on both sides, and black and white, as the printer can: as asked. (where: owner)
 - [ ] On the Windows PC, a document with a page that lies sideways: that page is printed the long way. (where: owner)
 - [ ] On the Linux computer, the same three, its printer set up in the system's own settings. (where: owner)
 - [ ] A printer that is off: the phone does not wait for ever, and the document is in the computer's own queue. (where: owner)
+- [ ] In the phone's print dialog (a photo in the gallery, a page in the browser), the computer's printers are listed by their names with the computer's name under them, within a few seconds, with the app closed too; picked, the paper, colour and both sides are what that printer has. (where: owner)
+- [ ] Away from home, over the internet: the same, and it prints. (where: owner)
+- [ ] The job cancelled in the phone's print notification while it is sent: nothing is printed. The computer switched off after the printer was picked: the notification says that it was not printed, and why. (where: owner)
+- [ ] "Print on the computer" off in the phone's Settings: Pocketdesk is gone from Android's print settings; on again, it is back, and "Not in the print dialog?" opens them. (where: owner)

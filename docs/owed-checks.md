@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1636 open items.
+1640 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 265 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 269 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1033,6 +1033,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Windows PC, a document with a page that lies sideways: that page is printed the long way. (where: owner)
 - On the Linux computer, the same three, its printer set up in the system's own settings. (where: owner)
 - A printer that is off: the phone does not wait for ever, and the document is in the computer's own queue. (where: owner)
+- In the phone's print dialog (a photo in the gallery, a page in the browser), the computer's printers are listed by their names with the computer's name under them, within a few seconds, with the app closed too; picked, the paper, colour and both sides are what that printer has. (where: owner)
+- Away from home, over the internet: the same, and it prints. (where: owner)
+- The job cancelled in the phone's print notification while it is sent: nothing is printed. The computer switched off after the printer was picked: the notification says that it was not printed, and why. (where: owner)
+- "Print on the computer" off in the phone's Settings: Pocketdesk is gone from Android's print settings; on again, it is back, and "Not in the print dialog?" opens them. (where: owner)
 
 ## A phone with a SIM
 

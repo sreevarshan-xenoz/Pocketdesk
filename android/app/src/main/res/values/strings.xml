@@ -1171,6 +1171,14 @@
     <string name="note_no_file">Pick a file for notes in Pocketdesk on %1$s first (Settings, Phones).</string>
     <string name="note_not_allowed">This phone may not add notes on %1$s. Turn on Add to my notes for it in Pocketdesk on the computer (Devices).</string>
     <string name="note_not_written">%1$s could not write the note to its notes file.</string>
+    <string name="settings_print">Print on the computer</string>
+    <string name="settings_print_summary">The computer\'s printers show in the print dialog of any app on this phone, while the computer is on. In its Devices, this phone needs \"Send files\".</string>
+    <string name="settings_print_android">Not in the print dialog?</string>
+    <string name="settings_print_android_summary">Open Android\'s own print settings and turn on Pocketdesk there</string>
+    <string name="print_failed">Not printed: %1$s</string>
+    <string name="print_no_computer">Not printed: that computer is not saved on this phone any more</string>
+    <string name="print_too_large">The document is larger than 64 MB</string>
+    <string name="print_resolution">300 dots per inch</string>
     <string name="settings_note_to_computer">Note to computer</string>
     <string name="settings_note_to_computer_summary">In the share sheet: text or a link is added, with the time, to the notes file picked in Pocketdesk on your computer</string>
     <string name="card_state">How it is doing</string>
