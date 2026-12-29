@@ -40,6 +40,7 @@ pub mod latency_trace;
 pub mod latest_frame;
 pub mod low_link;
 pub mod portal_input;
+pub mod recording;
 pub mod session;
 pub mod session_telemetry;
 pub mod sessions;

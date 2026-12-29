@@ -89,6 +89,8 @@ fun QuickSettingsSheet(
     onOpenPower: () -> Unit,
     onBlackout: () -> Unit,
     onPip: () -> Unit,
+    recording: Boolean,
+    onSetRecording: (Boolean) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -172,6 +174,7 @@ fun QuickSettingsSheet(
 
             GroupHeader(stringResource(R.string.settings_this_phone))
             ToggleRow(LlIcons.Volume, stringResource(R.string.row_desktop_sound), desktopSound, onSetDesktopSound)
+            ToggleRow(LlIcons.Record, stringResource(R.string.row_record), recording, onSetRecording)
             OpenRow(
                 LlIcons.Pin,
                 stringResource(R.string.row_pairing),

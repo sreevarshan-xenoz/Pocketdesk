@@ -61,6 +61,7 @@ object LlIcons {
     val Volume = LlGlyph(R.drawable.ic_ll_volume)
     val VolumeOff = LlGlyph(R.drawable.ic_ll_volume_off)
     val Mic = LlGlyph(R.drawable.ic_ll_mic)
+    val Record = LlGlyph(R.drawable.ic_ll_record)
     val Pin = LlGlyph(R.drawable.ic_ll_pin)
     val Notifications = LlGlyph(R.drawable.ic_ll_notifications)
     val Clipboard = LlGlyph(R.drawable.ic_ll_clipboard)

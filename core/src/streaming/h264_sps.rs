@@ -11,7 +11,7 @@ pub fn picture_size(access_unit: &[u8]) -> Option<(u16, u16)> {
 }
 
 /// The NAL units of an Annex-B stream, each without its start code.
-fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
+pub(super) fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
     let mut starts = Vec::new();
     let mut i = 0;
     while i + 3 <= data.len() {
@@ -43,7 +43,7 @@ fn nal_units(data: &[u8]) -> impl Iterator<Item = &[u8]> {
 }
 
 /// The NAL payload without its emulation prevention bytes (`00 00 03`).
-fn unescape(payload: &[u8]) -> Vec<u8> {
+pub(super) fn unescape(payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(payload.len());
     let mut zeros = 0;
     for &byte in payload {
@@ -58,25 +58,29 @@ fn unescape(payload: &[u8]) -> Vec<u8> {
 }
 
 /// Reads bits, most significant first, and exp-Golomb codes.
-struct Bits<'a> {
+pub(super) struct Bits<'a> {
     data: &'a [u8],
     at: usize,
 }
 
-impl Bits<'_> {
-    fn bit(&mut self) -> Option<u32> {
+impl<'a> Bits<'a> {
+    pub(super) fn new(data: &'a [u8]) -> Self {
+        Self { data, at: 0 }
+    }
+
+    pub(super) fn bit(&mut self) -> Option<u32> {
         let byte = *self.data.get(self.at / 8)?;
         let bit = (byte >> (7 - self.at % 8)) & 1;
         self.at += 1;
         Some(u32::from(bit))
     }
 
-    fn bits(&mut self, n: u32) -> Option<u32> {
+    pub(super) fn bits(&mut self, n: u32) -> Option<u32> {
         (0..n).try_fold(0u32, |acc, _| Some((acc << 1) | self.bit()?))
     }
 
     /// An unsigned exp-Golomb code, `ue(v)`.
-    fn ue(&mut self) -> Option<u32> {
+    pub(super) fn ue(&mut self) -> Option<u32> {
         let mut zeros = 0;
         while self.bit()? == 0 {
             zeros += 1;
@@ -106,7 +110,7 @@ pub const MAX_SIDE: u64 = 8192;
 const HIGH_PROFILES: [u32; 13] = [100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135];
 
 fn sps_size(rbsp: &[u8]) -> Option<(u16, u16)> {
-    let mut r = Bits { data: rbsp, at: 0 };
+    let mut r = Bits::new(rbsp);
     let profile = r.bits(8)?;
     r.bits(16)?; // constraint flags, level
     r.ue()?; // seq_parameter_set_id
@@ -275,14 +279,14 @@ mod tests {
     }
 
     impl Writer {
-        fn bits(&mut self, value: u32, n: u32) -> &mut Self {
+        pub(super) fn bits(&mut self, value: u32, n: u32) -> &mut Self {
             for i in (0..n).rev() {
                 self.bits.push((value >> i) & 1 == 1);
             }
             self
         }
 
-        fn ue(&mut self, value: u32) -> &mut Self {
+        pub(super) fn ue(&mut self, value: u32) -> &mut Self {
             let coded = u64::from(value) + 1;
             let len = 64 - coded.leading_zeros();
             for _ in 1..len {

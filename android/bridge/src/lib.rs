@@ -36,6 +36,7 @@ mod photo_requests;
 pub mod print;
 mod quiet_requests;
 mod rates;
+mod record;
 mod remote_devices;
 mod session;
 mod tasks;
@@ -2695,6 +2696,53 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeCancelP
     id: JString<'_>,
 ) {
     print::cancel(&jstring_to_string(&mut env, &id));
+}
+
+/// Record the session, from the next picture that stands on its own.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRecordStart(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    sound: jboolean,
+) {
+    record::start(sound != 0);
+    RUNTIME.spawn(record::ask_keyframes());
+}
+
+/// How the recording goes: `{on, wants, done, ms, bytes, error}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRecordState(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let json = serde_json::to_string(&record::state()).unwrap_or_default();
+    to_jstring(&mut env, json)
+}
+
+/// The file the recording waits for, which this takes over.
+#[cfg(unix)]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRecordFile(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    fd: jint,
+) {
+    use std::os::fd::FromRawFd;
+    if fd >= 0 {
+        // SAFETY: the caller gives up `fd` (ParcelFileDescriptor.detachFd),
+        // so this File is its only owner and closes it.
+        record::give(unsafe { std::fs::File::from_raw_fd(fd) });
+    }
+}
+
+/// End the recording, its last file whole once this returns; its state.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRecordStop(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    let json = serde_json::to_string(&record::stop()).unwrap_or_default();
+    to_jstring(&mut env, json)
 }
 
 /// Open a terminal on the computer: its id.

@@ -22,6 +22,7 @@ object Prefs {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_DYNAMIC_COLOR = "dynamic_color"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_RECORD_SOUND = "record_sound"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect"
     private const val KEY_RETRY_TRANSFERS = "retry_transfers"
     private const val KEY_VOLUME_KEYS = "volume_keys"
@@ -141,6 +142,14 @@ object Prefs {
 
     fun setDynamicColor(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_DYNAMIC_COLOR, enabled) }
+        bump()
+    }
+
+    /** Whether a recorded session has its sound. */
+    fun recordSound(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_RECORD_SOUND, true)
+
+    fun setRecordSound(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_RECORD_SOUND, enabled) }
         bump()
     }
 

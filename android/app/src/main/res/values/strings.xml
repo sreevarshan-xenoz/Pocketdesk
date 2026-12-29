@@ -1577,4 +1577,20 @@
     <string name="slides_paused">Pocketdesk is paused on the computer.</string>
     <string name="slides_no_python">LibreOffice is open there, but its Python part is missing: install python3-uno (Debian, Ubuntu) or libreoffice-pyuno (Fedora).</string>
     <string name="slides_not_reached">The program with the slides is open there but does not answer. A dialog may be open in it, or it was installed as a Flatpak or Snap, which cannot be asked.</string>
+    <string name="row_record">Record the session</string>
+    <string name="record_stop">Recording. Stop</string>
+    <string name="record_on">Recording</string>
+    <string name="record_slow">The phone\'s storage is too slow.</string>
+    <string name="record_no_file">The phone could not make the file.</string>
+    <string name="record_open">Open</string>
+    <string name="record_saved_app">Saved in Movies in the app\'s own folder.</string>
+    <string name="record_full">The recording ended: the phone is nearly full.</string>
+    <string name="record_failed">The recording ended. %1$s</string>
+    <string name="record_nothing">Nothing was recorded.</string>
+    <string name="settings_record_sound">Sound in recordings</string>
+    <string name="settings_record_sound_summary">A session recorded from its menu has the computer\'s sound too, while the phone plays it</string>
+    <plurals name="record_saved">
+        <item quantity="one">Saved in Movies/Pocketdesk.</item>
+        <item quantity="other">%1$d videos saved in Movies/Pocketdesk.</item>
+    </plurals>
 </resources>
