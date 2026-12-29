@@ -320,6 +320,24 @@ object DownloadTarget {
         return Target(descriptor, context, null, null, document)
     }
 
+    /** A new, empty video named like [name] in Movies/Pocketdesk, where the gallery shows it. */
+    fun createVideo(context: Context, name: String): Target? = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return@runCatching createLegacy(context, name, emptyList(), Environment.DIRECTORY_MOVIES)
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/$FOLDER")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+        val descriptor = runCatching { resolver.openFileDescriptor(uri, "rw") }.getOrNull()
+        if (descriptor == null) resolver.delete(uri, null, null)
+        descriptor?.let { Target(it, context, uri, null) }
+    }.getOrNull()
+
     private fun createMedia(context: Context, name: String, folders: List<String>): Target? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val under = (listOf(Environment.DIRECTORY_DOWNLOADS, FOLDER) + folders).joinToString("/")
@@ -340,8 +358,13 @@ object DownloadTarget {
         return Target(descriptor, context, uri, null)
     }
 
-    private fun createLegacy(context: Context, name: String, folders: List<String>): Target? {
-        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return null
+    private fun createLegacy(
+        context: Context,
+        name: String,
+        folders: List<String>,
+        kind: String = Environment.DIRECTORY_DOWNLOADS,
+    ): Target? {
+        val base = context.getExternalFilesDir(kind) ?: return null
         val dir = folders.fold(File(base, FOLDER)) { parent, folder -> File(parent, folder) }.apply { mkdirs() }
         val ext = DownloadName.extension(name).let { if (it.isEmpty()) "" else ".$it" }
         val stem = if (ext.isEmpty()) name else name.dropLast(ext.length)

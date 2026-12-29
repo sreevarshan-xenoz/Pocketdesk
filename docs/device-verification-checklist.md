@@ -4355,3 +4355,14 @@ Built 2026-12-29. A tag written on the phone and touched with it: opens a comput
 - [ ] A tag of Pocketdesk's held to the phone while the computer is still being picked: nothing happens. Set up again for something else, the list has it once, with its new work. (where: owner)
 - [ ] NFC off in Android: Settings says so, and opens Android's switch. (where: owner)
 - [ ] Away from home, on mobile data with the app closed, a tag that presses a deck button does so within half a minute. (where: owner)
+
+## 322. Record a session
+
+Built 2026-12-29. "Record the session" in the session's menu writes the computer's video, and the sound the phone plays, into an MP4 in Movies/Pocketdesk. The writing is checked with a real session on a headless Sway and ffmpeg, without sound; no phone has recorded yet.
+
+- [ ] A minute of a video with speech on the computer, recorded: the phone's gallery plays it, picture and sound together to the end, and it can be scrubbed. The same file plays on the computer. (where: owner)
+- [ ] The red dot counts, and a tap on it ends the recording; "Saved in Movies/Pocketdesk" and Open come up. (where: owner)
+- [ ] A single window picked while it records: two videos, each at its own size. (where: owner)
+- [ ] The session left, and the phone's screen turned off, while it records: the video up to then is saved. (where: owner)
+- [ ] With "Sound in recordings" off, the video is silent. (where: owner)
+- [ ] The picture of the session is as smooth with the recording on as without. (where: owner)

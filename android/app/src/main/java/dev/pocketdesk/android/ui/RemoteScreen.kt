@@ -1035,6 +1035,8 @@ fun RemoteScreen(
         }
     }
 
+    val recording = rememberSessionRecording(status is StreamStatus.Up, snackbar, scope)
+
     val metrics = remember { context.resources.displayMetrics }
 
     // UI refresh: transparent Scaffold purely for the snackbar host.
@@ -1402,6 +1404,9 @@ fun RemoteScreen(
                                 details = dev.pocketdesk.android.Prefs.connectionDetails(context),
                                 live = status is StreamStatus.Up,
                             )
+                            recording.ms?.let {
+                                RecordingMark(it, { recording.turn(false) }, Modifier.padding(top = 6.dp))
+                            }
                             // A live WAN link keeps a small badge reporting *how* it
                             // is connected (R4 A1) — punched-direct vs relayed, since
                             // relayed is a normal first-class state iroh keeps trying
@@ -1990,6 +1995,11 @@ fun RemoteScreen(
                 showQuick = false
                 (context.findActivity() as? dev.pocketdesk.android.MainActivity)
                     ?.enterSessionPictureInPicture(videoSize.width, videoSize.height)
+            },
+            recording = recording.ms != null,
+            onSetRecording = { on ->
+                showQuick = false
+                recording.turn(on)
             },
         )
     }

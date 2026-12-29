@@ -584,7 +584,7 @@ pub enum Piece {
 }
 
 impl Piece {
-    fn size(&self) -> usize {
+    pub fn size(&self) -> usize {
         match self {
             Self::Picture { unit, .. } => unit.len(),
             Self::Sound { packet, .. } => packet.len(),
@@ -602,6 +602,8 @@ pub struct Recording<W: Write + Seek> {
     /// What waits for a file, from a keyframe on.
     held: Vec<Piece>,
     held_bytes: usize,
+    /// A file that came with nothing to go in it yet.
+    spare: Option<W>,
     /// The files done, and the time in them.
     done: u32,
     recorded: Duration,
@@ -613,6 +615,7 @@ impl<W: Write + Seek> Default for Recording<W> {
             file: None,
             held: Vec::new(),
             held_bytes: 0,
+            spare: None,
             done: 0,
             recorded: Duration::ZERO,
         }
@@ -677,11 +680,18 @@ impl<W: Write + Seek> Recording<W> {
             self.held_bytes = piece.size();
         }
         self.held.push(piece);
-        Ok(())
+        match self.spare.take() {
+            Some(out) => self.give(out, unix),
+            None => Ok(()),
+        }
     }
 
     /// The file it waits for.
     pub fn give(&mut self, out: W, unix: u64) -> io::Result<()> {
+        if self.held.is_empty() {
+            self.spare = Some(out);
+            return Ok(());
+        }
         let mut held = std::mem::take(&mut self.held).into_iter();
         self.held_bytes = 0;
         if let Some(Piece::Picture { unit, came, .. }) = held.next() {
@@ -906,6 +916,10 @@ mod tests {
         let mut all = Recording::<Cursor<Vec<u8>>>::default();
         all.add(picture(delta(), false, 0), 0).unwrap();
         assert!(!all.wants(), "nothing to follow yet");
+        let mut early = Recording::default();
+        early.give(Cursor::new(Vec::new()), 0).unwrap();
+        early.add(picture(key(&AVC, 0x65), true, 0), 0).unwrap();
+        assert!(!early.wants() && early.file.is_some(), "it had come before");
         all.add(picture(key(&AVC, 0x65), true, 100), 0).unwrap();
         all.add(picture(delta(), false, 200), 0).unwrap();
         assert!(all.wants());

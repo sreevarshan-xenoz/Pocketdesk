@@ -292,6 +292,10 @@ object RustCore {
     private external fun nativePrinters(address: String, port: Int): String
     private external fun nativePrint(address: String, port: Int, fd: Int, id: String, job: String): String
     private external fun nativeCancelPrint(id: String)
+    private external fun nativeRecordStart(sound: Boolean)
+    private external fun nativeRecordState(): String
+    private external fun nativeRecordFile(fd: Int)
+    private external fun nativeRecordStop(): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
@@ -1682,6 +1686,18 @@ object RustCore {
         envelope(nativePrint(address, port, file.detachFd(), id, job)).map { }
 
     fun cancelPrint(id: String) = nativeCancelPrint(id)
+
+    /** Record the session from its next whole picture, with what the phone hears of it when [sound]. */
+    fun recordStart(sound: Boolean) = nativeRecordStart(sound)
+
+    /** How the recording goes, as JSON. */
+    fun recordState(): String = nativeRecordState()
+
+    /** The file the recording waits for, which it closes. */
+    fun recordFile(file: android.os.ParcelFileDescriptor) = nativeRecordFile(file.detachFd())
+
+    /** End the recording. Blocks until its last file is whole; how it went, as JSON. */
+    fun recordStop(): String = nativeRecordStop()
 
     /** Run [command] on the computer: the answer's JSON. Blocks until it ended, a minute at most. */
     fun executeRemoteCommand(address: String, port: Int, command: String): Result<String> =

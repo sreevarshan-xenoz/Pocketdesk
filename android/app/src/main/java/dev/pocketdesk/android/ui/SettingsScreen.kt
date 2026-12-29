@@ -230,6 +230,12 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     { Prefs.setAutoReconnect(context, it) },
                 )
                 SettingSwitch(
+                    stringResource(R.string.settings_record_sound),
+                    stringResource(R.string.settings_record_sound_summary),
+                    Prefs.recordSound(context),
+                    { Prefs.setRecordSound(context, it) },
+                )
+                SettingSwitch(
                     stringResource(R.string.settings_volume_keys),
                     stringResource(R.string.settings_volume_keys_summary),
                     Prefs.volumeKeys(context),

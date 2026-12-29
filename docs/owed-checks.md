@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1649 open items.
+1655 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 278 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 284 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1049,6 +1049,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - A tag of Pocketdesk's held to the phone while the computer is still being picked: nothing happens. Set up again for something else, the list has it once, with its new work. (where: owner)
 - NFC off in Android: Settings says so, and opens Android's switch. (where: owner)
 - Away from home, on mobile data with the app closed, a tag that presses a deck button does so within half a minute. (where: owner)
+
+**322. Record a session**
+
+- A minute of a video with speech on the computer, recorded: the phone's gallery plays it, picture and sound together to the end, and it can be scrubbed. The same file plays on the computer. (where: owner)
+- The red dot counts, and a tap on it ends the recording; "Saved in Movies/Pocketdesk" and Open come up. (where: owner)
+- A single window picked while it records: two videos, each at its own size. (where: owner)
+- The session left, and the phone's screen turned off, while it records: the video up to then is saved. (where: owner)
+- With "Sound in recordings" off, the video is silent. (where: owner)
+- The picture of the session is as smooth with the recording on as without. (where: owner)
 
 ## A phone with a SIM
 

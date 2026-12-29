@@ -1552,4 +1552,17 @@
     <string name="slides_paused">கணினியில் Pocketdesk இடைநிறுத்தப்பட்டுள்ளது.</string>
     <string name="slides_no_python">அங்கே LibreOffice திறந்துள்ளது, ஆனால் அதன் Python பகுதி இல்லை: python3-uno (Debian, Ubuntu) அல்லது libreoffice-pyuno (Fedora) ஐ நிறுவவும்.</string>
     <string name="slides_not_reached">ஸ்லைடுகள் உள்ள நிரல் திறந்துள்ளது, ஆனால் பதிலளிக்கவில்லை. அதில் ஒரு உரையாடல் பெட்டி திறந்திருக்கலாம், அல்லது அது Flatpak அல்லது Snap ஆக நிறுவப்பட்டிருக்கலாம்; அவற்றைக் கேட்க முடியாது.</string>
+    <string name="row_record">அமர்வைப் பதிவு செய்</string>
+    <string name="record_stop">பதிவாகிறது. நிறுத்து</string>
+    <string name="record_open">திற</string>
+    <string name="record_saved_app">செயலியின் சொந்தக் கோப்புறையில் Movies இல் சேமிக்கப்பட்டது.</string>
+    <string name="record_full">பதிவு முடிந்தது: தொலைபேசியில் இடம் கிட்டத்தட்ட இல்லை.</string>
+    <string name="record_failed">பதிவு முடிந்தது. %1$s</string>
+    <string name="record_nothing">எதுவும் பதிவாகவில்லை.</string>
+    <string name="settings_record_sound">பதிவுகளில் ஒலி</string>
+    <string name="settings_record_sound_summary">அமர்வின் மெனுவிலிருந்து பதிவு செய்யும்போது, தொலைபேசி இயக்கும் கணினியின் ஒலியும் அதில் இருக்கும்</string>
+    <plurals name="record_saved">
+        <item quantity="one">Movies/Pocketdesk இல் சேமிக்கப்பட்டது.</item>
+        <item quantity="other">%1$d காணொளிகள் Movies/Pocketdesk இல் சேமிக்கப்பட்டன.</item>
+    </plurals>
 </resources>

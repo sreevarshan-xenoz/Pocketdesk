@@ -4359,6 +4359,10 @@ pub async fn receive_audio(timeout_ms: u64) -> Vec<(u64, Vec<u8>)> {
             }
         }
     }
+    let now = std::time::Instant::now();
+    for (sequence, data) in &packets {
+        crate::record::sound(*sequence, data, now);
+    }
     packets
 }
 
@@ -4392,6 +4396,7 @@ pub async fn receive_frames(timeout_ms: u64) -> Vec<FrameDto> {
         };
         match tokio::time::timeout_at(deadline, rx.recv()).await {
             Ok(Some(packet)) => {
+                crate::record::picture(&packet.data, packet.is_keyframe, packet.timestamp);
                 STREAMING_FRAME_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 STREAMING_BYTE_COUNT.fetch_add(
                     packet.data.len() as u64,
@@ -4405,6 +4410,11 @@ pub async fn receive_frames(timeout_ms: u64) -> Vec<FrameDto> {
                 while frames.len() < MAX_FRAMES_PER_RECEIVE {
                     match rx.try_recv() {
                         Ok(packet) => {
+                            crate::record::picture(
+                                &packet.data,
+                                packet.is_keyframe,
+                                packet.timestamp,
+                            );
                             STREAMING_FRAME_COUNT
                                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             STREAMING_BYTE_COUNT.fetch_add(
