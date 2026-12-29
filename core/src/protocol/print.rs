@@ -11,6 +11,10 @@ pub const PRINT: &str = "kdeconnect.pocketdesk.print";
 /// The largest document taken: it is held in memory.
 pub const MAX_DOCUMENT: u64 = 64 << 20;
 
+/// The longest a computer takes to give a document to its printer's queue;
+/// the phone waits a little longer for its word.
+pub const MOST_TIME: std::time::Duration = std::time::Duration::from_secs(600);
+
 /// The most copies asked for at once.
 pub const MAX_COPIES: u32 = 99;
 

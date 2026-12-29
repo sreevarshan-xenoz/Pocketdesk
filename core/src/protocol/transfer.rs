@@ -52,6 +52,9 @@ pub struct Pace {
     pub idle: Duration,
     /// The slowest the whole transfer may be, in bytes a second.
     pub min_bytes_per_sec: u64,
+    /// How long the receiver may work on the file, once it has it all,
+    /// before it says whether it kept it.
+    pub keeping: Duration,
 }
 
 impl Pace {
@@ -59,6 +62,7 @@ impl Pace {
     pub const DEFAULT: Pace = Pace {
         idle: Duration::from_secs(30),
         min_bytes_per_sec: 32 * 1024,
+        keeping: Duration::from_secs(30),
     };
 
     /// How long a step that works through `bytes` on the other end may take
@@ -221,7 +225,7 @@ where
     let mut status = [0u8; 1];
     // The receiver may copy the file into place before it answers.
     within(
-        pace.slow_step(size),
+        pace.keeping + pace.slow_step(size) - pace.idle,
         "waiting for the save",
         stream.read_exact(&mut status),
     )

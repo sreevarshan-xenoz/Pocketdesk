@@ -5590,6 +5590,7 @@ mod send_file_tests {
         let quick = Pace {
             idle: Duration::from_millis(100),
             min_bytes_per_sec: 1 << 20,
+            ..Pace::DEFAULT
         };
         let mut file: &[u8] = &[7u8; 64 * 1024];
         let outcome = tokio::time::timeout(

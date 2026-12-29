@@ -183,20 +183,21 @@ async fn receive(packet: &NetworkPacket, sender: &dyn DeviceSender) {
         let _slot = slot;
         let phone = crate::state::phone_name(&device);
         let (device, connection, named) = (&device, &connection, &key);
-        let done = share::receive_bytes(route, &key, size, MAX_DOCUMENT, |pdf| async move {
-            let printed = if pdf.starts_with(b"%PDF-") {
-                system::print(&job, pdf).await
-            } else {
-                Err("it is not a PDF".to_string())
-            };
-            if let Err(why) = &printed {
-                // Before the transfer's own word, which says only that it failed.
-                let no = share::refusal(named, why);
-                crate::plugins::tasks::send_to(device, connection, &no).await;
-            }
-            printed.map_err(|why| share::io_error("print", why))
-        })
-        .await;
+        let done =
+            share::receive_bytes_while(route, &key, size, MAX_DOCUMENT, true, |pdf| async move {
+                let printed = if pdf.starts_with(b"%PDF-") {
+                    system::print(&job, pdf).await
+                } else {
+                    Err("it is not a PDF".to_string())
+                };
+                if let Err(why) = &printed {
+                    // Before the transfer's own word, which says only that it failed.
+                    let no = share::refusal(named, why);
+                    crate::plugins::tasks::send_to(device, connection, &no).await;
+                }
+                printed.map_err(|why| share::io_error("print", why))
+            })
+            .await;
         match done {
             Ok(()) => tracing::info!("Printing a document of {size} bytes from {phone}"),
             Err(e) => tracing::warn!("A document from {phone} was not printed: {e}"),

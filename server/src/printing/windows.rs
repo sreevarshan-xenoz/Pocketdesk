@@ -24,11 +24,13 @@ use windows::Win32::Graphics::Printing::{
     PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_HANDLE, PRINTER_INFO_5W,
 };
 use windows::Win32::Storage::Xps::{
-    AbortDoc, DC_COLORDEVICE, DC_COPIES, DC_DUPLEX, DC_PAPERS, DOCINFOW, DeviceCapabilitiesW,
-    EndDoc, EndPage, PRINTER_DEVICE_CAPABILITIES, StartDocW, StartPage,
+    AbortDoc, DC_COLLATE, DC_COLORDEVICE, DC_COPIES, DC_DUPLEX, DC_PAPERS, DOCINFOW,
+    DeviceCapabilitiesW, EndDoc, EndPage, PRINTER_DEVICE_CAPABILITIES, StartDocW, StartPage,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
+
+use pocketdesk_core::protocol::print::MOST_TIME;
 
 use super::{Job, Printer, Sides};
 
@@ -36,9 +38,11 @@ use super::{Job, Printer, Sides};
 /// printer on the network may ask it.
 const ASKED: Duration = Duration::from_secs(8);
 
-/// How long a phone waits for its pages; one whose first is taken by then
-/// is told that it is printing, and the others follow.
+/// How long the printer may take over the first page, and each after it.
 const TAKEN: Duration = Duration::from_secs(90);
+
+/// How long one that was stopped has to say how far it came.
+const LAST_WORD: Duration = Duration::from_secs(3);
 
 /// How long Windows may take over one page.
 const PAGE: Duration = Duration::from_secs(60);
@@ -451,8 +455,8 @@ fn placed(
     [left, top, size.0, size.1].map(|v| v.round() as i32)
 }
 
-/// Print `pages` as `job` says; `taken` hears that the first is with the
-/// printer, `stop` ends it between two.
+/// Print `pages` as `job` says; `taken` hears of each that the printer has,
+/// `stop` ends it between two.
 fn run(
     job: &Job,
     pages: &impl Pages,
@@ -466,8 +470,10 @@ fn run(
     }
     let name = HSTRING::from(&job.printer);
     let mut lies = is_wide(pages.size(0)?);
-    // A driver that prints one copy at a time is given the pages again.
-    let by_driver = capability(&name, DC_COPIES) >= job.copies as i32;
+    // A driver that prints one copy at a time, or each page so many times,
+    // is given the pages again.
+    let whole = count == 1 || capability(&name, DC_COLLATE) == 1;
+    let by_driver = job.copies == 1 || whole && capability(&name, DC_COPIES) >= job.copies as i32;
     let mut setup = Setup::asked(&name, |to, can| {
         // SAFETY: a printer's structure holds this one of the union.
         let page = unsafe { &mut to.Anonymous1.Anonymous1 };
@@ -543,7 +549,7 @@ fn run(
             taken();
             Ok(())
         });
-        // Not when the phone has been told that nothing is printed.
+        // Not when the phone does not want it any more.
         let done = done.and_then(|()| still());
         // SAFETY: the document started above ends here, once.
         let ended = unsafe {
@@ -639,12 +645,15 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
     let turn = DRAWING
         .try_acquire()
         .map_err(|_| "the computer is still printing other documents")?;
+    let stop = Arc::new(AtomicBool::new(false));
+    // A phone that cancels drops this wait.
+    let gone = stop.clone();
+    let _gone = scopeguard(move || gone.store(true, Ordering::Relaxed));
     tokio::task::spawn_blocking(move || {
         if !names()?.contains(&job.printer) {
             return Err("that printer is not there any more".to_string());
         }
         let (tell, told) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         // On a thread of its own, for a driver may never come back.
         std::thread::Builder::new()
@@ -653,10 +662,10 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
                 let _turn = turn;
                 // SAFETY: undone below, on this thread.
                 let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-                let first = tell.clone();
+                let page = tell.clone();
                 let done = Pdf::open(&pdf).and_then(|pages| {
                     drop(pdf);
-                    let taken = || drop(first.send(None));
+                    let taken = || drop(page.send(None));
                     run(&job, &pages, None, taken, &stopped)
                 });
                 if let Err(why) = &done {
@@ -669,19 +678,24 @@ pub(super) async fn print(job: &Job, pdf: Vec<u8>) -> Result<(), String> {
                 }
             })
             .map_err(|e| e.to_string())?;
-        let until = Instant::now() + TAKEN;
-        let mut first = false;
+        let whole = Instant::now() + MOST_TIME;
         loop {
-            match told.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            let left = whole.saturating_duration_since(Instant::now());
+            match told.recv_timeout(left.min(TAKEN)) {
                 Ok(Some(done)) => return done,
-                Ok(None) => first = true,
-                Err(mpsc::RecvTimeoutError::Timeout) if first => return Ok(()),
-                Err(_) => {
-                    stop.store(true, Ordering::Relaxed);
-                    return Err("the printer did not take the document".to_string());
-                }
+                Ok(None) => {}
+                Err(_) => break,
             }
         }
+        stop.store(true, Ordering::Relaxed);
+        // It may be between two pages, and know how many copies there are.
+        let until = Instant::now() + LAST_WORD;
+        while let Ok(word) = told.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            if let Some(done) = word {
+                return done;
+            }
+        }
+        Err("the printer did not take the document".to_string())
     })
     .await
     .map_err(|e| e.to_string())?

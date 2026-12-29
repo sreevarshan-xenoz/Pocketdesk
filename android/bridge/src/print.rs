@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use pocketdesk_core::protocol::kdeconnect::NetworkPacket;
-use pocketdesk_core::protocol::print::{MAX_DOCUMENT, PRINT};
+use pocketdesk_core::protocol::print::{MAX_DOCUMENT, MOST_TIME, PRINT};
 use pocketdesk_core::protocol::transfer::Pace;
 use tokio_util::sync::CancellationToken;
 
@@ -21,10 +21,10 @@ fn running<T>(with: impl FnOnce(&mut HashMap<String, CancellationToken>) -> T) -
     with(all.get_or_insert_default())
 }
 
-/// The computer gives its queue the document before it says so, and Windows
-/// draws the pages for that.
+/// The computer gives its queue the whole document before it says so, and
+/// Windows draws the pages for that.
 const PACE: Pace = Pace {
-    idle: Duration::from_secs(120),
+    keeping: MOST_TIME.saturating_add(Duration::from_secs(30)),
     ..Pace::DEFAULT
 };
 
