@@ -623,6 +623,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     Prefs.tellOtherApps(context),
                     { Prefs.setTellOtherApps(context, it) },
                 )
+                NfcTagsSetting()
             }
 
             SettingsGroup(SettingsTopic.PAIRING, open) {

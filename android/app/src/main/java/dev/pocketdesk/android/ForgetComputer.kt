@@ -2,6 +2,7 @@ package dev.pocketdesk.android
 
 import android.content.Context
 import dev.pocketdesk.android.bridge.RustCore
+import dev.pocketdesk.android.nfc.TagStore
 import dev.pocketdesk.android.notify.AlsoToPrefs
 import dev.pocketdesk.android.shortcuts.DeckWidget
 import dev.pocketdesk.android.shortcuts.DeckWidgetPlan
@@ -25,6 +26,7 @@ object ForgetComputer {
         // Its "also send notifications to" pick goes with it (AX3).
         val removedId = HostStore.pairedDesktopId(context, address)
         HostStore.remove(context, address)
+        TagStore.forgetRemoved(context)
         // The deck widget's list for it goes too (AZ2 review).
         DeckWidget.forgetRemoved(context, DeckWidgetPlan.computerKey(address, removedId))
         AlsoToPrefs.forgetRemoved(
