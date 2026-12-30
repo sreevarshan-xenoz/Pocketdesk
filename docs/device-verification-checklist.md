@@ -4379,3 +4379,14 @@ Built 2026-12-30. "Files on this computer" on the phone, with a session or from 
 - [ ] Back, and the box's cross, go back to the folder that was open before. (where: owner)
 - [ ] Away from home, over the internet: the same. (where: owner)
 - [ ] "Find files from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+## 324. Open a program from the phone
+
+Built 2026-12-30. "Open a program" in the menu of a computer's card, and in a session's menu, lists the programs of the computer's own menu. No real phone or desktop has tried it yet.
+
+- [ ] On the Windows PC the list has the programs of the Start menu, those of the Store too, and Notepad, Calculator and a browser open in front. (where: owner)
+- [ ] On the Linux computer the list is that of its own menu, in its language, and a browser, a Flatpak or Snap program and a terminal program (htop) open. (where: owner)
+- [ ] A program opened on Linux stays open when Pocketdesk is restarted there. (where: owner)
+- [ ] In a session the list closes once the program was opened, and the program shows. (where: owner)
+- [ ] The computer locked: nothing opens, and the phone says why. (where: owner)
+- [ ] "Open programs from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)

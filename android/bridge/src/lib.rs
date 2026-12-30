@@ -2643,6 +2643,23 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFindFil
     to_jstring(&mut env, json)
 }
 
+/// The programs of the computer's menu (`open` empty), or one of them opened:
+/// `{"ok": {ok, error?, off?, programs?, opened?}}`, or `{"ok": {"silent":
+/// true}}` from a computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenProgram(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    open: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let open = jstring_to_string(&mut env, &open);
+    let json = envelope(RUNTIME.block_on(api::open_program(address, port as u16, open)));
+    to_jstring(&mut env, json)
+}
+
 /// How bright the computer's screens are (`screen` empty), or a change of
 /// one: `{"ok": {ok, error?, off?, screens?, percent?}}`, or `{"ok":
 /// {"silent": true}}` from a computer that does not know of this.
