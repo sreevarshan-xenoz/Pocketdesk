@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
 import dev.pocketdesk.android.R
 import dev.pocketdesk.android.scan.SeenCode
@@ -197,7 +198,10 @@ fun CodeCamera(
                                 }
                                 .getOrDefault(emptyList())
                             // A frame read as the screen left is nobody's.
-                            main.execute { if (!hold.disposed) told(codes) }
+                            main.execute {
+                                val shown = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                                if (shown && !hold.disposed) told(codes)
+                            }
                         }
                     }
                     provider.unbindAll()
@@ -274,7 +278,12 @@ private fun BarcodeReader.codesIn(frame: ImageProxy, viewWide: Int, viewHigh: In
 }
 
 /** Without a check digit of their own: part of one reads as a shorter one. */
-private val UNCHECKED = setOf(BarcodeReader.Format.CODE_39, BarcodeReader.Format.CODABAR, BarcodeReader.Format.ITF)
+private val UNCHECKED = setOf(
+    BarcodeReader.Format.CODE_39,
+    BarcodeReader.Format.CODE_39_EXT,
+    BarcodeReader.Format.CODABAR,
+    BarcodeReader.Format.ITF,
+)
 
 /** The camera a screen bound, so it can let go of it. */
 private class CameraHold {

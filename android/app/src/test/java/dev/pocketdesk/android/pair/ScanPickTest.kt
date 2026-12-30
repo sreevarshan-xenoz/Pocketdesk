@@ -16,4 +16,10 @@ class ScanPickTest {
         assertNull(firstPairingCode(listOf("WIFI:S:home;;", "pocketdesk://other", null)))
         assertNull(firstPairingCode(emptyList()))
     }
+
+    @Test
+    fun `a pairing code with space around it is one all the same`() {
+        val wrapped = "\uFEFF \npocketdesk://pair?v=1&a=1.2.3.4&pin=123456\n"
+        assertEquals(wrapped, firstPairingCode(listOf("12", wrapped)))
+    }
 }
