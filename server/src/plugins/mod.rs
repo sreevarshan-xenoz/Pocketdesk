@@ -6,6 +6,7 @@ pub mod computer_media;
 pub mod deck;
 pub mod exec;
 pub mod file_browse;
+pub mod find_file;
 pub mod in_use;
 pub mod input;
 pub mod link_role;
@@ -42,6 +43,7 @@ use pocketdesk_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, PluginR
 /// is told why instead of timing out. Others go unanswered.
 pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     share::answer_denied(packet, sender).await;
+    find_file::answer_denied(packet, sender).await;
     audio_control::answer_denied(packet, sender).await;
     privacy::answer_denied(packet, sender).await;
     crate::virtual_screen::answer_denied(packet, sender).await;
@@ -120,6 +122,7 @@ pub fn register_all() -> PluginSet {
     registry.register(share::SharePlugin::new());
     registry.register(input::InputPlugin::new());
     registry.register(file_browse::FileBrowsePlugin::new());
+    registry.register(find_file::FindFilePlugin);
     registry.register(power::PowerPlugin::new());
     registry.register(crate::power_later::PowerLaterPlugin);
     registry.register(crate::programs::ProgramsPlugin);

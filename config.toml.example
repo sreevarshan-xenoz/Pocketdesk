@@ -324,6 +324,10 @@ video_quality = "balanced"
 # the home folder that the phone may browse to anyway.
 # recent_files = true
 
+# A phone that may browse the home folder may look for a file in it by name.
+# It finds only what that phone could browse to anyway.
+# find_files = true
+
 # A phone with "Run commands" on (the Devices page, off by default) may open a
 # terminal here: your own shell, on the phone's screen. It ends with the
 # phone's link. Off by default.

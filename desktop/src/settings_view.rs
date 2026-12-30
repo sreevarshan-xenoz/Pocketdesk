@@ -144,6 +144,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Recent files on the phone",
         Section::Connection,
     ),
+    ("find_files", "Find files from phones", Section::Connection),
     (
         "transfer_keep_hours",
         "Unfinished files",
@@ -952,6 +953,7 @@ pub fn applies_live(key: &str) -> bool {
             | "keep_file_dates"
             | "send_later"
             | "recent_files"
+            | "find_files"
             | "toast_answers"
             | "tell_in_use"
             | "clear_on_phone"
@@ -1669,6 +1671,17 @@ impl SettingsForm {
                     note(
                         ui,
                         "At most 8, from this system's own recent list, and only those in your home folder that the phone may open anyway.",
+                    );
+                });
+                row(ui, "find_files", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.find_files,
+                        "the phone's Files can look for a file here by its name",
+                    );
+                    note(
+                        ui,
+                        "In your home folder, for phones that may browse it. Hidden files and folders on other computers are left out.",
                     );
                 });
                 row(ui, "transfer_keep_hours", |ui| {
