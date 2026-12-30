@@ -49,6 +49,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.file_fetch_refused` |  | yes |  | clipboard, peek, share |
 | `kdeconnect.pocketdesk.file_offer` |  | yes |  | share |
 | `kdeconnect.pocketdesk.file_offer_declined` | yes |  | Files | share |
+| `kdeconnect.pocketdesk.find_file` | yes | yes | Browse | find_file |
 | `kdeconnect.pocketdesk.folder_fetch` | yes |  | Browse | share |
 | `kdeconnect.pocketdesk.folder_fetch_reply` |  | yes |  | share |
 | `kdeconnect.pocketdesk.hyprland.event` |  | yes |  | server |

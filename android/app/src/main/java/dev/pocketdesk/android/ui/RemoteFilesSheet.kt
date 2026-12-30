@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,29 +55,31 @@ import org.json.JSONObject
 /** The computer's browse reply (F7b) as a [RemoteFolder]. */
 fun parseRemoteFolder(json: String): RemoteFolder {
     val o = JSONObject(json)
-    fun entries(name: String): List<RemoteEntry> {
-        val files = o.optJSONArray(name) ?: JSONArray()
-        return (0 until files.length()).mapNotNull { i ->
-            val f = files.optJSONObject(i) ?: return@mapNotNull null
-            val path = f.optString("path")
-            if (path.isEmpty()) return@mapNotNull null
-            RemoteEntry(
-                name = f.optString("name"),
-                path = path,
-                isDirectory = f.optBoolean("isDirectory"),
-                size = f.optLong("size"),
-                modified = f.optLong("modified"),
-            )
-        }
-    }
     return RemoteFolder(
         path = o.optString("path"),
         parent = if (o.isNull("parent")) null else o.optString("parent").ifEmpty { null },
-        entries = RemoteFiles.sorted(entries("files")),
+        entries = RemoteFiles.sorted(remoteEntries(o, "files")),
         error = if (o.isNull("error")) null else o.optString("error").ifEmpty { null },
         truncated = o.optBoolean("truncated"),
-        recent = entries("recent"),
+        recent = remoteEntries(o, "recent"),
     )
+}
+
+/** The files and folders [answer] names under [name]. */
+internal fun remoteEntries(answer: JSONObject, name: String): List<RemoteEntry> {
+    val files = answer.optJSONArray(name) ?: JSONArray()
+    return (0 until files.length()).mapNotNull { i ->
+        val f = files.optJSONObject(i) ?: return@mapNotNull null
+        val path = f.optString("path")
+        if (path.isEmpty()) return@mapNotNull null
+        RemoteEntry(
+            name = f.optString("name"),
+            path = path,
+            isDirectory = f.optBoolean("isDirectory"),
+            size = f.optLong("size"),
+            modified = f.optLong("modified"),
+        )
+    }
 }
 
 /**
@@ -104,6 +107,12 @@ fun RemoteFilesSheet(
     var lastGood by remember { mutableStateOf<RemoteFolder?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<RemoteEntry?>(null) }
+    // What is typed in the search box, and the name being looked for: the
+    // folders are away while there is one.
+    var typed by remember { mutableStateOf("") }
+    var lookedFor by remember { mutableStateOf<String?>(null) }
+    // Counts the presses of Search: the same name is looked for again.
+    var looks by remember { mutableIntStateOf(0) }
     // T6b: a whole folder from the computer, asked for after a confirm; one
     // request at a time.
     var confirmFolder by remember { mutableStateOf<RemoteFolder?>(null) }
@@ -137,101 +146,135 @@ fun RemoteFilesSheet(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 8.dp).titled(),
             )
-            val here = folder?.path?.let(RemoteFiles::title).orEmpty()
-            if (here.isNotEmpty()) {
-                Text(
-                    here,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
-                )
-            }
-            ListItem(
-                colors = onSheet(),
-                headlineContent = { Text(stringResource(R.string.files_send_folder)) },
-                supportingContent = { Text(stringResource(R.string.files_send_folder_summary)) },
-                leadingContent = { LlIcon(LlIcons.Folder, null) },
-                modifier = Modifier.clickable { pickFolder.launch(null) },
+            FindFileBox(
+                typed = typed,
+                onType = {
+                    typed = it
+                    if (it.isBlank()) lookedFor = null
+                },
+                onSearch = {
+                    lookedFor = typed.trim().ifEmpty { null }
+                    looks++
+                },
             )
-            val parent = folder?.parent ?: if (failure != null) RemoteFiles.wayBack(path, lastGood) else null
-            if (parent != null) {
-                ListItem(
-                    colors = onSheet(),
-                    headlineContent = { Text(stringResource(R.string.files_up)) },
-                    leadingContent = { LlIcon(LlIcons.ArrowBack, null) },
-                    modifier = Modifier.clickable { path = parent },
+            val name = lookedFor
+            if (name != null) {
+                FoundFiles(
+                    address = address,
+                    controlPort = controlPort,
+                    name = name,
+                    look = looks,
+                    onBack = {
+                        typed = ""
+                        lookedFor = null
+                    },
+                    onPick = { entry ->
+                        if (entry.isDirectory) {
+                            typed = ""
+                            lookedFor = null
+                            path = entry.path
+                        } else {
+                            confirm = entry
+                        }
+                    },
                 )
-            }
-            folder?.takeIf { inSession && RemoteFiles.canDownloadWhole(it) }?.let { here ->
+            } else {
+                val here = folder?.path?.let(RemoteFiles::title).orEmpty()
+                if (here.isNotEmpty()) {
+                    Text(
+                        here,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                    )
+                }
                 ListItem(
                     colors = onSheet(),
-                    headlineContent = { Text(stringResource(R.string.files_download_folder)) },
-                    supportingContent = { Text(stringResource(R.string.files_download_folder_summary)) },
+                    headlineContent = { Text(stringResource(R.string.files_send_folder)) },
+                    supportingContent = { Text(stringResource(R.string.files_send_folder_summary)) },
                     leadingContent = { LlIcon(LlIcons.Folder, null) },
-                    modifier = Modifier.clickable(enabled = !asking) { confirmFolder = here },
+                    modifier = Modifier.clickable { pickFolder.launch(null) },
                 )
-            }
-            HorizontalDivider()
-            val shown = folder
-            when {
-                failure != null -> Message(stringResource(R.string.files_failed, failure.orEmpty()), error = true)
-                shown == null -> Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) { CircularProgressIndicator() }
-                shown.error != null -> Message(stringResource(R.string.files_failed, shown.error), error = true)
-                shown.entries.isEmpty() && shown.recent.isEmpty() -> Message(stringResource(R.string.files_empty), error = false)
-                else -> LazyColumn(modifier = Modifier.padding(bottom = 24.dp)) {
-                    // First, where it is seen: the rest of a huge folder is not listed.
-                    if (shown.truncated) {
-                        item { Message(stringResource(R.string.files_truncated), error = false) }
-                    }
-                    // Continue where the computer was left: its recent files first.
-                    if (shown.recent.isNotEmpty()) {
-                        item { FilesHeading(stringResource(R.string.files_recent)) }
-                        items(shown.recent, key = { "recent:" + it.path }) { entry ->
-                            val within = RemoteFiles.folderOf(entry, shown.path)
-                            val size = RemoteFiles.humanSize(entry.size)
+                val parent = folder?.parent ?: if (failure != null) RemoteFiles.wayBack(path, lastGood) else null
+                if (parent != null) {
+                    ListItem(
+                        colors = onSheet(),
+                        headlineContent = { Text(stringResource(R.string.files_up)) },
+                        leadingContent = { LlIcon(LlIcons.ArrowBack, null) },
+                        modifier = Modifier.clickable { path = parent },
+                    )
+                }
+                folder?.takeIf { inSession && RemoteFiles.canDownloadWhole(it) }?.let { here ->
+                    ListItem(
+                        colors = onSheet(),
+                        headlineContent = { Text(stringResource(R.string.files_download_folder)) },
+                        supportingContent = { Text(stringResource(R.string.files_download_folder_summary)) },
+                        leadingContent = { LlIcon(LlIcons.Folder, null) },
+                        modifier = Modifier.clickable(enabled = !asking) { confirmFolder = here },
+                    )
+                }
+                HorizontalDivider()
+                val shown = folder
+                when {
+                    failure != null -> FilesMessage(stringResource(R.string.files_failed, failure.orEmpty()), error = true)
+                    shown == null -> Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) { CircularProgressIndicator() }
+                    shown.error != null -> FilesMessage(stringResource(R.string.files_failed, shown.error), error = true)
+                    shown.entries.isEmpty() && shown.recent.isEmpty() -> FilesMessage(stringResource(R.string.files_empty), error = false)
+                    else -> LazyColumn(modifier = Modifier.padding(bottom = 24.dp)) {
+                        // First, where it is seen: the rest of a huge folder is not listed.
+                        if (shown.truncated) {
+                            item { FilesMessage(stringResource(R.string.files_truncated), error = false) }
+                        }
+                        // Continue where the computer was left: its recent files first.
+                        if (shown.recent.isNotEmpty()) {
+                            item { FilesHeading(stringResource(R.string.files_recent)) }
+                            items(shown.recent, key = { "recent:" + it.path }) { entry ->
+                                val within = RemoteFiles.folderOf(entry, shown.path)
+                                val size = RemoteFiles.humanSize(entry.size)
+                                ListItem(
+                                    colors = onSheet(),
+                                    headlineContent = {
+                                        Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            if (within.isEmpty()) size else "$size · $within",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    leadingContent = { LlIcon(LlIcons.File, null) },
+                                    modifier = Modifier.clickable { confirm = entry },
+                                )
+                            }
+                            item { FilesHeading(stringResource(R.string.files_all)) }
+                        }
+                        items(shown.entries, key = { it.path }) { entry ->
                             ListItem(
                                 colors = onSheet(),
                                 headlineContent = {
                                     Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 },
-                                supportingContent = {
-                                    Text(
-                                        if (within.isEmpty()) size else "$size · $within",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                supportingContent = if (entry.isDirectory) {
+                                    null
+                                } else {
+                                    { Text(RemoteFiles.humanSize(entry.size)) }
                                 },
-                                leadingContent = { LlIcon(LlIcons.File, null) },
-                                modifier = Modifier.clickable { confirm = entry },
+                                leadingContent = {
+                                    LlIcon(if (entry.isDirectory) LlIcons.Folder else LlIcons.File, null)
+                                },
+                                modifier = Modifier.clickable {
+                                    if (entry.isDirectory) path = entry.path else confirm = entry
+                                },
                             )
                         }
-                        item { FilesHeading(stringResource(R.string.files_all)) }
-                    }
-                    items(shown.entries, key = { it.path }) { entry ->
-                        ListItem(
-                            colors = onSheet(),
-                            headlineContent = {
-                                Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            },
-                            supportingContent = if (entry.isDirectory) {
-                                null
-                            } else {
-                                { Text(RemoteFiles.humanSize(entry.size)) }
-                            },
-                            leadingContent = {
-                                LlIcon(if (entry.isDirectory) LlIcons.Folder else LlIcons.File, null)
-                            },
-                            modifier = Modifier.clickable {
-                                if (entry.isDirectory) path = entry.path else confirm = entry
-                            },
-                        )
                     }
                 }
             }
@@ -307,7 +350,7 @@ private fun FilesHeading(text: String) {
 }
 
 @Composable
-private fun Message(text: String, error: Boolean) {
+internal fun FilesMessage(text: String, error: Boolean) {
     Text(
         text,
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

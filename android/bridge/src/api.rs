@@ -4254,6 +4254,20 @@ fn programs_body(end: &str, force: bool) -> serde_json::Value {
     }
 }
 
+/// Ask the computer to look in its home folder for files and folders with
+/// `name` in their names. Its answer `{ok, error?, off?, home?, files?, more?,
+/// part?}`, or `{silent: true}` from one that does not know of this.
+pub async fn find_files(
+    address: String,
+    port: u16,
+    name: String,
+) -> Result<serde_json::Value, String> {
+    let body = serde_json::json!({ "name": name });
+    let kind = "kdeconnect.pocketdesk.find_file";
+    // The computer gives up on a search after 15 s.
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 3).await
+}
+
 /// Ask how bright the computer's screens are (`screen` empty), or to set the
 /// one it calls `screen`. Its answer `{ok, error?, off?, screens?, percent?}`,
 /// or `{silent: true}` from one that does not know of this.

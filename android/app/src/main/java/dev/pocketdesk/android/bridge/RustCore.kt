@@ -296,6 +296,7 @@ object RustCore {
     private external fun nativeRecordState(): String
     private external fun nativeRecordFile(fd: Int)
     private external fun nativeRecordStop(): String
+    private external fun nativeFindFiles(address: String, port: Int, name: String): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
@@ -1663,6 +1664,13 @@ object RustCore {
      */
     fun programs(address: String, port: Int, end: String = "", force: Boolean = false): Result<String> =
         envelope(nativePrograms(address, port, end, force))
+
+    /**
+     * The files and folders of the computer's home folder with [name] in their names. The answer's
+     * JSON, `{"silent":true}` from a computer that does not know of this. Blocks some seconds.
+     */
+    fun findFiles(address: String, port: Int, name: String): Result<String> =
+        envelope(nativeFindFiles(address, port, name))
 
     /**
      * How bright the computer's screens are, or with [screen] (one's id) a change of that one to

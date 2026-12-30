@@ -167,9 +167,10 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         // Browsing this computer, and a folder from it (M2b). A file fetched
         // by its path needs Browse too, which the share plugin checks: the
         // same packet fetches the desktop's offers, which are Files.
-        "kdeconnect.filebrowse.request" | "kdeconnect.pocketdesk.folder_fetch" => {
-            Capability::Browse
-        }
+        "kdeconnect.filebrowse.request"
+        | "kdeconnect.pocketdesk.folder_fetch"
+        // Looking for a file in it by name.
+        | "kdeconnect.pocketdesk.find_file" => Capability::Browse,
         "kdeconnect.share.request"
         | "kdeconnect.pocketdesk.file_fetch"
         | "kdeconnect.pocketdesk.file_offer_declined"
@@ -635,6 +636,7 @@ mod tests {
             ),
             ("kdeconnect.share.request", Some(Capability::Files)),
             ("kdeconnect.filebrowse.request", Some(Capability::Browse)),
+            ("kdeconnect.pocketdesk.find_file", Some(Capability::Browse)),
             ("kdeconnect.pocketdesk.audio", Some(Capability::Audio)),
             ("kdeconnect.pocketdesk.power", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.power_later", Some(Capability::Power)),

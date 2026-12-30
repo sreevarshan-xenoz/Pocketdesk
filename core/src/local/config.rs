@@ -98,6 +98,10 @@ pub struct Config {
     /// nothing the phone could not already open.
     #[serde(default = "default_true")]
     pub recent_files: bool,
+    /// A phone that may browse the home folder may look for a file in it by
+    /// name. On by default: it finds nothing the phone could not already open.
+    #[serde(default = "default_true")]
+    pub find_files: bool,
     /// A phone allowed to run commands may open a terminal here: a shell of
     /// the owner's, on the phone's screen. Off by default.
     #[serde(default)]
@@ -955,6 +959,7 @@ impl Default for Config {
             keep_file_dates: true,
             send_later: true,
             recent_files: true,
+            find_files: true,
             phone_terminal: false,
             browser_link: true,
             browser_link_minutes: default_browser_link_minutes(),
@@ -1275,6 +1280,7 @@ impl Config {
         "keep_file_dates",
         "send_later",
         "recent_files",
+        "find_files",
         "phone_terminal",
         "browser_link",
         "browser_link_minutes",

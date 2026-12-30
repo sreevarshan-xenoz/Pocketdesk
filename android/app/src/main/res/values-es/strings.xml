@@ -221,6 +221,16 @@
     <string name="files_download">Descargar</string>
     <string name="files_download_started">Descargando %1$s…</string>
     <string name="files_failed">No se pudo abrir esta carpeta: %1$s</string>
+    <string name="find_file">Buscar un archivo por su nombre</string>
+    <string name="find_file_back">Volver a las carpetas</string>
+    <string name="find_file_looking">Buscando en los archivos del equipo…</string>
+    <string name="find_file_none">Nada en el equipo tiene «%1$s» en su nombre. No se miran los archivos ocultos.</string>
+    <string name="find_file_none_part">No se encontró nada con «%1$s» en su nombre hasta donde miró el equipo. Tiene más archivos de los que puede mirar de una vez y miró primero las carpetas más cercanas a su carpeta personal.</string>
+    <string name="find_file_part">El equipo tiene más archivos de los que puede mirar de una vez. Miró primero las carpetas más cercanas a su carpeta personal.</string>
+    <string name="find_file_more">Estos son los %1$d que mejor encajan, y hay más. Otra palabra acorta la lista.</string>
+    <string name="find_file_off">Para buscar archivos desde aquí, activa \"Find files from phones\" en la app Pocketdesk del equipo, Settings.</string>
+    <string name="find_file_failed">La búsqueda no funcionó: %1$s</string>
+    <string name="find_file_no_reason">el equipo no dio ningún motivo</string>
     <string name="row_privacy">Bloqueo de privacidad</string>
     <string name="row_pairing">Emparejamiento</string>
     <string name="value_direct_touch">Toque directo</string>

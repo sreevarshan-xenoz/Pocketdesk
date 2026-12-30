@@ -122,7 +122,7 @@ fn parent_of(home: &Path, shown: &Path) -> Option<String> {
 /// The folder the browser shows as home: this computer's, or the test seam
 /// `POCKETDESK_BROWSE_HOME` (an absolute path; AD2), so a throwaway server
 /// beside the owner's never lists the owner's files to a test phone.
-fn browse_home() -> Option<PathBuf> {
+pub(crate) fn browse_home() -> Option<PathBuf> {
     home_from(std::env::var_os("POCKETDESK_BROWSE_HOME"), dirs::home_dir())
 }
 
@@ -259,26 +259,33 @@ fn recent_entries(home: &Path, listed: Vec<PathBuf>) -> Vec<serde_json::Value> {
     listed
         .iter()
         .filter_map(|file| {
-            let (real, shown) = resolve_in(home, file.to_str()?)?;
-            let about = std::fs::metadata(&real).ok().filter(|m| m.is_file())?;
-            if !seen.insert(real) {
-                return None;
-            }
-            let modified = about
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_secs());
-            Some(json!({
-                "name": shown.file_name()?.to_string_lossy(),
-                "isDirectory": false,
-                "size": about.len(),
-                "modified": modified,
-                "path": shown.display().to_string(),
-            }))
+            let (real, entry) = entry_at(home, file)?;
+            (entry["isDirectory"] == false && seen.insert(real)).then_some(entry)
         })
         .take(RECENT)
         .collect()
+}
+
+/// The file or folder at `path` as an entry of a listing, and its real path;
+/// `None` for one the phone may not browse to.
+pub(crate) fn entry_at(home: &Path, path: &Path) -> Option<(PathBuf, serde_json::Value)> {
+    let (real, shown) = resolve_in(home, path.to_str()?)?;
+    let about = std::fs::metadata(&real)
+        .ok()
+        .filter(|m| m.is_file() || m.is_dir())?;
+    let modified = about
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    let entry = json!({
+        "name": shown.file_name()?.to_string_lossy(),
+        "isDirectory": about.is_dir(),
+        "size": if about.is_dir() { 0 } else { about.len() },
+        "modified": modified,
+        "path": shown.display().to_string(),
+    });
+    Some((real, entry))
 }
 
 /// Whether `reply` lists the home folder, however it was asked for: the way
@@ -290,11 +297,14 @@ fn is_home(reply: &serde_json::Value) -> bool {
 /// The most a listing's entries may take, encoded. A control packet is at
 /// most 4 MiB on both ends, and a reply over it would end the phone's
 /// connection, so a huge folder is listed in part (R3 review).
-const LISTING_BUDGET: usize = 2 * 1024 * 1024;
+pub(crate) const LISTING_BUDGET: usize = 2 * 1024 * 1024;
 
 /// The leading entries that fit in `budget` bytes of JSON, and whether any
 /// were left out.
-fn within_budget(entries: Vec<serde_json::Value>, budget: usize) -> (Vec<serde_json::Value>, bool) {
+pub(crate) fn within_budget(
+    entries: Vec<serde_json::Value>,
+    budget: usize,
+) -> (Vec<serde_json::Value>, bool) {
     let mut used = 0;
     let mut kept = Vec::new();
     let total = entries.len();
