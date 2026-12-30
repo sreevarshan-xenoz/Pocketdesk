@@ -248,6 +248,10 @@ impl Workers {
         self.0.iter_mut().for_each(Worker::warm_up);
     }
 
+    fn running(&self) -> bool {
+        self.0.last().is_some_and(|worker| !worker.tx.is_closed())
+    }
+
     fn send(&mut self, event: PortalEvent) -> bool {
         self.0.last_mut().is_some_and(|worker| {
             worker.warm_up();
@@ -265,6 +269,11 @@ fn sessions() -> std::sync::MutexGuard<'static, Workers> {
 /// Tell the newest session `event`; false when there is none.
 pub fn send(event: PortalEvent) -> bool {
     sessions().send(event)
+}
+
+/// Whether a session runs that [`send`] would tell.
+pub fn running() -> bool {
+    sessions().running()
 }
 
 /// A device that may give input has started a session: have the desktop make
@@ -407,8 +416,11 @@ mod tests {
         );
         workers.0.retain(|worker| worker.id != 1);
         assert!(workers.send(key), "an older one's end leaves it");
+        assert!(workers.running());
+        drop(new_rx);
+        assert!(!workers.running(), "its worker has ended");
         workers.0.clear();
-        assert!(!workers.send(key), "none left");
+        assert!(!workers.running() && !workers.send(key), "none left");
     }
 
     /// A phone that may only look presses and moves nothing by starting.

@@ -1174,6 +1174,26 @@ impl InputInjector {
         }
     }
 
+    /// Whether [`Self::text`] would type every character of `text` now, and
+    /// if not, why: [`Self::text`] itself leaves out what it cannot type.
+    pub fn types_all_of(&mut self, text: &str) -> std::result::Result<(), &'static str> {
+        #[cfg(not(target_os = "linux"))]
+        let _ = text;
+        match &self.backend {
+            #[cfg(target_os = "linux")]
+            InputBackend::Portal if !pocketdesk_core::streaming::portal_input::running() => {
+                Err("this desktop takes typing only during a session: open one first")
+            }
+            #[cfg(target_os = "linux")]
+            InputBackend::Wlr(_) | InputBackend::Uinput(_)
+                if self.vkeyboard.ready().is_none() && !all_are_keys(text) =>
+            {
+                Err("this desktop takes only the characters of an English keyboard")
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Type text by entering it as unicode characters
     pub fn text(&mut self, text: &str) -> Result<()> {
         match &mut self.backend {
@@ -1206,7 +1226,7 @@ impl InputInjector {
                 let shift = KeyCode::KEY_LEFTSHIFT.0;
                 for ch in rest.chars() {
                     let Some((code, shifted)) = char_to_key(ch) else {
-                        debug!("Cannot type character as a key: {ch:?}");
+                        debug!("A character that is no key is left out");
                         continue;
                     };
                     if shifted {
@@ -1266,7 +1286,7 @@ impl InputInjector {
                         }
                         emit_uinput(guard, UinputDevice::Main, &events, "text input")?;
                     } else {
-                        debug!("Cannot type character with uinput: {ch:?}");
+                        debug!("A character that is no key is left out");
                     }
                 }
                 Ok(())
@@ -2062,6 +2082,12 @@ fn untyped_rest(text: &str, sent: usize) -> String {
         .collect()
 }
 
+/// Whether a US keyboard has a key for each character of `text`.
+#[cfg(target_os = "linux")]
+fn all_are_keys(text: &str) -> bool {
+    text.chars().all(|ch| char_to_key(ch).is_some())
+}
+
 /// The key and whether Shift is held, on a US layout, for `ch`: capitals and
 /// the shifted symbols on their unshifted keys (roadmap 2666), the rest as
 /// [`char_to_keycode`] names them.
@@ -2311,6 +2337,13 @@ mod tests {
     fn test_char_to_keycode_unsupported() {
         assert_eq!(char_to_keycode('\u{00e9}'), None);
         assert_eq!(char_to_keycode('\u{4e2d}'), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_text_is_keys_only_when_each_character_is() {
+        assert!(all_are_keys("SN-00417 https://a.b/?c=1&d=%20#~{}[]\\|"));
+        assert!(!all_are_keys("417é"));
     }
 
     #[test]
