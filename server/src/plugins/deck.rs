@@ -183,6 +183,10 @@ fn with_injector<T>(
     if slot.is_none() {
         *slot =
             Some(InputInjector::new().map_err(|e| format!("the computer cannot type here: {e}"))?);
+        // The desktop opens a new uinput device a moment later, and does not
+        // say when: what is typed before that is lost.
+        #[cfg(target_os = "linux")]
+        std::thread::sleep(Duration::from_millis(500));
     }
     use_it(slot.as_mut().expect("made above"))
 }

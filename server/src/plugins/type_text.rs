@@ -13,6 +13,8 @@ use pocketdesk_core::protocol::permissions::Capability;
 use pocketdesk_core::streaming::input_packet::InputPacket;
 use serde_json::{Value, json};
 
+use crate::input_injector::InputInjector;
+
 /// Asked by a phone and answered by the computer.
 pub const TYPE_TEXT: &str = "kdeconnect.pocketdesk.type_text";
 
@@ -75,19 +77,33 @@ fn asked(body: &Value) -> std::result::Result<Ask, String> {
     Ok(Ask { text, then })
 }
 
-/// Type what `ask` says through `inject`, and its key only once all of the
-/// text went.
-fn type_it(
-    ask: Ask,
-    inject: &mut dyn FnMut(InputPacket) -> std::result::Result<(), String>,
-) -> std::result::Result<(), String> {
-    inject(InputPacket::Text(ask.text))?;
-    if let Some(key) = ask.then {
-        super::deck::press_combination(&[key as u16], &mut |key, pressed| {
-            inject(InputPacket::KeyEvent { key, pressed })
-        })?;
+/// What types: the computer's injector.
+trait Keyboard {
+    /// All of `text`, or an error.
+    fn text(&mut self, text: &str) -> std::result::Result<(), String>;
+    fn key(&mut self, key: u16, pressed: bool) -> std::result::Result<(), String>;
+}
+
+impl Keyboard for InputInjector {
+    fn text(&mut self, text: &str) -> std::result::Result<(), String> {
+        self.text_whole(text)
     }
-    Ok(())
+
+    fn key(&mut self, key: u16, pressed: bool) -> std::result::Result<(), String> {
+        self.handle_input_packet(&InputPacket::KeyEvent { key, pressed })
+            .map_err(|e| format!("the key after the text did not go through: {e}"))
+    }
+}
+
+/// Type what `ask` says, and its key only once all of the text went.
+fn type_it(ask: &Ask, keyboard: &mut dyn Keyboard) -> std::result::Result<(), String> {
+    keyboard.text(&ask.text)?;
+    match ask.then {
+        Some(key) => super::deck::press_combination(&[key as u16], &mut |key, pressed| {
+            keyboard.key(key, pressed)
+        }),
+        None => Ok(()),
+    }
 }
 
 /// Codes are typed in turn, each looked at again when its turn comes.
@@ -147,12 +163,7 @@ async fn obey(phone: String, ask: Ask) -> Value {
         if let Some(why) = not_now(&phone, locked) {
             return Ok(why);
         }
-        injector.types_all_of(&ask.text)?;
-        type_it(ask, &mut |packet| {
-            injector
-                .handle_input_packet(&packet)
-                .map_err(|e| format!("the text did not go through: {e}"))
-        })?;
+        type_it(&ask, injector)?;
         Ok(json!({ "ok": true }))
     })
     .await;
@@ -271,28 +282,45 @@ mod tests {
         }
     }
 
+    /// Writes down what it is to type; takes no text when `refuses`.
+    #[derive(Default)]
+    struct Paper {
+        said: Vec<String>,
+        refuses: bool,
+    }
+
+    impl Keyboard for Paper {
+        fn text(&mut self, text: &str) -> std::result::Result<(), String> {
+            self.said.push(text.to_string());
+            if self.refuses {
+                Err("no".into())
+            } else {
+                Ok(())
+            }
+        }
+
+        fn key(&mut self, key: u16, pressed: bool) -> std::result::Result<(), String> {
+            self.said.push(format!("{key} {pressed}"));
+            Ok(())
+        }
+    }
+
     #[test]
     fn its_key_follows_only_a_text_that_went() {
-        let ask = || Ask {
+        let ask = Ask {
             text: "12".into(),
             then: Some(Then::Enter),
         };
-        let mut sent = Vec::new();
-        type_it(ask(), &mut |packet| {
-            sent.push(format!("{packet:?}"));
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(sent.len(), 3, "{sent:?}");
-        assert!(sent[1].contains("28") && sent[1].contains("true"));
-        assert!(sent[2].contains("28") && sent[2].contains("false"));
+        let mut paper = Paper::default();
+        assert_eq!(type_it(&ask, &mut paper), Ok(()));
+        assert_eq!(paper.said, ["12", "28 true", "28 false"]);
 
-        let mut tries = 0;
-        let failed = type_it(ask(), &mut |_| {
-            tries += 1;
-            Err("no".to_string())
-        });
-        assert_eq!((failed, tries), (Err("no".to_string()), 1));
+        let mut paper = Paper {
+            refuses: true,
+            ..Default::default()
+        };
+        assert_eq!(type_it(&ask, &mut paper), Err("no".to_string()));
+        assert_eq!(paper.said, ["12"]);
     }
 
     #[test]

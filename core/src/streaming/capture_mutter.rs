@@ -511,8 +511,12 @@ pub async fn start_capture(
                 tokio::select! {
                     _ = closer.cancelled() => break,
                     event = rx.recv() => match event {
-                        Some(event) => {
-                            if let Err(e) = input.apply(&mut rest, event).await {
+                        Some(told) => {
+                            let done = input.apply(&mut rest, told.event).await;
+                            if let Some(heard) = told.heard {
+                                let _ = heard.send(done.is_ok());
+                            }
+                            if let Err(e) = done {
                                 let text = format!("{e:#}");
                                 if !std::mem::replace(&mut said, true) {
                                     warn!(error = %text, "Mutter input not taken");

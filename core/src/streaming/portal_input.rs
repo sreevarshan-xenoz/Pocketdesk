@@ -209,7 +209,21 @@ pub fn wanted() -> bool {
     WANTED.load(Ordering::Acquire)
 }
 
-type Sender = tokio::sync::mpsc::UnboundedSender<PortalEvent>;
+/// An event for a session's worker, which says in `heard` whether the
+/// desktop took it.
+#[derive(Debug)]
+pub struct Told {
+    pub event: PortalEvent,
+    pub heard: Option<tokio::sync::oneshot::Sender<bool>>,
+}
+
+impl From<PortalEvent> for Told {
+    fn from(event: PortalEvent) -> Self {
+        Self { event, heard: None }
+    }
+}
+
+type Sender = tokio::sync::mpsc::UnboundedSender<Told>;
 
 /// A session's worker while its capture holds it.
 struct Worker {
@@ -223,7 +237,7 @@ impl Worker {
     fn warm_up(&mut self) {
         if !std::mem::replace(&mut self.warm, true) {
             for event in WARM_UP {
-                let _ = self.tx.send(event);
+                let _ = self.tx.send(event.into());
             }
         }
     }
@@ -252,10 +266,10 @@ impl Workers {
         self.0.last().is_some_and(|worker| !worker.tx.is_closed())
     }
 
-    fn send(&mut self, event: PortalEvent) -> bool {
+    fn send(&mut self, told: Told) -> bool {
         self.0.last_mut().is_some_and(|worker| {
             worker.warm_up();
-            worker.tx.send(event).is_ok()
+            worker.tx.send(told).is_ok()
         })
     }
 }
@@ -268,7 +282,47 @@ fn sessions() -> std::sync::MutexGuard<'static, Workers> {
 
 /// Tell the newest session `event`; false when there is none.
 pub fn send(event: PortalEvent) -> bool {
-    sessions().send(event)
+    sessions().send(event.into())
+}
+
+/// Type `text`, a character only once the desktop took the one before it.
+/// False when it did not take one, or not all of them by `within`: the rest
+/// is not typed then.
+pub async fn type_whole(text: &str, within: std::time::Duration) -> bool {
+    let tell = |event| {
+        let (tx, heard) = tokio::sync::oneshot::channel();
+        let told = Told {
+            event,
+            heard: Some(tx),
+        };
+        sessions().send(told).then_some(heard)
+    };
+    type_told(text, within, tell).await
+}
+
+/// [`type_whole`] through `tell`, which has none to wait for when no session
+/// runs.
+async fn type_told(
+    text: &str,
+    within: std::time::Duration,
+    mut tell: impl FnMut(PortalEvent) -> Option<tokio::sync::oneshot::Receiver<bool>>,
+) -> bool {
+    let by = tokio::time::Instant::now() + within;
+    for event in text_events(text) {
+        let Some(heard) = tell(event) else {
+            return false;
+        };
+        if matches!(tokio::time::timeout_at(by, heard).await, Ok(Ok(true))) {
+            continue;
+        }
+        // A key that may be down is let go.
+        if let PortalEvent::Keysym { sym, pressed: true } = event {
+            let pressed = false;
+            tell(PortalEvent::Keysym { sym, pressed });
+        }
+        return false;
+    }
+    true
 }
 
 /// Whether a session runs that [`send`] would tell.
@@ -388,8 +442,45 @@ mod tests {
         assert!((x - 959.5).abs() < 0.1);
     }
 
-    fn heard(rx: &mut tokio::sync::mpsc::UnboundedReceiver<PortalEvent>) -> Vec<PortalEvent> {
-        std::iter::from_fn(|| rx.try_recv().ok()).collect()
+    fn heard(rx: &mut tokio::sync::mpsc::UnboundedReceiver<Told>) -> Vec<PortalEvent> {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|told| told.event)
+            .collect()
+    }
+
+    /// A text through a desktop that takes the first `takes` events: whether
+    /// all of it went, and what the desktop was told.
+    async fn typed(text: &str, takes: usize) -> (bool, Vec<PortalEvent>) {
+        let mut told = Vec::new();
+        let whole = type_told(text, std::time::Duration::from_secs(5), |event| {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let _ = tx.send(told.len() < takes);
+            told.push(event);
+            Some(rx)
+        });
+        (whole.await, told)
+    }
+
+    #[tokio::test]
+    async fn a_text_stops_at_the_first_character_the_desktop_does_not_take() {
+        assert_eq!(typed("ab", 4).await, (true, text_events("ab")));
+        // The second letter's press is refused: let go, and no third.
+        assert_eq!(typed("abc", 2).await, (false, text_events("ab")));
+        assert_eq!(typed("abc", 0).await, (false, text_events("a")));
+        let none = type_told("a", std::time::Duration::from_secs(5), |_| None);
+        assert!(!none.await, "no session");
+    }
+
+    #[tokio::test]
+    async fn a_desktop_that_says_nothing_has_not_taken_a_text() {
+        let mut kept = Vec::new();
+        let whole = type_told("ab", std::time::Duration::from_millis(20), |_| {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            kept.push(tx);
+            Some(rx)
+        });
+        assert!(!whole.await);
+        assert_eq!(kept.len(), 2, "a press and its release");
     }
 
     #[test]
@@ -407,20 +498,20 @@ mod tests {
             code: 30,
             pressed: true,
         };
-        assert!(workers.send(key));
+        assert!(workers.send(key.into()));
         assert_eq!(heard(&mut new_rx), [key]);
         assert_eq!(
-            old_rx.try_recv(),
-            Err(tokio::sync::mpsc::error::TryRecvError::Empty),
+            old_rx.try_recv().err(),
+            Some(tokio::sync::mpsc::error::TryRecvError::Empty),
             "the newest wins, and the older one's worker is not ended by it (N8 review)"
         );
         workers.0.retain(|worker| worker.id != 1);
-        assert!(workers.send(key), "an older one's end leaves it");
+        assert!(workers.send(key.into()), "an older one's end leaves it");
         assert!(workers.running());
         drop(new_rx);
         assert!(!workers.running(), "its worker has ended");
         workers.0.clear();
-        assert!(!workers.running() && !workers.send(key), "none left");
+        assert!(!workers.running() && !workers.send(key.into()), "none left");
     }
 
     /// A phone that may only look presses and moves nothing by starting.

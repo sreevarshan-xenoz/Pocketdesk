@@ -1174,35 +1174,61 @@ impl InputInjector {
         }
     }
 
-    /// Whether [`Self::text`] would type every character of `text` now, and
-    /// if not, why: [`Self::text`] itself leaves out what it cannot type.
-    pub fn types_all_of(&mut self, text: &str) -> std::result::Result<(), &'static str> {
-        #[cfg(not(target_os = "linux"))]
-        let _ = text;
-        match &self.backend {
+    /// Type `text` with every character of it, or say why not. What cannot be
+    /// typed whole from the start is not begun; [`Self::text`] leaves out
+    /// what it cannot type, and does not hear of a refusal.
+    pub fn text_whole(&mut self, text: &str) -> std::result::Result<(), String> {
+        const PART: &str = "not all of the text was taken: look there";
+        match &mut self.backend {
+            #[cfg(windows)]
+            InputBackend::SendInput(backend) => {
+                return if backend.text_taken(text) {
+                    Ok(())
+                } else {
+                    Err("Windows did not let it into the window in front, which may run as administrator".into())
+                };
+            }
             #[cfg(target_os = "linux")]
-            InputBackend::Portal if !pocketdesk_core::streaming::portal_input::running() => {
-                Err("this desktop takes typing only during a session: open one first")
+            InputBackend::Portal => {
+                use pocketdesk_core::streaming::portal_input;
+                if !portal_input::running() {
+                    return Err(
+                        "this desktop takes typing only during a session: open one first".into(),
+                    );
+                }
+                let typing = portal_input::type_whole(text, std::time::Duration::from_secs(8));
+                let runtime = tokio::runtime::Handle::current();
+                return runtime.block_on(typing).then_some(()).ok_or(PART.into());
             }
             #[cfg(target_os = "linux")]
             InputBackend::Wlr(_) | InputBackend::Uinput(_)
                 if self.vkeyboard.ready().is_none() && !all_are_keys(text) =>
             {
-                Err("this desktop takes only the characters of an English keyboard")
+                return Err("this desktop takes only the characters of an English keyboard".into());
             }
-            _ => Ok(()),
+            _ => {}
+        }
+        match self.put_text(text) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(PART.into()),
+            Err(e) => Err(format!("the text did not go through: {e}")),
         }
     }
 
     /// Type text by entering it as unicode characters
     pub fn text(&mut self, text: &str) -> Result<()> {
+        self.put_text(text).map(|_| ())
+    }
+
+    /// [`Self::text`], and whether no character was left out.
+    fn put_text(&mut self, text: &str) -> Result<bool> {
+        let mut whole = true;
         match &mut self.backend {
             #[cfg(windows)]
-            InputBackend::SendInput(backend) => backend.text(text),
+            InputBackend::SendInput(backend) => whole = backend.text_taken(text),
             InputBackend::Enigo(enigo) => {
                 let e = enigo.get_mut().unwrap();
                 e.text(text).context("enigo text input failed")?;
-                Ok(())
             }
             // Any character, as keysyms: the compositor maps them (N8).
             #[cfg(target_os = "linux")]
@@ -1210,12 +1236,11 @@ impl InputInjector {
                 for event in pocketdesk_core::streaming::portal_input::text_events(text) {
                     portal(event)?;
                 }
-                Ok(())
             }
             #[cfg(target_os = "linux")]
             InputBackend::Wlr(wlr) => {
                 let rest = match self.vkeyboard.ready().map(|vk| vk.type_text(text)) {
-                    Some(Ok(())) => return Ok(()),
+                    Some(Ok(())) => return Ok(true),
                     Some(Err((sent, e))) => {
                         warn!("Virtual keyboard failed, typing the rest as keys: {e}");
                         self.vkeyboard = VkState::retry_later();
@@ -1227,6 +1252,7 @@ impl InputInjector {
                 for ch in rest.chars() {
                     let Some((code, shifted)) = char_to_key(ch) else {
                         debug!("A character that is no key is left out");
+                        whole = false;
                         continue;
                     };
                     if shifted {
@@ -1243,7 +1269,6 @@ impl InputInjector {
                         typed?;
                     }
                 }
-                Ok(())
             }
             #[cfg(target_os = "linux")]
             InputBackend::Uinput(state) => {
@@ -1252,7 +1277,7 @@ impl InputInjector {
                 let mut rest = std::borrow::Cow::Borrowed(text);
                 if let Some(vk) = self.vkeyboard.ready() {
                     match vk.type_text(text) {
-                        Ok(()) => return Ok(()),
+                        Ok(()) => return Ok(true),
                         Err((sent, e)) => {
                             // What went out is not typed again; the rest goes
                             // as keys, and the keyboard is tried again later.
@@ -1287,11 +1312,12 @@ impl InputInjector {
                         emit_uinput(guard, UinputDevice::Main, &events, "text input")?;
                     } else {
                         debug!("A character that is no key is left out");
+                        whole = false;
                     }
                 }
-                Ok(())
             }
         }
+        Ok(whole)
     }
 
     /// Handle an `InputPacket` by dispatching to the appropriate injection method.
