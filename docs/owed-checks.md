@@ -1076,7 +1076,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Linux computer the list is that of its own menu, in its language, and a browser, a Flatpak or Snap program and a terminal program (htop) open. (where: owner)
 - A program opened on Linux stays open when Pocketdesk is restarted there. (where: owner)
 - In a session the list closes once the program was opened, and the program shows. (where: owner)
-- The computer locked: nothing opens, and the phone says why. (where: owner)
+- The computer locked (Windows, GNOME or KDE Plasma, which say so): nothing opens, and the phone says why. Behind another locker, such as swaylock, a program does open. (where: owner)
 - "Open programs from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 
 **325. Draw on the computer's screen from the phone**

@@ -178,12 +178,19 @@ fn read(
             .find_map(|l| keys.get(format!("{key}[{l}]").as_str()).copied())
             .unwrap_or_else(|| of(key))
     };
-    let here = |key: &str| of(key).split(';').any(|d| desktops.contains(&d));
+    let names = |key: &str, desktop: &str| of(key).split(';').any(|d| d == desktop);
+    // The first of the desktop's names that either key has decides.
+    let here = desktops
+        .iter()
+        .find_map(|d| {
+            let only = names("OnlyShowIn", d).then_some(true);
+            only.or_else(|| names("NotShowIn", d).then_some(false))
+        })
+        .unwrap_or(!keys.contains_key("OnlyShowIn"));
     let shown = of("Type") == "Application"
         && !is("NoDisplay")
         && !is("Hidden")
-        && (!keys.contains_key("OnlyShowIn") || here("OnlyShowIn"))
-        && !here("NotShowIn")
+        && here
         && (of("TryExec").is_empty() || on_path(&unescaped(of("TryExec"))));
     if !shown || of("Exec").is_empty() {
         return None;
@@ -248,6 +255,11 @@ fn arguments(entry: &Entry) -> Option<Vec<String>> {
                     match chars.next()? {
                         '"' => break,
                         '\\' => arg.push(chars.next()?),
+                        // "%%" is one here too; field codes are not read.
+                        '%' if chars.as_str().starts_with('%') => {
+                            chars.next();
+                            arg.push('%');
+                        }
                         c => arg.push(c),
                     }
                 }
@@ -438,6 +450,9 @@ mod tests {
         ] {
             assert!(!with(hidden), "{hidden}");
         }
+        // The first of the desktop's own names decides.
+        assert!(with("OnlyShowIn=ubuntu;\nNotShowIn=GNOME;"));
+        assert!(!with("OnlyShowIn=GNOME;\nNotShowIn=ubuntu;"));
         assert!(read_as("[Desktop Entry]\nType=Link\nName=A\nExec=a", &[], &[]).is_none());
         assert!(read_as("[Desktop Entry]\nType=Application\nName=A", &[], &[]).is_none());
         assert!(read_as("Type=Application\nName=A\nExec=a", &[], &[]).is_none());
@@ -455,6 +470,7 @@ mod tests {
             args(r#"sh -c "echo \\"a\\" \\$HOME""#),
             ["sh", "-c", r#"echo "a" $HOME"#]
         );
+        assert_eq!(args(r#"app "100%% %f""#), ["app", "100% %f"]);
         assert_eq!(args("app %i end"), ["app", "--icon", "pic", "end"]);
         assert_eq!(args("app %k"), ["app", "/usr/share/applications/a.desktop"]);
         assert_eq!(args(r#"app """#), ["app", ""], "an empty one is one");
