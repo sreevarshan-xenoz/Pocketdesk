@@ -10,7 +10,7 @@ package dev.pocketdesk.android.ui
  */
 object CardMenu {
     enum class Action {
-        WAKE, PEEK, SOUND, STATE, COMMAND,
+        WAKE, PEEK, PROGRAMS, SOUND, STATE, COMMAND,
         CAST, CAMERA, SCAN, PHONE_SOUND, EARLIER_COPY,
         CHECK, WAKE_SETTINGS, ALLOWED, DEVICES, INTRODUCE, RENAME, REMOVE,
     }
@@ -38,6 +38,7 @@ object CardMenu {
                 if (hasWake) add(Action.WAKE)
                 // BF2: a glance at its screen: the quickest.
                 if (peek) add(Action.PEEK)
+                add(Action.PROGRAMS)
                 add(Action.SOUND)
                 add(Action.STATE)
                 add(Action.COMMAND)

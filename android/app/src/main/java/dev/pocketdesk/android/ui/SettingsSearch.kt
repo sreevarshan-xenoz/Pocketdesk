@@ -13,12 +13,12 @@ object SettingsSearch {
     private val NOT_A_WORD = Regex("[^\\p{L}\\p{N}\\p{M}]+")
     private val MARKS = Regex("\\p{Mn}+")
 
-    /** [text] lower-cased with its accents taken off, split into words. */
-    private fun wordsOf(text: String): List<String> =
-        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
-            .replace(MARKS, "")
-            .split(NOT_A_WORD)
-            .filter { it.isNotEmpty() }
+    /** [text] lower-cased with its accents taken off. */
+    fun plain(text: String): String =
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
+
+    /** [text] made [plain], split into words. */
+    private fun wordsOf(text: String): List<String> = plain(text).split(NOT_A_WORD).filter { it.isNotEmpty() }
 
     /** The words typed; none for a blank search. */
     fun words(query: String): List<String> = wordsOf(query)

@@ -337,6 +337,10 @@ pub struct Config {
     /// change one.
     #[serde(default = "default_true")]
     pub phone_brightness: bool,
+    /// Tell a phone with Input the programs of this computer's menu, and open
+    /// one: what it could do with the pointer in a session.
+    #[serde(default = "default_true")]
+    pub open_programs: bool,
     /// Offer this computer's printers to a phone with Files, in its own
     /// print dialog, and print what it sends.
     #[serde(default = "default_true")]
@@ -1010,6 +1014,7 @@ impl Default for Config {
             share_state: true,
             end_programs: false,
             phone_brightness: true,
+            open_programs: true,
             phone_printing: true,
             virtual_screens: true,
             lend_windows: true,
@@ -1329,6 +1334,7 @@ impl Config {
         "share_state",
         "end_programs",
         "phone_brightness",
+        "open_programs",
         "phone_printing",
         "virtual_screens",
         "lend_windows",

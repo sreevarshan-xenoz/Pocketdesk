@@ -73,6 +73,7 @@ pub mod nmea_announce;
 mod notification_listener_windows;
 pub mod notification_monitor;
 pub mod offers;
+pub mod open_programs;
 pub mod overlay;
 pub mod packets;
 #[cfg(target_os = "linux")]

@@ -24,6 +24,11 @@ pub fn privacy_status() -> (usize, Option<u64>) {
     (0, None)
 }
 
+/// [`session_locked`], as Linux has to ask for it.
+pub async fn locked_hint() -> Option<bool> {
+    session_locked()
+}
+
 /// Whether the session here is locked: not known on this OS.
 pub fn session_locked() -> Option<bool> {
     None

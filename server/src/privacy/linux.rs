@@ -61,6 +61,27 @@ pub fn session_locked() -> Option<bool> {
     None
 }
 
+/// Whether logind has this user's session as locked. GNOME and KDE Plasma
+/// tell it; a locker that does not (swaylock) leaves it at "no". `None` when
+/// logind cannot be asked.
+pub async fn locked_hint() -> Option<bool> {
+    let ask = async {
+        let conn = zbus::Connection::system().await.ok()?;
+        let path = session_path(&conn).await?;
+        let session = zbus::Proxy::new(
+            &conn,
+            "org.freedesktop.login1",
+            path,
+            "org.freedesktop.login1.Session",
+        )
+        .await
+        .ok()?;
+        session.get_property("LockedHint").await.ok()
+    };
+    let answer = tokio::time::timeout(Duration::from_secs(2), ask).await;
+    answer.ok().flatten()
+}
+
 /// Call `unlocked` each time logind says this session was unlocked (PR #572
 /// review I1): its `Unlock` signal, or its `LockedHint` going false. Ends
 /// when the system bus or the session cannot be reached.

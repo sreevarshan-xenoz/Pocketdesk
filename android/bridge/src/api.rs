@@ -4268,6 +4268,24 @@ pub async fn find_files(
     ask_or_silent(&address, port, kind, body, ANSWERS_IN * 3).await
 }
 
+/// Ask for the programs of the computer's menu, or to `open` the one it calls
+/// that. Its answer `{ok, error?, off?, programs?, opened?}`, or `{silent:
+/// true}` from one that does not know of this.
+pub async fn open_program(
+    address: String,
+    port: u16,
+    open: String,
+) -> Result<serde_json::Value, String> {
+    let body = if open.is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "open": open })
+    };
+    let kind = "kdeconnect.pocketdesk.open_program";
+    // Windows takes a while to give its menu the first time.
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
+}
+
 /// Ask how bright the computer's screens are (`screen` empty), or to set the
 /// one it calls `screen`. Its answer `{ok, error?, off?, screens?, percent?}`,
 /// or `{silent: true}` from one that does not know of this.
