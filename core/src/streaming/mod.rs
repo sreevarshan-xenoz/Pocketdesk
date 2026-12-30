@@ -27,6 +27,7 @@ pub mod h264_sps;
 pub use dmabuf::GpuFrame;
 #[cfg(all(windows, feature = "capture", feature = "inproc-windows"))]
 pub use gpu_frame::GpuFrame;
+pub mod drawing;
 pub mod gnome_unattended;
 pub mod gnome_windows;
 pub mod idle_repeats;
@@ -89,6 +90,8 @@ mod capture_video_crop;
 pub mod capture_wgc;
 #[cfg(feature = "capture")]
 pub mod capture_x11;
+#[cfg(all(feature = "capture", target_os = "linux"))]
+pub mod drawing_sheet;
 #[cfg(feature = "encode")]
 pub mod encoder;
 #[cfg(any(
@@ -133,7 +136,7 @@ pub use client::{
     SCREEN_FEATURE_MIC_SAID, SCREEN_FEATURE_PEN, SCREEN_FEATURE_PER_SCREEN,
     SCREEN_FEATURE_SYSTEM_SAID, SCREEN_FEATURE_WINDOWS, SCREEN_FEATURES_SAID, SOUND_GRANT_AUDIO,
     SOUND_GRANT_MIC, SOUND_GRANT_SAID, remote_features, screen_features, screen_input_per_screen,
-    screen_runs_windows, screen_takes_input, screen_takes_mic, sound_grant,
+    screen_runs_windows, screen_shows_drawing, screen_takes_input, screen_takes_mic, sound_grant,
 };
 pub use connection::{
     Connection, ConnectionError, ConnectionStats, InStream, OutStream, PeerKey, QuinnConnection,

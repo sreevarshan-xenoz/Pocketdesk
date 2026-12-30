@@ -1166,6 +1166,63 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeLaserSu
     api::laser_supported() as jboolean
 }
 
+/// Whether the screen session's computer shows what the phone draws.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeDrawingSupported(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jboolean {
+    api::drawing_supported() as jboolean
+}
+
+/// Draw over the screen session's screen. `points` are `x, y` in turn: those
+/// of a line's new part, an arrow's start and tip, or none to take the
+/// newest stroke away (`arrow` false) or all of them (`arrow` true).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendDraw(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    stroke: jint,
+    colour: jint,
+    width: jint,
+    arrow: jboolean,
+    points: JIntArray<'_>,
+) -> jstring {
+    use pocketdesk_core::streaming::drawing::DrawStep;
+    let mut values = vec![0; env.get_array_length(&points).unwrap_or(0).max(0) as usize];
+    if env.get_int_array_region(&points, 0, &mut values).is_err() {
+        let _ = env.exception_clear();
+        values.clear();
+    }
+    let axis = |v: jint| v.clamp(0, u16::MAX as i32) as u16;
+    let points: Vec<_> = values
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[x, y]| (axis(*x), axis(*y)))
+        .collect();
+    let (stroke, colour, width) = (stroke as u16, colour as u8, width as u8);
+    let step = match (&points[..], arrow != 0) {
+        ([], true) => DrawStep::Clear,
+        ([], false) => DrawStep::Undo,
+        ([from, .., to], true) => DrawStep::Arrow {
+            stroke,
+            colour,
+            width,
+            from: *from,
+            to: *to,
+        },
+        _ => DrawStep::Line {
+            stroke,
+            colour,
+            width,
+            points,
+        },
+    };
+    let json = envelope_unit(RUNTIME.block_on(api::send_draw(step)));
+    to_jstring(&mut env, json)
+}
+
 /// Whether the screen session's computer takes a pen (E3).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativePenSupported(

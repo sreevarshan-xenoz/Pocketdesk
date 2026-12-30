@@ -85,6 +85,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -101,6 +102,9 @@ import dev.pocketdesk.android.status.BatteryEffect
 import dev.pocketdesk.android.stream.DesktopAudio
 import dev.pocketdesk.android.stream.ConnectedGamepad
 import dev.pocketdesk.android.stream.GamepadState
+import dev.pocketdesk.android.stream.DrawStep
+import dev.pocketdesk.android.stream.DrawTool
+import dev.pocketdesk.android.stream.padOrdered
 import dev.pocketdesk.android.stream.InputMode
 import dev.pocketdesk.android.stream.inputModes
 import dev.pocketdesk.android.stream.nextMode
@@ -277,6 +281,21 @@ fun RemoteScreen(
     // R3#7 single-window streaming: the picked window + the layout box the
     // picker reported (needed to remap direct-touch through the crop).
     var cropWindow by remember { mutableStateOf<DesktopWindow?>(null) }
+    // Drawing over the computer's screen, where it says it shows that; not
+    // over one window, which is streamed without what lies above it.
+    var drawOffered by remember(address) { mutableStateOf(false) }
+    var drawTool by remember { mutableStateOf(DrawTool()) }
+    var drawing by remember(address) { mutableStateOf(false) }
+    fun sendDraw(step: DrawStep) {
+        scope.launch(padOrdered) { RustCore.sendDraw(step) }
+    }
+    fun stopDrawing() {
+        drawing = false
+        sendDraw(DrawStep.CLEAR)
+    }
+    var viewOnly by remember { mutableStateOf(false) }
+    val drawHere = drawOffered && cropWindow == null && !viewOnly
+    LaunchedEffect(drawHere) { if (!drawHere && drawing) stopDrawing() }
     var cropScreen by remember { mutableStateOf<IntArray?>(null) }
     var showPicker by remember { mutableStateOf(false) }
     // Shared crop entry: the picker sheet (R3#7) and the workspace HUD's
@@ -427,7 +446,6 @@ fun RemoteScreen(
     // every injectable input packet from this session, video keeps flowing.
     // The flag is per-session server state, so it is re-armed whenever the
     // stream (re)comes up (retry, monitor switch → fresh pipeline).
-    var viewOnly by remember { mutableStateOf(false) }
     var viewOnlyError by remember { mutableStateOf<String?>(null) }
     val viewOnlyErrorMessage =
         viewOnlyError?.let { stringResource(R.string.view_only_error, it) }
@@ -649,6 +667,8 @@ fun RemoteScreen(
                 showGamepad = false
                 releaseGamepad()
             }
+            // Back ends the drawing, not the session.
+            drawing -> stopDrawing()
             // A TV whose keyboard never showed has no other way out of it.
             tv && keyboardOpen -> {
                 keyboardOpen = false
@@ -969,6 +989,8 @@ fun RemoteScreen(
         if (streamUps == 0) return@LaunchedEffect
         var offered = false
         for (attempt in 0 until 10) {
+            // Said on the same stream, by some that take no pen.
+            drawOffered = withContext(Dispatchers.IO) { RustCore.drawingSupported() }
             if (withContext(Dispatchers.IO) { RustCore.penSupported() }) {
                 offered = true
                 break
@@ -976,6 +998,7 @@ fun RemoteScreen(
             delay(500)
         }
         penOffered = offered
+        drawOffered = withContext(Dispatchers.IO) { RustCore.drawingSupported() }
         // A computer that does not take a pen (an older one, met again).
         if (!offered && mode == InputMode.Pen) mode = InputMode.DirectTouch
     }
@@ -1154,6 +1177,7 @@ fun RemoteScreen(
                     awaitingPicture = false
                 },
                 secure = blackout,
+                draw = drawTool.takeIf { drawing },
                 modifier = if (banded) {
                     Modifier.fillMaxSize().padding(
                         top = with(density) { topBandPx.toDp() },
@@ -1173,7 +1197,7 @@ fun RemoteScreen(
         val chromeStaysHere = PaneRule.chromeStays(split, hinge, banded)
         val chromeSticky = showQuick || showPicker || showMonitorPicker ||
             showPairing || showAudio || showHistory || chromeStaysHere ||
-            keyboardOpen || showSendText || showFiles
+            keyboardOpen || showSendText || showFiles || drawing
         // Where the chrome stays, it is shown: it may have faded before (on
         // its side, or in picture-in-picture), and staying hidden would leave
         // empty bands and no controls.
@@ -1501,11 +1525,29 @@ fun RemoteScreen(
     }
             }
 
+            // While a finger draws, what it draws with is in their place.
+            if (drawing && !tv) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(bottom = 8.dp),
+                ) {
+                    DrawBar(
+                        tool = drawTool,
+                        onTool = { haptics.toggle(); drawTool = it },
+                        onUndo = { haptics.tap(); sendDraw(DrawStep.UNDO) },
+                        onClear = { haptics.tap(); sendDraw(DrawStep.CLEAR) },
+                        onDone = { haptics.tap(); stopDrawing() },
+                    )
+                }
+            }
+
             // Bottom chrome group: mode toggle, the action disc opening
             // QuickSettingsSheet, and (single-pane) the shortcut bar.
             AnimatedVisibility(
                 // The keyboard bar takes this place while the keyboard is open.
-                visible = chromeVisible && !keyboardOpen && !tv,
+                visible = chromeVisible && !keyboardOpen && !tv && !drawing,
                 enter = fadeIn(tween(160)) + slideInVertically(tween(240)) { it / 3 },
                 exit = fadeOut(tween(240)) + slideOutVertically(tween(240)) { it / 3 },
                 modifier = Modifier
@@ -1539,13 +1581,17 @@ fun RemoteScreen(
                                 InputMode.Trackpad -> stringResource(R.string.mode_trackpad)
                                 InputMode.Pen -> stringResource(R.string.mode_pen)
                             }
+                            // The menu keeps its place: where all of it does
+                            // not fit, the mode's name is cut.
                             Row(
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                             // U4: 48 dp to the touch, however small it looks.
                             Row(
                                 modifier = Modifier
+                                    .weight(1f, fill = false)
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(18.dp))
                                     .chromePlate(RoundedCornerShape(18.dp))
@@ -1568,29 +1614,27 @@ fun RemoteScreen(
                                     tint = Color.White,
                                     size = 16.dp,
                                 )
-                                Text(modeLabel, color = Color.White, fontSize = 13.sp)
+                                Text(
+                                    modeLabel,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             // F1: always visible while the chrome is, because a
                             // gesture alone is unreliable (phone skins steal
                             // three-finger gestures).
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .chromePlate(RoundedCornerShape(18.dp))
-                                    .clickable(role = Role.Button) {
-                                        haptics.tap()
-                                        keyboardOpen = true
-                                        keyboard.open()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                            ) {
-                                LlIcon(
-                                    LlIcons.Keyboard,
-                                    stringResource(R.string.keyboard_open),
-                                    tint = Color.White,
-                                    size = 16.dp,
-                                )
+                            ChromeButton(LlIcons.Keyboard, stringResource(R.string.keyboard_open)) {
+                                haptics.tap()
+                                keyboardOpen = true
+                                keyboard.open()
+                            }
+                            if (drawHere) {
+                                ChromeButton(LlIcons.Draw, stringResource(R.string.draw_start)) {
+                                    haptics.tap()
+                                    drawing = true
+                                }
                             }
                             // One tap to another screen, when there is more than one.
                             ScreenSwitcher(

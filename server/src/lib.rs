@@ -24,6 +24,9 @@ pub mod conn_budget;
 pub mod crash_report;
 pub mod direct_link;
 pub mod done;
+pub mod drawing;
+#[cfg(windows)]
+mod drawing_windows;
 pub(crate) mod drive;
 pub mod driving;
 pub mod events;

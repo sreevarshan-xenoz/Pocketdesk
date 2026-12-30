@@ -29,6 +29,7 @@ const TAG_CLIENT_SAMPLES: u8 = 14;
 const TAG_PEN: u8 = 15;
 const TAG_LASER: u8 = 16;
 const TAG_CURSOR_TRACK: u8 = 17;
+const TAG_DRAW: u8 = 18;
 
 /// A [`PenSample`]'s flags (E3). Bits not named here are ignored.
 pub const PEN_CONTACT: u8 = 1;
@@ -315,6 +316,9 @@ pub enum InputPacket {
     /// the packet; a viewer sends it only to one that said it takes the
     /// pointer out of the picture.
     CursorTrack { on: bool },
+    /// A step of what the phone draws over the shown screen. Input, as a
+    /// tap is (dropped in view-only), but nothing is pressed or moved.
+    Draw(super::drawing::DrawStep),
     /// Gamepad state: 6 analog axes + 16-bit button bitmask.
     Gamepad {
         /// Left stick X, Left stick Y, Right stick X, Right stick Y, L2, R2.
@@ -377,6 +381,11 @@ impl InputPacket {
                 buf
             }
             InputPacket::CursorTrack { on } => vec![TAG_CURSOR_TRACK, u8::from(*on)],
+            InputPacket::Draw(step) => {
+                let mut buf = vec![TAG_DRAW];
+                step.encode(&mut buf);
+                buf
+            }
             InputPacket::Laser { dx, dy, show } => {
                 let mut buf = Vec::with_capacity(6);
                 buf.push(TAG_LASER);
@@ -554,6 +563,9 @@ impl InputPacket {
                     show: data[5] != 0,
                 })
             }
+            TAG_DRAW => Ok(InputPacket::Draw(super::drawing::DrawStep::decode(
+                &data[1..],
+            )?)),
             TAG_GAMEPAD => {
                 anyhow::ensure!(data.len() >= 15, "Gamepad packet too short");
                 let mut axes = [0i16; 6];
@@ -707,6 +719,18 @@ mod tests {
         let mut long = data.clone();
         long.push(0);
         assert!(InputPacket::decode(&long).is_err(), "exactly ten bytes");
+    }
+
+    #[test]
+    fn a_drawing_s_step_is_tag_eighteen() {
+        use crate::streaming::drawing::DrawStep;
+        let data = InputPacket::Draw(DrawStep::Undo).encode();
+        assert_eq!(data, [18, 1], "tags are never renumbered");
+        assert!(matches!(
+            InputPacket::decode(&data).unwrap(),
+            InputPacket::Draw(DrawStep::Undo)
+        ));
+        assert!(InputPacket::decode(&[18]).is_err());
     }
 
     #[test]

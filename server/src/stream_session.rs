@@ -26,6 +26,8 @@ pub(crate) struct SessionSetup {
     pub(crate) slow_link_frame_rate: bool,
     /// Whether a remote is offered the laser dot (G4).
     pub(crate) laser: bool,
+    /// Whether a screen session is offered to draw over the screen.
+    pub(crate) drawing: bool,
     pub(crate) capture_backend: CaptureBackend,
     pub(crate) mic_relay_device: Option<String>,
     /// Where phones' casts go (T10k); `None` refuses them.
@@ -69,6 +71,7 @@ impl SessionSetup {
         server.set_hevc_allowed(self.allow_hevc);
         server.set_slow_link_frame_rate(self.slow_link_frame_rate);
         server.set_laser(self.laser);
+        server.set_drawing(self.drawing);
         server.set_capture_backend(self.capture_backend);
         server.set_screen_grant(crate::state::screen_grant());
         crate::state::apply_gnome_unattended();

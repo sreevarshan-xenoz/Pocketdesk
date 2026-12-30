@@ -551,6 +551,7 @@ pub async fn run(config: Config) -> Result<()> {
                     allow_hevc: config.allow_hevc,
                     slow_link_frame_rate: config.slow_link_frame_rate,
                     laser: config.laser_pointer && crate::laser::available(),
+                    drawing: config.draw_on_screen && crate::drawing::available(),
                     capture_backend: config.capture_backend,
                     mic_relay_device: config.mic_relay_device.clone(),
                     cast: cast_tx.clone(),
@@ -693,6 +694,18 @@ pub async fn run(config: Config) -> Result<()> {
                     if latency_probe::divert(probe, &latency_probe::POINTER, &packet) {
                         continue;
                     }
+                    // Drawn with no injector, so also where there is none.
+                    let packet = match packet {
+                        InputPacket::Draw(step) => {
+                            let live = crate::driving::live_refs();
+                            if crate::driving::admit(session, &live) != crate::driving::Drive::Drop
+                            {
+                                crate::drawing::handle(session, step);
+                            }
+                            continue;
+                        }
+                        packet => packet,
+                    };
                     if injector.is_none() && retry_injector_now(last_try, std::time::Instant::now())
                     {
                         last_try = Some(std::time::Instant::now());
@@ -764,6 +777,7 @@ pub async fn run(config: Config) -> Result<()> {
         allow_hevc: config.allow_hevc,
         slow_link_frame_rate: config.slow_link_frame_rate,
         laser: config.laser_pointer && crate::laser::available(),
+        drawing: config.draw_on_screen && crate::drawing::available(),
         capture_backend: config.capture_backend,
         mic_relay_device: config.mic_relay_device.clone(),
         cast: cast_tx.clone(),
@@ -876,6 +890,7 @@ pub async fn run(config: Config) -> Result<()> {
                 // stream, in the streamer itself.
                 let mut setup = stream_setup.clone();
                 setup.laser = config.laser_pointer && crate::laser::available();
+                setup.drawing = config.draw_on_screen && crate::drawing::available();
                 tokio::spawn(async move {
                     if let Err(error) =
                         handle_bluetooth_session(session.stream, tls, &setup).await
@@ -904,6 +919,7 @@ pub async fn run(config: Config) -> Result<()> {
                     // dot can change while the server runs.
                     let mut stream_setup = stream_setup.clone();
                     stream_setup.laser = config.laser_pointer && crate::laser::available();
+                    stream_setup.drawing = config.draw_on_screen && crate::drawing::available();
                     let pairing_required = config.pairing_required;
 
                     tokio::spawn(async move {

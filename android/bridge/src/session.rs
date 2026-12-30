@@ -528,6 +528,12 @@ pub(crate) static SCREEN_FEATURES: std::sync::Mutex<
     Option<std::sync::Arc<std::sync::atomic::AtomicU8>>,
 > = std::sync::Mutex::new(None);
 
+/// Whether the live screen session's computer shows what the phone draws, as
+/// its ready stream said; `None` with no screen session.
+pub(crate) static SHOWS_DRAWING: std::sync::Mutex<
+    Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+> = std::sync::Mutex::new(None);
+
 pub(crate) struct StreamingHandle {
     pub(crate) address: String,
     pub(crate) port: u16,

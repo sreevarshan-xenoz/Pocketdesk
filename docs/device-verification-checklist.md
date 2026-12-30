@@ -4388,5 +4388,17 @@ Built 2026-12-30. "Open a program" in the menu of a computer's card, and in a se
 - [ ] On the Linux computer the list is that of its own menu, in its language, and a browser, a Flatpak or Snap program and a terminal program (htop) open. (where: owner)
 - [ ] A program opened on Linux stays open when Pocketdesk is restarted there. (where: owner)
 - [ ] In a session the list closes once the program was opened, and the program shows. (where: owner)
-- [ ] The computer locked: nothing opens, and the phone says why. (where: owner)
+- [ ] The computer locked (Windows, GNOME or KDE Plasma, which say so): nothing opens, and the phone says why. Behind another locker, such as swaylock, a program does open. (where: owner)
 - [ ] "Open programs from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+## 325. Draw on the computer's screen from the phone
+
+Built 2026-12-30. In a session, the squiggle button beside the keyboard's lets a finger draw lines and arrows over the computer's screen. No real phone or desktop has tried it yet.
+
+- [ ] On the Windows PC: lines, arrows, each colour and width show on its screen and in the phone's picture, where the finger was; undo and clear take them away. (where: owner)
+- [ ] The same on the Linux computer, if it runs Sway, Hyprland or KDE Plasma; on GNOME the button is not there. (where: owner)
+- [ ] A click on the computer goes to the window under the drawing, and a full-screen video or slide show goes on under it. (where: owner)
+- [ ] With two screens, and with a screen at 150%, a line is where the finger drew it, on the screen the phone shows. (where: owner)
+- [ ] Two fingers zoom without leaving a mark, and a line drawn while zoomed in is where the finger was. (where: owner)
+- [ ] The tick, Back, and leaving the session take the drawing away. (where: owner)
+- [ ] "Drawing on the screen from phones" off in the computer app's Settings, and Pocketdesk restarted: the button is gone. (where: owner)

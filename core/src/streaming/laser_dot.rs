@@ -9,7 +9,7 @@
 //! reads the outputs then (by `xdg_output`'s logical box where offered, so
 //! a scaled screen is measured as the compositor lays it out), and closing
 //! it takes the dot away. Where there is no Wayland display or no layer
-//! shell (GNOME, KDE, X11), [`available`] says so and nothing is drawn.
+//! shell (GNOME, X11), [`screens_drawn_on`] says so and nothing is drawn.
 
 use std::fs::File;
 use std::io::Write;
@@ -89,12 +89,14 @@ impl Output {
 }
 
 #[derive(Default)]
-struct State {
+pub(super) struct State {
     outputs: Vec<Output>,
     /// The newest configure of the dot's surface, not yet acknowledged.
-    configure: Option<u32>,
+    pub(super) configure: Option<u32>,
+    /// The size it gave, which only a surface that asks for none looks at.
+    pub(super) size: (u32, u32),
     /// The compositor took the dot's surface away.
-    closed: bool,
+    pub(super) closed: bool,
 }
 
 /// The dot on one output, its picture kept for its life.
@@ -103,31 +105,36 @@ struct Shown {
     size: u32,
     surface: WlSurface,
     layer: ZwlrLayerSurfaceV1,
-    _picture: (OwnedFd, WlShmPool, WlBuffer),
+    _picture: SharedPicture,
 }
 
 /// The dot's connection to the compositor while it shows.
 pub struct Overlay {
-    conn: Connection,
-    queue: EventQueue<State>,
-    state: State,
+    pub(super) conn: Connection,
+    pub(super) queue: EventQueue<State>,
+    pub(super) state: State,
     compositor: WlCompositor,
-    shm: WlShm,
+    pub(super) shm: WlShm,
     layer_shell: ZwlrLayerShellV1,
     outputs: Vec<WlOutput>,
     shown: Option<Shown>,
 }
 
-/// Whether this computer can draw the dot: a Wayland compositor with the
-/// layer shell.
-pub fn available() -> bool {
+/// How many screens this computer can draw the dot on: none without a
+/// Wayland compositor that has the layer shell.
+pub fn screens_drawn_on() -> usize {
     let Ok(conn) = Connection::connect_to_env() else {
-        return false;
+        return 0;
     };
     let Ok((globals, _queue)) = registry_queue_init::<State>(&conn) else {
-        return false;
+        return 0;
     };
-    has(&globals, "zwlr_layer_shell_v1") && has(&globals, "wl_shm")
+    if !has(&globals, "zwlr_layer_shell_v1") || !has(&globals, "wl_shm") {
+        return 0;
+    }
+    globals
+        .contents()
+        .with_list(|list| list.iter().filter(|g| g.interface == "wl_output").count())
 }
 
 fn has(globals: &GlobalList, interface: &str) -> bool {
@@ -233,7 +240,7 @@ impl Overlay {
     }
 
     /// Read what the compositor sent, without waiting.
-    fn read(&mut self) {
+    pub(super) fn read(&mut self) {
         let _ = self.conn.flush();
         if let Some(guard) = self.queue.prepare_read() {
             let _ = guard.read();
@@ -259,42 +266,12 @@ impl Overlay {
     /// its margins.
     fn put_up(&mut self, output: usize, size: u32, left: i32, top: i32) -> Option<Shown> {
         let qh = self.queue.handle();
-        let surface = self.compositor.create_surface(&qh, ());
-        // An empty input region: every press goes to what is under the dot.
-        let region: WlRegion = self.compositor.create_region(&qh, ());
-        surface.set_input_region(Some(&region));
-        region.destroy();
-        let layer = self.layer_shell.get_layer_surface(
-            &surface,
-            self.outputs.get(output),
-            Layer::Overlay,
-            "pocketdesk-laser".to_string(),
-            &qh,
-            (),
-        );
-        layer.set_anchor(Anchor::Top | Anchor::Left);
-        layer.set_size(size, size);
-        // Placed from the output's own edge, not pushed by a panel's zone.
-        layer.set_exclusive_zone(-1);
-        layer.set_margin(top, 0, 0, left);
-        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-        surface.commit();
-        self.state.configure = None;
-        // A compositor that neither configures nor closes it is let go
-        // (N10 review: the wait had no end).
-        let mut serial = None;
-        for _ in 0..CONFIGURE_TRIES {
-            self.queue.roundtrip(&mut self.state).ok()?;
-            if self.state.closed {
-                return None;
-            }
-            serial = self.state.configure.take();
-            if serial.is_some() {
-                break;
-            }
-        }
-        let serial = serial?;
-        let picture = picture(&self.shm, &qh, size)?;
+        let (surface, layer, serial) = self.surface(output, "pocketdesk-laser", |layer| {
+            layer.set_anchor(Anchor::Top | Anchor::Left);
+            layer.set_size(size, size);
+            layer.set_margin(top, 0, 0, left);
+        })?;
+        let picture = shared_picture(&self.shm, &qh, (size, size), &render_dot(size))?;
         layer.ack_configure(serial);
         surface.attach(Some(&picture.2), 0, 0);
         surface.damage_buffer(0, 0, size as i32, size as i32);
@@ -307,6 +284,60 @@ impl Overlay {
             layer,
             _picture: picture,
         })
+    }
+
+    /// A surface on `output` above every window, which no press or key goes
+    /// to, `placed` and waiting for its picture; and the configure to
+    /// acknowledge with it.
+    pub(super) fn surface(
+        &mut self,
+        output: usize,
+        name: &str,
+        placed: impl FnOnce(&ZwlrLayerSurfaceV1),
+    ) -> Option<(WlSurface, ZwlrLayerSurfaceV1, u32)> {
+        let qh = self.queue.handle();
+        let surface = self.compositor.create_surface(&qh, ());
+        // An empty input region: every press goes to what is under it.
+        let region: WlRegion = self.compositor.create_region(&qh, ());
+        surface.set_input_region(Some(&region));
+        region.destroy();
+        let layer = self.layer_shell.get_layer_surface(
+            &surface,
+            self.outputs.get(output),
+            Layer::Overlay,
+            name.to_string(),
+            &qh,
+            (),
+        );
+        placed(&layer);
+        // Placed from the output's own edge, not pushed by a panel's zone.
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        surface.commit();
+        self.state.configure = None;
+        // A compositor that neither configures nor closes it is let go
+        // (N10 review: the wait had no end).
+        for _ in 0..CONFIGURE_TRIES {
+            self.queue.roundtrip(&mut self.state).ok()?;
+            if self.state.closed {
+                return None;
+            }
+            if let Some(serial) = self.state.configure.take() {
+                return Some((surface, layer, serial));
+            }
+        }
+        None
+    }
+
+    /// Each screen, with its number for [`Self::surface`] and how many
+    /// pixels it has to a logical one.
+    pub(super) fn screens_by_output(&self) -> Vec<(usize, Screen, i32)> {
+        self.state
+            .outputs
+            .iter()
+            .enumerate()
+            .filter_map(|(at, o)| o.screen().map(|s| (at, s, o.scale.max(1))))
+            .collect()
     }
 }
 
@@ -351,27 +382,31 @@ pub fn render_dot(size: u32) -> Vec<u8> {
     picture
 }
 
-/// The dot's picture in shared memory, kept for the surface's life.
-fn picture(
+/// A picture in shared memory: its file, and what the compositor has of it.
+pub(super) type SharedPicture = (File, WlShmPool, WlBuffer);
+
+/// `pixels` (premultiplied ARGB8888) in shared memory, kept for its
+/// surface's life.
+pub(super) fn shared_picture(
     shm: &WlShm,
     qh: &QueueHandle<State>,
-    size: u32,
-) -> Option<(OwnedFd, WlShmPool, WlBuffer)> {
-    let pixels = render_dot(size);
-    let name = std::ffi::CString::new("pocketdesk-laser").ok()?;
+    (width, height): (u32, u32),
+    pixels: &[u8],
+) -> Option<SharedPicture> {
+    let length = i32::try_from(pixels.len()).ok()?;
     // SAFETY: a valid C string; the descriptor is checked below.
-    let raw = unsafe { libc::memfd_create(name.as_ptr(), libc::MFD_CLOEXEC) };
+    let raw = unsafe { libc::memfd_create(c"pocketdesk-overlay".as_ptr(), libc::MFD_CLOEXEC) };
     if raw < 0 {
         return None;
     }
     // SAFETY: a fresh descriptor from memfd_create, owned from here.
     let mut file = File::from(unsafe { OwnedFd::from_raw_fd(raw) });
-    file.write_all(&pixels).ok()?;
-    let fd = OwnedFd::from(file);
-    let pool = shm.create_pool(fd.as_fd(), pixels.len() as i32, qh, ());
-    let side = size as i32;
-    let buffer = pool.create_buffer(0, side, side, side * 4, wl_shm::Format::Argb8888, qh, ());
-    Some((fd, pool, buffer))
+    file.write_all(pixels).ok()?;
+    let pool = shm.create_pool(file.as_fd(), length, qh, ());
+    let (width, height) = (width as i32, height as i32);
+    let format = wl_shm::Format::Argb8888;
+    let buffer = pool.create_buffer(0, width, height, width * 4, format, qh, ());
+    Some((file, pool, buffer))
 }
 
 impl Dispatch<WlRegistry, GlobalListContents> for State {
@@ -463,8 +498,13 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for State {
         _qh: &QueueHandle<Self>,
     ) {
         match event {
-            zwlr_layer_surface_v1::Event::Configure { serial, .. } => {
+            zwlr_layer_surface_v1::Event::Configure {
+                serial,
+                width,
+                height,
+            } => {
                 state.configure = Some(serial);
+                state.size = (width, height);
             }
             zwlr_layer_surface_v1::Event::Closed => state.closed = true,
             _ => {}

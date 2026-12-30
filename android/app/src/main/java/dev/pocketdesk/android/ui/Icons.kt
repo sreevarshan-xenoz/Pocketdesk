@@ -49,6 +49,10 @@ object LlIcons {
     val Mouse = LlGlyph(R.drawable.ic_ll_mouse)
     val Touch = LlGlyph(R.drawable.ic_ll_touch)
     val Pen = LlGlyph(R.drawable.ic_ll_pen)
+    /** A squiggle: drawing over the computer's screen. */
+    val Draw = LlGlyph(R.drawable.ic_ll_draw)
+    val Undo = LlGlyph(R.drawable.ic_ll_undo)
+    val ArrowOut = LlGlyph(R.drawable.ic_ll_arrow_out)
     val Gamepad = LlGlyph(R.drawable.ic_ll_gamepad)
     val Wifi = LlGlyph(R.drawable.ic_ll_wifi)
     val Lan = LlGlyph(R.drawable.ic_ll_lan)
