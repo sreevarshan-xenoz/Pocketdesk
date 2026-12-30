@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1669 open items.
+1676 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 298 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 305 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1078,6 +1078,16 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - In a session the list closes once the program was opened, and the program shows. (where: owner)
 - The computer locked: nothing opens, and the phone says why. (where: owner)
 - "Open programs from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+**325. Draw on the computer's screen from the phone**
+
+- On the Windows PC: lines, arrows, each colour and width show on its screen and in the phone's picture, where the finger was; undo and clear take them away. (where: owner)
+- The same on the Linux computer, if it runs Sway, Hyprland or KDE Plasma; on GNOME the button is not there. (where: owner)
+- A click on the computer goes to the window under the drawing, and a full-screen video or slide show goes on under it. (where: owner)
+- With two screens, and with a screen at 150%, a line is where the finger drew it, on the screen the phone shows. (where: owner)
+- Two fingers zoom without leaving a mark, and a line drawn while zoomed in is where the finger was. (where: owner)
+- The tick, Back, and leaving the session take the drawing away. (where: owner)
+- "Drawing on the screen from phones" off in the computer app's Settings, and Pocketdesk restarted: the button is gone. (where: owner)
 
 ## A phone with a SIM
 

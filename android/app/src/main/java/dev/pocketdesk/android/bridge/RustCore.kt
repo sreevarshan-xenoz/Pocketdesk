@@ -1,5 +1,6 @@
 package dev.pocketdesk.android.bridge
 
+import dev.pocketdesk.android.stream.DrawStep
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -154,6 +155,8 @@ object RustCore {
     private external fun nativeSendMouseAbs(xNorm: Int, yNorm: Int): String
     private external fun nativeSendPen(xNorm: Int, yNorm: Int, pressure: Int, tiltX: Int, tiltY: Int, flags: Int): String
     private external fun nativePenSupported(): Boolean
+    private external fun nativeDrawingSupported(): Boolean
+    private external fun nativeSendDraw(stroke: Int, colour: Int, width: Int, arrow: Boolean, points: IntArray): String
     private external fun nativeSendLaser(dx: Int, dy: Int, show: Boolean): String
     private external fun nativeLaserSupported(): Boolean
     private external fun nativeSendMouseClick(button: Int, pressed: Boolean): String
@@ -987,6 +990,13 @@ object RustCore {
 
     /** Whether the screen session's computer takes a pen (E3): it said so as the session began. */
     fun penSupported(): Boolean = nativePenSupported()
+
+    /** Whether the screen session's computer shows what the phone draws. */
+    fun drawingSupported(): Boolean = nativeDrawingSupported()
+
+    /** Draw [step] over the screen session's screen. */
+    fun sendDraw(step: DrawStep): Result<Unit> =
+        envelope(nativeSendDraw(step.stroke, step.colour, step.width, step.arrow, step.points)).map { }
 
     /** Move the laser dot by [dx]/[dy] pointer pixels, or hide it (G4). */
     fun sendLaser(dx: Int, dy: Int, show: Boolean): Result<Unit> = envelope(nativeSendLaser(dx, dy, show)).map { }

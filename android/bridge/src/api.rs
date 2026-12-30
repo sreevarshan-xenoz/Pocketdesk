@@ -3341,6 +3341,7 @@ const STOPPED_BY_PHONE: &[u8] = b"stopped by the phone";
 async fn teardown_streaming_handle(handle: StreamingHandle) {
     crate::session::REMOTE.lock().unwrap().take();
     crate::session::SCREEN_FEATURES.lock().unwrap().take();
+    crate::session::SHOWS_DRAWING.lock().unwrap().take();
     crate::cast::stop();
     VIDEO_RX.lock().await.take();
     AUDIO_RX.lock().await.take();
@@ -3512,6 +3513,8 @@ async fn install_streaming(
     *crate::VIDEO_BYTES.lock().unwrap_or_else(|e| e.into_inner()) = Some(video_bytes);
     *crate::session::SCREEN_FEATURES.lock().unwrap() =
         (!input_only).then(|| remote.screen_features.clone());
+    *crate::session::SHOWS_DRAWING.lock().unwrap() =
+        (!input_only).then(|| remote.shows_drawing.clone());
     *crate::session::REMOTE.lock().unwrap() = input_only.then_some(remote);
     // The phone's sound alone (M7) sends a cast's sound streams.
     if matches!(
@@ -4598,6 +4601,35 @@ pub fn pen_supported() -> bool {
                 & pocketdesk_core::streaming::SCREEN_FEATURE_PEN
                 != 0
         })
+}
+
+/// Whether the live screen session's computer shows what the phone draws
+/// over its screen. False with no screen session, or from a computer that
+/// does not say so.
+pub fn drawing_supported() -> bool {
+    crate::session::SHOWS_DRAWING
+        .lock()
+        .unwrap()
+        .as_ref()
+        .is_some_and(|shows| shows.load(std::sync::atomic::Ordering::Acquire))
+}
+
+/// Draw `step` over the screen session's screen.
+pub async fn send_draw(step: pocketdesk_core::streaming::drawing::DrawStep) -> Result<(), String> {
+    let conn = {
+        let guard = (*STREAMING_HANDLE).lock().await;
+        guard.as_ref().map(|h| h.connection.clone())
+    }
+    .ok_or_else(|| "Drawing needs a screen session".to_string())?;
+    let mut stream = conn
+        .open_uni()
+        .await
+        .map_err(|e| format!("QUIC open stream: {e}"))?;
+    stream
+        .write_all(&InputPacket::Draw(step).encode())
+        .await
+        .map_err(|e| format!("QUIC write: {e}"))?;
+    stream.finish().map_err(|e| format!("QUIC finish: {e}"))
 }
 
 /// Whether the remote's computer draws a laser dot (G4): it said so on the

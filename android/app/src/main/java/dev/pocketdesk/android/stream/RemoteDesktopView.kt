@@ -151,6 +151,8 @@ fun RemoteDesktopView(
     /** Mark the video surface secure (Tier-3 #15 blackout mode) so decoded
      * frames never appear in screenshots, recordings, or Recents. */
     secure: Boolean = false,
+    /** Set, a finger draws over the computer's screen with it instead of [inputMode]. */
+    draw: DrawTool? = null,
     modifier: Modifier = Modifier,
 ) {
     val decoderHost = remember { DecoderHost() }
@@ -163,7 +165,7 @@ fun RemoteDesktopView(
     // This detector serves DirectTouch and Pen (whose second finger lifts the
     // pen, E3 review): in Trackpad the engine tells a pinch (zoom, T9a) from
     // a two-finger scroll itself.
-    val zoomGesturesEnabled = inputMode != InputMode.Trackpad
+    val zoomGesturesEnabled = inputMode != InputMode.Trackpad || draw != null
 
     BoxWithConstraints(modifier) {
         val containerW = constraints.maxWidth.toFloat()
@@ -256,6 +258,7 @@ fun RemoteDesktopView(
             address = address,
             port = port,
             mode = inputMode,
+            draw = draw,
             zoom = zoom,
             layout = videoLayout,
             mapping = mapping,
@@ -334,6 +337,7 @@ private fun InputOverlay(
     address: String,
     port: Int,
     mode: InputMode,
+    draw: DrawTool?,
     zoom: ViewportZoom,
     layout: VideoLayout,
     mapping: DesktopMapping?,
@@ -346,7 +350,7 @@ private fun InputOverlay(
     fun send(block: () -> Unit) = scope.launch(padOrdered) { block() }
 
     Box(
-        modifier.pointerInput(address to port to mode to layout to mapping to sensitivity to penCurve to smoothScroll) {
+        modifier.pointerInput(address to port to mode to draw to layout to mapping to sensitivity to penCurve to smoothScroll) {
             fun mappedPoint(pos: Offset): Pair<Int, Int> {
                 // Viewport -> scale-1 content space -> letterboxed video
                 // pixel -> desktop coordinate -> normalized axis value.
@@ -370,6 +374,11 @@ private fun InputOverlay(
                     yNorm = RustCore.normalizedCoord(vy.coerceIn(0f, layout.videoH.toFloat()), layout.videoH)
                 }
                 return xNorm to yNorm
+            }
+
+            if (draw != null) {
+                drawStrokes(draw, ::mappedPoint) { step -> send { RustCore.sendDraw(step) } }
+                return@pointerInput
             }
 
             fun sendAbs(pos: Offset) {
@@ -583,6 +592,44 @@ private fun InputOverlay(
             }
         },
     )
+}
+
+/**
+ * One finger draws with [tool]; a second one makes it a pinch, which takes a
+ * stroke just begun away again.
+ */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.drawStrokes(
+    tool: DrawTool,
+    at: (Offset) -> Pair<Int, Int>,
+    send: (DrawStep) -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val stroke = DrawStroke(tool, at(down.position))
+        var begun = false
+        var pinch = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val held = event.changes.count { it.pressed }
+            if (held > 1 && !pinch) {
+                pinch = true
+                val young = event.changes.first().uptimeMillis - down.uptimeMillis < STRAY_MS
+                if (begun && young) send(DrawStep.UNDO)
+            }
+            if (!pinch) {
+                val finger = event.changes.first()
+                val far = (finger.position - down.position).getDistance() >= viewConfiguration.touchSlop
+                if (begun || far) {
+                    begun = true
+                    val passed = finger.historical.map { at(it.position) } + at(finger.position)
+                    stroke.to(passed).forEach(send)
+                } else if (held == 0) {
+                    stroke.tap()?.let(send)
+                }
+            }
+            if (held == 0) break
+        }
+    }
 }
 
 private fun declareFrameRate(holder: android.view.SurfaceHolder, display: android.view.Display?) {
