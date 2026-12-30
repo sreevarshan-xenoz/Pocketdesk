@@ -66,7 +66,7 @@ tray-icon = "0.26"
 ksni = { version = "0.4", features = ["blocking"] }
 # N10: a phone's player as an MPRIS player (K7 on Linux), served by a small
 # runtime of its own; and the desktop's shortcuts portal (R4).
-zbus = { version = "6.9", features = ["tokio"] }
+zbus = { version = "6.10", features = ["tokio"] }
 futures-lite = "2"
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "sync", "time"] }
 # GNOME leaves a window's title bar to its app. eframe turns winit's defaults
