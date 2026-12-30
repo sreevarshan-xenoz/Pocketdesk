@@ -32,6 +32,7 @@ pub mod share;
 pub mod siren;
 pub mod sms;
 pub mod tasks;
+pub mod type_text;
 pub mod typing;
 pub mod wake_relay;
 pub mod windows;
@@ -56,6 +57,7 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     crate::programs::answer_denied(packet, sender).await;
     crate::brightness::answer_denied(packet, sender).await;
     crate::open_programs::answer_denied(packet, sender).await;
+    type_text::answer_denied(packet, sender).await;
     crate::printing::answer_denied(packet, sender).await;
     exec::answer_denied(packet, sender).await;
     crate::terminal::answer_denied(packet, sender).await;
@@ -144,6 +146,7 @@ pub fn register_all() -> PluginSet {
     registry.register(links::LinksPlugin::default());
     registry.register(tasks::TasksPlugin);
     registry.register(deck::DeckPlugin);
+    registry.register(type_text::TypeTextPlugin);
     registry.register(peek::PeekPlugin);
     registry.register(crate::asks::AskPlugin);
     registry.register(note::NotePlugin);

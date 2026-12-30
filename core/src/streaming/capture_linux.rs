@@ -573,8 +573,12 @@ async fn start_remote_desktop_capture(
             tokio::select! {
                 _ = worker_cancel.cancelled() => break,
                 event = rx.recv() => match event {
-                    Some(event) => {
-                        if let Err(e) = apply_portal_event(&remote, &session, node_id, size, wheel, &mut rest, event).await {
+                    Some(told) => {
+                        let done = apply_portal_event(&remote, &session, node_id, size, wheel, &mut rest, told.event).await;
+                        if let Some(heard) = told.heard {
+                            let _ = heard.send(done.is_ok());
+                        }
+                        if let Err(e) = done {
                             // Said once a session: input dead and silent
                             // is worse than one line (N8 review).
                             if !std::mem::replace(&mut said, true) {

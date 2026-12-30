@@ -112,6 +112,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.tasks` | yes | yes | Tasks | tasks |
 | `kdeconnect.pocketdesk.terminal` | yes | yes | Exec | terminal |
 | `kdeconnect.pocketdesk.type` |  | yes |  | typing |
+| `kdeconnect.pocketdesk.type_text` | yes | yes | Input | type_text |
 | `kdeconnect.pocketdesk.virtual_screen` | yes | yes | Input | virtual_screen |
 | `kdeconnect.pocketdesk.wake_helper` | yes |  | none (an owner phone only) | wake_helper |
 | `kdeconnect.pocketdesk.wake_helper_duty` |  | yes |  | server |

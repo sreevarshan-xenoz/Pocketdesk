@@ -144,7 +144,7 @@ data class PairLink(
 
 /** The first Pocketdesk pairing code among the codes a camera frame holds. */
 fun firstPairingCode(values: List<String?>): String? =
-    values.firstOrNull { it?.startsWith("pocketdesk://pair?") == true }
+    values.firstOrNull { it != null && PairLink.clean(it).startsWith("pocketdesk://pair?") }
 
 /**
  * The Wi-Fi network a direct link names, and its passphrase. Never printed:

@@ -39,6 +39,7 @@ object LlIcons {
     val Delete = LlGlyph(R.drawable.ic_ll_delete)
     val Desktop = LlGlyph(R.drawable.ic_ll_desktop)
     val Camera = LlGlyph(R.drawable.ic_ll_camera)
+    val Barcode = LlGlyph(R.drawable.ic_ll_barcode)
     val Music = LlGlyph(R.drawable.ic_ll_music)
     val Phone = LlGlyph(R.drawable.ic_ll_phone)
     val Bolt = LlGlyph(R.drawable.ic_ll_bolt)

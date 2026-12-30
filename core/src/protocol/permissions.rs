@@ -158,6 +158,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | "kdeconnect.pocketdesk.virtual_screen"
         // Opening a program of the computer's menu, as with its pointer.
         | "kdeconnect.pocketdesk.open_program"
+        // A scanned code, typed as with its keyboard.
+        | "kdeconnect.pocketdesk.type_text"
         // The slideshow here moved from the phone, its notes shown there.
         | crate::protocol::slides::SLIDES => Capability::Input,
         "kdeconnect.clipboard"
@@ -649,6 +651,7 @@ mod tests {
                 "kdeconnect.pocketdesk.open_program",
                 Some(Capability::Input),
             ),
+            ("kdeconnect.pocketdesk.type_text", Some(Capability::Input)),
             ("kdeconnect.pocketdesk.print", Some(Capability::Files)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),

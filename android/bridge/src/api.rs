@@ -4289,6 +4289,24 @@ pub async fn open_program(
     ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
 }
 
+/// Type `text`, a scanned code, where the computer's cursor is, and press
+/// `then` ("enter", "tab" or empty). Its answer `{ok, error?, off?}`, or
+/// `{silent: true}` from one that does not know of this.
+pub async fn type_text(
+    address: String,
+    port: u16,
+    text: String,
+    then: String,
+) -> Result<serde_json::Value, String> {
+    let mut body = serde_json::json!({ "text": text });
+    if !then.is_empty() {
+        body["then"] = serde_json::json!(then);
+    }
+    let kind = "kdeconnect.pocketdesk.type_text";
+    // The computer's first text makes its keyboard, and a long one takes a while.
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
+}
+
 /// Ask how bright the computer's screens are (`screen` empty), or to set the
 /// one it calls `screen`. Its answer `{ok, error?, off?, screens?, percent?}`,
 /// or `{silent: true}` from one that does not know of this.

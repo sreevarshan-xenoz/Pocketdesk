@@ -29,6 +29,8 @@ object Prefs {
     private const val KEY_APP_VOLUMES = "app_volumes"
     private const val KEY_VOICE_TYPING = "voice_typing"
     private const val KEY_SCAN_PAPER = "scan_paper"
+    private const val KEY_TYPE_CODES_AT_ONCE = "type_codes_at_once"
+    private const val KEY_CODE_THEN_KEY = "code_then_key"
     private const val KEY_VOICE_TYPING_SERVICE = "voice_typing_service"
     private const val KEY_KEEP_FILE_DATES = "keep_file_dates"
     private const val KEY_DOWNLOAD_TREE = "download_tree"
@@ -882,6 +884,22 @@ object Prefs {
     fun setScanPaper(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_SCAN_PAPER, enabled) }
         bump()
+    }
+
+    /** A scanned code is typed on the computer at once, not after a tap. */
+    fun typeCodesAtOnce(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_TYPE_CODES_AT_ONCE, true)
+
+    fun setTypeCodesAtOnce(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_TYPE_CODES_AT_ONCE, enabled) }
+    }
+
+    /** The key pressed after a scanned code: "enter", "tab" or empty for none. */
+    fun codeThenKey(ctx: Context): String =
+        prefs(ctx).getString(KEY_CODE_THEN_KEY, "").orEmpty()
+
+    fun setCodeThenKey(ctx: Context, key: String) {
+        prefs(ctx).edit { putString(KEY_CODE_THEN_KEY, key) }
     }
 
     fun retryTransfers(ctx: Context): Boolean =

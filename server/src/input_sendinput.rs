@@ -252,13 +252,19 @@ impl SendInputBackend {
     /// Send `inputs`; a refusal is logged once per foreground window and is
     /// not an error (the next window may accept).
     pub(crate) fn send(&mut self, inputs: &[INPUT], what: &str) -> Result<()> {
+        self.took(inputs, what);
+        Ok(())
+    }
+
+    /// [`Self::send`], and whether Windows took all of them.
+    fn took(&mut self, inputs: &[INPUT], what: &str) -> bool {
         if inputs.is_empty() {
-            return Ok(());
+            return true;
         }
         let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
         if sent as usize == inputs.len() {
             self.refused_for = None;
-            return Ok(());
+            return true;
         }
         let foreground = unsafe { GetForegroundWindow() }.0 as isize;
         if self.refused_for != Some(foreground) {
@@ -272,7 +278,7 @@ impl SendInputBackend {
                  secure desktop is up; run the server elevated to reach elevated windows"
             );
         }
-        Ok(())
+        false
     }
 
     pub(crate) fn key(&mut self, code: u16, pressed: bool) -> Result<()> {
@@ -288,6 +294,11 @@ impl SendInputBackend {
 
     pub(crate) fn text(&mut self, text: &str) -> Result<()> {
         self.send(&text_inputs(text), "text")
+    }
+
+    /// [`Self::text`], and whether Windows took all of it.
+    pub(crate) fn text_taken(&mut self, text: &str) -> bool {
+        self.took(&text_inputs(text), "text")
     }
 
     pub(crate) fn move_relative(&mut self, dx: i32, dy: i32) -> Result<()> {

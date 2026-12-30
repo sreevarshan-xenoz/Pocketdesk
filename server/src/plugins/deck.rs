@@ -176,13 +176,17 @@ static INJECTOR: LazyLock<StdMutex<Option<InputInjector>>> = LazyLock::new(Defau
 /// Run `use_it` with the deck's injector, made on first use. Blocks: call
 /// it on a blocking thread, never the runtime's (making an injector runs a
 /// program on Linux, and typing a long text takes a while).
-fn with_injector(
-    use_it: impl FnOnce(&mut InputInjector) -> std::result::Result<(), String>,
-) -> std::result::Result<(), String> {
+fn with_injector<T>(
+    use_it: impl FnOnce(&mut InputInjector) -> std::result::Result<T, String>,
+) -> std::result::Result<T, String> {
     let mut slot = INJECTOR.lock().unwrap_or_else(|e| e.into_inner());
     if slot.is_none() {
         *slot =
             Some(InputInjector::new().map_err(|e| format!("the computer cannot type here: {e}"))?);
+        // The desktop opens a new uinput device a moment later, and does not
+        // say when: what is typed before that is lost.
+        #[cfg(target_os = "linux")]
+        std::thread::sleep(Duration::from_millis(500));
     }
     use_it(slot.as_mut().expect("made above"))
 }
@@ -202,9 +206,9 @@ pub fn warm_up(wanted: bool) {
 }
 
 /// Run `use_it` with the injector on a blocking thread.
-async fn inject(
-    use_it: impl FnOnce(&mut InputInjector) -> std::result::Result<(), String> + Send + 'static,
-) -> std::result::Result<(), String> {
+pub(crate) async fn inject<T: Send + 'static>(
+    use_it: impl FnOnce(&mut InputInjector) -> std::result::Result<T, String> + Send + 'static,
+) -> std::result::Result<T, String> {
     tokio::task::spawn_blocking(move || with_injector(use_it))
         .await
         .map_err(|e| format!("the keys did not go through: {e}"))?

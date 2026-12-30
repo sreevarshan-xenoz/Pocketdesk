@@ -283,6 +283,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Open programs from phones",
         Section::Phones,
     ),
+    (
+        "type_codes",
+        "Type codes scanned by phones",
+        Section::Phones,
+    ),
     ("phone_printing", "Print from phones", Section::Phones),
     ("phone_battery_alerts", "Phones' batteries", Section::Phones),
     (
@@ -953,6 +958,7 @@ pub fn applies_live(key: &str) -> bool {
             | "end_programs"
             | "phone_brightness"
             | "open_programs"
+            | "type_codes"
             | "phone_printing"
             | "home_assistant"
             | "mqtt_broker"
@@ -2313,6 +2319,13 @@ impl SettingsForm {
                         ui,
                         &mut e.open_programs,
                         "phones that may use its mouse and keyboard can open a program of its menu",
+                    );
+                });
+                row(ui, "type_codes", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.type_codes,
+                        "a barcode or QR code scanned by a phone that may use its keyboard is typed where the cursor is",
                     );
                 });
                 row(ui, "phone_printing", |ui| {

@@ -1174,15 +1174,61 @@ impl InputInjector {
         }
     }
 
-    /// Type text by entering it as unicode characters
-    pub fn text(&mut self, text: &str) -> Result<()> {
+    /// Type `text` with every character of it, or say why not. What cannot be
+    /// typed whole from the start is not begun; [`Self::text`] leaves out
+    /// what it cannot type, and does not hear of a refusal.
+    pub fn text_whole(&mut self, text: &str) -> std::result::Result<(), String> {
+        const PART: &str = "not all of the text was taken: look there";
         match &mut self.backend {
             #[cfg(windows)]
-            InputBackend::SendInput(backend) => backend.text(text),
+            InputBackend::SendInput(backend) => {
+                return if backend.text_taken(text) {
+                    Ok(())
+                } else {
+                    Err("Windows did not let it into the window in front, which may run as administrator".into())
+                };
+            }
+            #[cfg(target_os = "linux")]
+            InputBackend::Portal => {
+                use pocketdesk_core::streaming::portal_input;
+                if !portal_input::running() {
+                    return Err(
+                        "this desktop takes typing only during a session: open one first".into(),
+                    );
+                }
+                let typing = portal_input::type_whole(text, std::time::Duration::from_secs(8));
+                let runtime = tokio::runtime::Handle::current();
+                return runtime.block_on(typing).then_some(()).ok_or(PART.into());
+            }
+            #[cfg(target_os = "linux")]
+            InputBackend::Wlr(_) | InputBackend::Uinput(_)
+                if self.vkeyboard.ready().is_none() && !all_are_keys(text) =>
+            {
+                return Err("this desktop takes only the characters of an English keyboard".into());
+            }
+            _ => {}
+        }
+        match self.put_text(text) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(PART.into()),
+            Err(e) => Err(format!("the text did not go through: {e}")),
+        }
+    }
+
+    /// Type text by entering it as unicode characters
+    pub fn text(&mut self, text: &str) -> Result<()> {
+        self.put_text(text).map(|_| ())
+    }
+
+    /// [`Self::text`], and whether no character was left out.
+    fn put_text(&mut self, text: &str) -> Result<bool> {
+        let mut whole = true;
+        match &mut self.backend {
+            #[cfg(windows)]
+            InputBackend::SendInput(backend) => whole = backend.text_taken(text),
             InputBackend::Enigo(enigo) => {
                 let e = enigo.get_mut().unwrap();
                 e.text(text).context("enigo text input failed")?;
-                Ok(())
             }
             // Any character, as keysyms: the compositor maps them (N8).
             #[cfg(target_os = "linux")]
@@ -1190,12 +1236,11 @@ impl InputInjector {
                 for event in pocketdesk_core::streaming::portal_input::text_events(text) {
                     portal(event)?;
                 }
-                Ok(())
             }
             #[cfg(target_os = "linux")]
             InputBackend::Wlr(wlr) => {
                 let rest = match self.vkeyboard.ready().map(|vk| vk.type_text(text)) {
-                    Some(Ok(())) => return Ok(()),
+                    Some(Ok(())) => return Ok(true),
                     Some(Err((sent, e))) => {
                         warn!("Virtual keyboard failed, typing the rest as keys: {e}");
                         self.vkeyboard = VkState::retry_later();
@@ -1206,7 +1251,8 @@ impl InputInjector {
                 let shift = KeyCode::KEY_LEFTSHIFT.0;
                 for ch in rest.chars() {
                     let Some((code, shifted)) = char_to_key(ch) else {
-                        debug!("Cannot type character as a key: {ch:?}");
+                        debug!("A character that is no key is left out");
+                        whole = false;
                         continue;
                     };
                     if shifted {
@@ -1223,7 +1269,6 @@ impl InputInjector {
                         typed?;
                     }
                 }
-                Ok(())
             }
             #[cfg(target_os = "linux")]
             InputBackend::Uinput(state) => {
@@ -1232,7 +1277,7 @@ impl InputInjector {
                 let mut rest = std::borrow::Cow::Borrowed(text);
                 if let Some(vk) = self.vkeyboard.ready() {
                     match vk.type_text(text) {
-                        Ok(()) => return Ok(()),
+                        Ok(()) => return Ok(true),
                         Err((sent, e)) => {
                             // What went out is not typed again; the rest goes
                             // as keys, and the keyboard is tried again later.
@@ -1266,12 +1311,13 @@ impl InputInjector {
                         }
                         emit_uinput(guard, UinputDevice::Main, &events, "text input")?;
                     } else {
-                        debug!("Cannot type character with uinput: {ch:?}");
+                        debug!("A character that is no key is left out");
+                        whole = false;
                     }
                 }
-                Ok(())
             }
         }
+        Ok(whole)
     }
 
     /// Handle an `InputPacket` by dispatching to the appropriate injection method.
@@ -2062,6 +2108,12 @@ fn untyped_rest(text: &str, sent: usize) -> String {
         .collect()
 }
 
+/// Whether a US keyboard has a key for each character of `text`.
+#[cfg(target_os = "linux")]
+fn all_are_keys(text: &str) -> bool {
+    text.chars().all(|ch| char_to_key(ch).is_some())
+}
+
 /// The key and whether Shift is held, on a US layout, for `ch`: capitals and
 /// the shifted symbols on their unshifted keys (roadmap 2666), the rest as
 /// [`char_to_keycode`] names them.
@@ -2311,6 +2363,13 @@ mod tests {
     fn test_char_to_keycode_unsupported() {
         assert_eq!(char_to_keycode('\u{00e9}'), None);
         assert_eq!(char_to_keycode('\u{4e2d}'), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_text_is_keys_only_when_each_character_is() {
+        assert!(all_are_keys("SN-00417 https://a.b/?c=1&d=%20#~{}[]\\|"));
+        assert!(!all_are_keys("417é"));
     }
 
     #[test]

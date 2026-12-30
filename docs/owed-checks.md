@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1676 open items.
+1691 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
-| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 305 |
+| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 21 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 318 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 258 |
+| A Linux desktop (the Azure VM serves for some) | 259 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -493,6 +493,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **293. Power and Run a command, from the phone**
 
 - On Windows, from a computer's menu on the phone: Power, Sleep puts it to sleep and the phone says so; Restart and Shut down ask first, and Cancel does nothing. (where: power)
+
+**326. Type a scanned code**
+
+- Windows locked: nothing is typed, and the phone says why. (where: power)
 
 ## Needs the owner's OK on this box: input reaching Windows, or its display settings
 
@@ -1088,6 +1092,22 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - Two fingers zoom without leaving a mark, and a line drawn while zoomed in is where the finger was. (where: owner)
 - The tick, Back, and leaving the session take the drawing away. (where: owner)
 - "Drawing on the screen from phones" off in the computer app's Settings, and Pocketdesk restarted: the button is gone. (where: owner)
+
+**326. Type a scanned code**
+
+- With a text editor open on the Windows PC, a barcode of a product, a parcel's label and a QR code on paper are each typed once, right to the last digit. (where: owner)
+- The same on the Linux computer. (where: owner)
+- With two codes side by side, the one in the frame is typed and the other is not. The phone upright and on its side. (where: owner)
+- Held still on a code, it is typed once; turned away for three seconds and back, once more. (where: owner)
+- A product's code from an American box (UPC) gives the same digits as a hand scanner or the number printed under it. (where: owner)
+- "Then press" Enter in a spreadsheet: each code goes in a cell of its own, the next below it. (where: owner)
+- "Type each code at once" off: nothing is typed before "Type it". Both choices are kept the next time. (where: owner)
+- The light goes on and off, and is off after leaving the app and coming back. (where: owner)
+- On GNOME or KDE Plasma (Wayland) a shop code is typed right with an English layout on, with no session; a code with other letters is refused with the reason. (where: owner)
+- Another app's camera or Android's camera switch off: the page says the camera stopped, and nothing crashes. (where: owner)
+- On Windows with a program run as administrator in front, a code is refused with the reason, and no Enter follows. (where: owner)
+- "Type codes scanned by phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+- Pairing by QR code still works, as its camera page shares this one's parts. (where: owner)
 
 ## A phone with a SIM
 
@@ -2506,6 +2526,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **314. Each program's volume from the phone**
 
 - The same on a Linux computer, against pavucontrol. (where: linux)
+
+**326. Type a scanned code**
+
+- GNOME or KDE Plasma locked: the same. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 
