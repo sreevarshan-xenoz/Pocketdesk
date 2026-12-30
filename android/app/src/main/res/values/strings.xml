@@ -228,6 +228,16 @@
     <string name="files_download">Download</string>
     <string name="files_download_started">Downloading %1$s…</string>
     <string name="files_failed">This folder could not be opened: %1$s</string>
+    <string name="find_file">Find a file by its name</string>
+    <string name="find_file_back">Back to the folders</string>
+    <string name="find_file_looking">Looking through the computer\'s files…</string>
+    <string name="find_file_none">Nothing on the computer has “%1$s” in its name. Hidden files are not looked at.</string>
+    <string name="find_file_none_part">Nothing with “%1$s” in its name was found so far as the computer looked. It has more files than it can look through at once, and looked in the folders nearest to its home folder first.</string>
+    <string name="find_file_part">The computer has more files than it can look through at once. It looked in the folders nearest to its home folder first.</string>
+    <string name="find_file_more">These are the %1$d that fit best, and there are more. Another word makes the list shorter.</string>
+    <string name="find_file_off">To look for files from here, turn on \"Find files from phones\" in the computer\'s Pocketdesk app, Settings.</string>
+    <string name="find_file_failed">The search did not work: %1$s</string>
+    <string name="find_file_no_reason">the computer gave no reason</string>
     <string name="row_privacy">Privacy grab</string>
     <string name="row_pairing">Pairing</string>
     <string name="value_direct_touch">Direct touch</string>

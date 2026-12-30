@@ -35,6 +35,15 @@ object RemoteFiles {
         return if (folder == home.trimEnd('/', '\\')) "" else title(folder)
     }
 
+    /** Where below [home] the folder of [entry] is, as the computer writes it, or "" for one at its top. */
+    fun placeOf(entry: RemoteEntry, home: String): String {
+        val top = home.trimEnd('/', '\\')
+        val folder = entry.path.dropLast(entry.name.length).trimEnd('/', '\\')
+        val below = folder.removePrefix(top)
+        val inside = folder.startsWith(top) && (below.isEmpty() || below[0] in "/\\")
+        return if (inside) below.trimStart('/', '\\') else folder
+    }
+
     /** Folders first, then by name ignoring case. */
     fun sorted(entries: List<RemoteEntry>): List<RemoteEntry> =
         entries.sortedWith(compareBy<RemoteEntry>({ !it.isDirectory }, { it.name.lowercase(Locale.ROOT) }))

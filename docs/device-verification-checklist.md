@@ -4368,3 +4368,14 @@ Built 2026-12-29. "Record the session" in the session's menu writes the computer
 - [ ] The session left, and the phone's screen turned off, while it records: the video up to then is saved. (where: owner)
 - [ ] With "Sound in recordings" off, the video is silent. (where: owner)
 - [ ] The picture of the session is as smooth with the recording on as without. (where: owner)
+
+## 323. Find a file from the phone
+
+Built 2026-12-30. "Files on this computer" on the phone, with a session or from the computer's card, has a search box over the folders. No real phone or Windows PC has tried it yet.
+
+- [ ] On the Windows PC, a word of a document's name in Documents: it is listed within a few seconds with its size and folder, and downloads. One kept in OneDrive only is listed too, and looking for it does not download it to the PC. (where: owner)
+- [ ] On the Linux computer, the same, with another disk mounted in the home folder and a share of another computer that is off: the search ends all the same. (where: owner)
+- [ ] A folder that is found opens, and Up goes on from there. (where: owner)
+- [ ] Back, and the box's cross, go back to the folder that was open before. (where: owner)
+- [ ] Away from home, over the internet: the same. (where: owner)
+- [ ] "Find files from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)

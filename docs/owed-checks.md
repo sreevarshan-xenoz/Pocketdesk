@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1657 open items.
+1663 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 20 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 286 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 292 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1060,6 +1060,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The session left, and the phone's screen turned off, while it records: the video up to then is saved. (where: owner)
 - With "Sound in recordings" off, the video is silent. (where: owner)
 - The picture of the session is as smooth with the recording on as without. (where: owner)
+
+**323. Find a file from the phone**
+
+- On the Windows PC, a word of a document's name in Documents: it is listed within a few seconds with its size and folder, and downloads. One kept in OneDrive only is listed too, and looking for it does not download it to the PC. (where: owner)
+- On the Linux computer, the same, with another disk mounted in the home folder and a share of another computer that is off: the search ends all the same. (where: owner)
+- A folder that is found opens, and Up goes on from there. (where: owner)
+- Back, and the box's cross, go back to the folder that was open before. (where: owner)
+- Away from home, over the internet: the same. (where: owner)
+- "Find files from phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 
 ## A phone with a SIM
 

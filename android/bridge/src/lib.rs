@@ -2626,6 +2626,23 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeProgram
     to_jstring(&mut env, json)
 }
 
+/// Look for `name` in the computer's home folder: `{"ok": {ok, error?, off?,
+/// home?, files?, more?, part?}}`, or `{"ok": {"silent": true}}` from a
+/// computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFindFiles(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    name: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let name = jstring_to_string(&mut env, &name);
+    let json = envelope(RUNTIME.block_on(api::find_files(address, port as u16, name)));
+    to_jstring(&mut env, json)
+}
+
 /// How bright the computer's screens are (`screen` empty), or a change of
 /// one: `{"ok": {ok, error?, off?, screens?, percent?}}`, or `{"ok":
 /// {"silent": true}}` from a computer that does not know of this.

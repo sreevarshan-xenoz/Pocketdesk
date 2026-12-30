@@ -219,6 +219,16 @@
     <string name="files_download">பதிவிறக்கு</string>
     <string name="files_download_started">%1$s பதிவிறக்கப்படுகிறது…</string>
     <string name="files_failed">இந்தக் கோப்புறையைத் திறக்க முடியவில்லை: %1$s</string>
+    <string name="find_file">கோப்பைப் பெயரால் தேடு</string>
+    <string name="find_file_back">கோப்புறைகளுக்குத் திரும்பு</string>
+    <string name="find_file_looking">கணினியின் கோப்புகளில் தேடுகிறது…</string>
+    <string name="find_file_none">கணினியில் “%1$s” என்ற பெயர் கொண்ட எதுவும் இல்லை. மறைந்த கோப்புகள் பார்க்கப்படுவதில்லை.</string>
+    <string name="find_file_none_part">கணினி பார்த்த வரை “%1$s” என்ற பெயர் கொண்ட எதுவும் கிடைக்கவில்லை. ஒரே நேரத்தில் பார்க்க முடியாத அளவுக்குக் கோப்புகள் உள்ளன; முகப்புக் கோப்புறைக்கு அருகிலுள்ள கோப்புறைகளை முதலில் பார்த்தது.</string>
+    <string name="find_file_part">ஒரே நேரத்தில் பார்க்க முடியாத அளவுக்குக் கணினியில் கோப்புகள் உள்ளன. முகப்புக் கோப்புறைக்கு அருகிலுள்ள கோப்புறைகளை முதலில் பார்த்தது.</string>
+    <string name="find_file_more">மிகவும் பொருந்தும் %1$d இவை, இன்னும் உள்ளன. இன்னொரு சொல் சேர்த்தால் பட்டியல் குறையும்.</string>
+    <string name="find_file_off">இங்கிருந்து கோப்புகளைத் தேட, கணினியின் Pocketdesk செயலியில் Settings இல் \"Find files from phones\" ஐ இயக்கவும்.</string>
+    <string name="find_file_failed">தேடல் வேலை செய்யவில்லை: %1$s</string>
+    <string name="find_file_no_reason">கணினி காரணம் எதுவும் சொல்லவில்லை</string>
     <string name="row_privacy">தனியுரிமைப் பூட்டு</string>
     <string name="row_pairing">இணைப்பு</string>
     <string name="value_direct_touch">நேரடித் தொடுதல்</string>
