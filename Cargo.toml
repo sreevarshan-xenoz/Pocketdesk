@@ -54,7 +54,7 @@ evdev = "0.13"
 xcap = "0.9.8"
 
 # D-Bus for notifications, battery, etc.
-zbus = { version = "6.9", features = ["tokio"] }
+zbus = { version = "6.10", features = ["tokio"] }
 
 # Opus audio codec
 opus = "0.3"
