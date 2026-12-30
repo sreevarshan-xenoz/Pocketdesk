@@ -11,7 +11,7 @@ package dev.pocketdesk.android.ui
 object CardMenu {
     enum class Action {
         WAKE, PEEK, PROGRAMS, SOUND, STATE, COMMAND,
-        CAST, CAMERA, SCAN, PHONE_SOUND, EARLIER_COPY,
+        CAST, CAMERA, SCAN, CODES, PHONE_SOUND, EARLIER_COPY,
         CHECK, WAKE_SETTINGS, ALLOWED, DEVICES, INTRODUCE, RENAME, REMOVE,
     }
 
@@ -30,7 +30,7 @@ object CardMenu {
         val folded: Boolean get() = kind == Kind.MANAGE
     }
 
-    fun sections(peek: Boolean, phoneSound: Boolean, hasWake: Boolean, scan: Boolean): List<Section> = listOf(
+    fun sections(peek: Boolean, phoneSound: Boolean, hasWake: Boolean, scan: Boolean, codes: Boolean): List<Section> = listOf(
         Section(
             Kind.COMPUTER,
             buildList {
@@ -50,6 +50,7 @@ object CardMenu {
                 add(Action.CAST)
                 add(Action.CAMERA)
                 if (scan) add(Action.SCAN)
+                if (codes) add(Action.CODES)
                 // M7: Android 10 and later only.
                 if (phoneSound) add(Action.PHONE_SOUND)
                 add(Action.EARLIER_COPY)

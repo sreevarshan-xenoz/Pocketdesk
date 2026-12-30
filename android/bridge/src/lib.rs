@@ -2717,6 +2717,25 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenPro
     to_jstring(&mut env, json)
 }
 
+/// A scanned code typed where the computer's cursor is, and the key `then`
+/// pressed: `{"ok": {ok, error?, off?}}`, or `{"ok": {"silent": true}}` from
+/// a computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTypeText(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    text: JString<'_>,
+    then: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let text = jstring_to_string(&mut env, &text);
+    let then = jstring_to_string(&mut env, &then);
+    let json = envelope(RUNTIME.block_on(api::type_text(address, port as u16, text, then)));
+    to_jstring(&mut env, json)
+}
+
 /// How bright the computer's screens are (`screen` empty), or a change of
 /// one: `{"ok": {ok, error?, off?, screens?, percent?}}`, or `{"ok":
 /// {"silent": true}}` from a computer that does not know of this.

@@ -4402,3 +4402,21 @@ Built 2026-12-30. In a session, the squiggle button beside the keyboard's lets a
 - [ ] Two fingers zoom without leaving a mark, and a line drawn while zoomed in is where the finger was. (where: owner)
 - [ ] The tick, Back, and leaving the session take the drawing away. (where: owner)
 - [ ] "Drawing on the screen from phones" off in the computer app's Settings, and Pocketdesk restarted: the button is gone. (where: owner)
+
+## 326. Type a scanned code
+
+Built 2026-12-30. "Type a scanned code" in the menu of a computer's card reads barcodes and QR codes with the phone's camera and types their text on the computer. The camera part has run on no phone yet: the reader and the aiming frame are the first things to look at.
+
+- [ ] With a text editor open on the Windows PC, a barcode of a product, a parcel's label and a QR code on paper are each typed once, right to the last digit. (where: owner)
+- [ ] The same on the Linux computer. (where: owner)
+- [ ] With two codes side by side, the one in the frame is typed and the other is not. The phone upright and on its side. (where: owner)
+- [ ] Held still on a code, it is typed once; turned away for three seconds and back, once more. (where: owner)
+- [ ] A product's code from an American box (UPC) gives the same digits as a hand scanner or the number printed under it. (where: owner)
+- [ ] "Then press" Enter in a spreadsheet: each code goes in a cell of its own, the next below it. (where: owner)
+- [ ] "Type each code at once" off: nothing is typed before "Type it". Both choices are kept the next time. (where: owner)
+- [ ] The light goes on and off, and is off after leaving the app and coming back. (where: owner)
+- [ ] On GNOME or KDE Plasma (Wayland) a shop code is typed right with an English layout on, with no session; a code with other letters is refused with the reason. (where: owner)
+- [ ] Another app's camera or Android's camera switch off: the page says the camera stopped, and nothing crashes. (where: owner)
+- [ ] The computer locked (Windows, GNOME or KDE Plasma): nothing is typed, and the phone says why. (where: owner)
+- [ ] "Type codes scanned by phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+- [ ] Pairing by QR code still works, as its camera page shares this one's parts. (where: owner)
