@@ -72,6 +72,11 @@ pub struct Config {
     /// Windows and on wlroots compositors (N10).
     #[serde(default = "default_true")]
     pub laser_pointer: bool,
+    /// Show what a phone draws over the screen in its session: lines and
+    /// arrows, for a talk or to show someone something. On by default;
+    /// shown on Windows and on Wayland desktops with the layer shell.
+    #[serde(default = "default_true")]
+    pub draw_on_screen: bool,
     /// Move files with a phone linked by the internet road (2c), on a
     /// stream of its own control connection. On by default: it shows relays
     /// nothing a session there does not (sizes and timing, never content).
@@ -958,6 +963,7 @@ impl Default for Config {
             capture_copy: false,
             nvenc_through_ffmpeg: false,
             laser_pointer: true,
+            draw_on_screen: true,
             internet_files: true,
             bluetooth_fallback: true,
             keep_file_dates: true,
@@ -1280,6 +1286,7 @@ impl Config {
         "capture_copy",
         "nvenc_through_ffmpeg",
         "laser_pointer",
+        "draw_on_screen",
         "internet_files",
         "bluetooth_fallback",
         "keep_file_dates",
@@ -2363,6 +2370,7 @@ phone_battery = \"x\"
         config.save_to(&path).unwrap();
         assert!(!Config::load_from(&path).unwrap().slow_link_frame_rate);
         assert!(Config::default().laser_pointer, "G4: on by default");
+        assert!(Config::default().draw_on_screen);
     }
 
     #[test]

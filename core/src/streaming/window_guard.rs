@@ -779,6 +779,7 @@ mod tests {
                 dy: 1,
                 show: true,
             },
+            InputPacket::Draw(crate::streaming::drawing::DrawStep::Clear),
             InputPacket::RequestKeyframe,
             InputPacket::ViewOnly { enabled: false },
         ] {

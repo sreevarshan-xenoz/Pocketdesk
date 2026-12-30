@@ -165,6 +165,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Laser pointer from phones",
         Section::Phones,
     ),
+    (
+        "draw_on_screen",
+        "Drawing on the screen from phones",
+        Section::Phones,
+    ),
     ("input_control", "Several phones at once", Section::Phones),
     (
         "input_idle_secs",
@@ -1803,6 +1808,20 @@ impl SettingsForm {
                          Drawn on Windows and on Wayland desktops with the layer shell \
                          (Sway, Hyprland, other wlroots ones); elsewhere the phone is \
                          not offered it.",
+                    );
+                });
+                row(ui, "draw_on_screen", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.draw_on_screen,
+                        "a phone's session can draw lines and arrows over this screen",
+                    )
+                    .on_hover_text(
+                        "They lie above every window, never take a click and go when the \
+                         phone leaves. For phones with the Input permission. Drawn on \
+                         Windows and on Wayland desktops with the layer shell (Sway, \
+                         Hyprland, other wlroots ones, and KDE with one screen); elsewhere \
+                         the phone is not offered it. Read when the server starts.",
                     );
                 });
                 row(ui, "input_control", |ui| {

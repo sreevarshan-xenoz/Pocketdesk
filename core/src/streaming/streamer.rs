@@ -214,6 +214,7 @@ fn about_the_stream(packet: &InputPacket, sound: bool) -> bool {
             packet,
             InputPacket::MouseMoveAbs { .. }
                 | InputPacket::Pen(_)
+                | InputPacket::Draw(_)
                 | InputPacket::RequestKeyframe
                 | InputPacket::WindowCrop { .. }
                 | InputPacket::FullQuality { .. }
@@ -424,6 +425,15 @@ impl PointerSource {
         )
     }
 
+    /// A drawn point: as a tap lands, but on Windows too never past the
+    /// screen's last pixel, where the screen beside it begins.
+    fn remap_drawn(&mut self, (x_norm, y_norm): (u16, u16)) -> (u16, u16) {
+        match self {
+            Self::Fixed(space) => space.remap_cells(x_norm, y_norm),
+            _ => self.remap(x_norm, y_norm),
+        }
+    }
+
     /// `(x_norm, y_norm)` as the backend takes it now.
     fn remap(&mut self, x_norm: u16, y_norm: u16) -> (u16, u16) {
         match self {
@@ -475,6 +485,8 @@ pub struct StreamingServer {
     slow_link_frame_rate: bool,
     /// Whether a remote is offered the laser dot (G4).
     laser: bool,
+    /// Whether a screen session is offered to draw over the screen.
+    drawing: bool,
     /// Channel for routing input events received from client over this QUIC connection
     input_tx: Option<tokio::sync::broadcast::Sender<SessionInput>>,
     /// R4 E2: routing for client→server mic audio. `InputPacket::Mic` frames
@@ -547,6 +559,7 @@ impl StreamingServer {
             fps_tx,
             slow_link_frame_rate: true,
             laser: false,
+            drawing: false,
             input_tx: None,
             mic_tx: None,
             cast_tx: None,
@@ -586,6 +599,12 @@ impl StreamingServer {
     /// setting, where the server can draw one. Off by default here.
     pub fn set_laser(&mut self, enabled: bool) {
         self.laser = enabled;
+    }
+
+    /// Whether this computer shows what a phone draws over its screen: the
+    /// owner's setting, where the server can. Off by default here.
+    pub fn set_drawing(&mut self, enabled: bool) {
+        self.drawing = enabled;
     }
 
     /// Choose the capture backend (R4 B3). `Auto` (default) detects the
@@ -878,6 +897,8 @@ impl StreamingServer {
                 !super::gnome_windows::blocking(|| super::window_target::takes_input(lease))
             });
         let laser = self.laser;
+        // A lent window is all its session has: not the screen over it.
+        let drawing = self.drawing && !force_view_only && window_lease.is_none();
         // A computer's mic needs control too (PC10 review): never in a
         // session that may not drive this one.
         let mic_needs_control = permissions.mic_needs_control;
@@ -1089,6 +1110,9 @@ impl StreamingServer {
                     };
                     let mut said = header.as_bytes().to_vec();
                     said.push(screen_feature_byte(!force_view_only, allow_mic, per_screen));
+                    if drawing {
+                        said.push(super::client::SCREEN_MORE_DRAWING);
+                    }
                     if let Err(e) = ready.write_all(&said).await {
                         debug!(error = %e, "Could not say what this computer takes");
                     }
@@ -2336,8 +2360,15 @@ impl StreamingServer {
                                                     }
                                                     continue;
                                                 }
+                                                // A phone that turns to only viewing
+                                                // still takes its drawing away.
+                                                let clears = matches!(
+                                                    packet,
+                                                    InputPacket::Draw(super::drawing::DrawStep::Clear)
+                                                );
                                                 if force_view_only
                                                     || monitor_view_only.load(Ordering::Relaxed)
+                                                        && !clears
                                                 {
                                                     debug!("View-only: dropping input packet");
                                                     continue;
@@ -2381,6 +2412,16 @@ impl StreamingServer {
                                                     continue;
                                                 }
                                                 let packet = match packet {
+                                                    InputPacket::Draw(_) if !drawing => {
+                                                        debug!("Drawing is not offered: dropped");
+                                                        continue;
+                                                    }
+                                                    // Where a tap would land.
+                                                    InputPacket::Draw(step) if !cropped => {
+                                                        InputPacket::Draw(
+                                                            step.placed(|p| pointer.remap_drawn(p)),
+                                                        )
+                                                    }
                                                     InputPacket::MouseMoveAbs { x_norm, y_norm }
                                                         if !cropped =>
                                                     {
@@ -3393,6 +3434,20 @@ mod tests {
     /// remapped, so a single screen behaves as before; only an unknown
     /// space leaves the session not saying its clicks land on its screen.
     #[test]
+    fn a_point_drawn_at_the_edge_stays_on_its_own_screen() {
+        use crate::streaming::drawing::Place;
+        let layout = (0, 0, 3840, 1080);
+        for (monitor, x) in [((0, 0, 1920, 1080), 65535), ((1920, 0, 1920, 1080), 0)] {
+            let mut pointer = PointerSource::Fixed(PointerSpace { monitor, layout });
+            let place = Place {
+                layout,
+                screen: monitor,
+            };
+            assert!(place.has(pointer.remap_drawn((x, 65535))));
+        }
+    }
+
+    #[test]
     fn one_screen_or_an_unknown_space_is_not_remapped() {
         let one = (0, 0, 1920, 1080);
         assert_eq!(
@@ -4354,6 +4409,11 @@ mod tests {
         assert!(
             !about_the_stream(&laser, false),
             "a remote's laser is not about a picture"
+        );
+        let draw = InputPacket::Draw(crate::streaming::drawing::DrawStep::Clear);
+        assert!(
+            about_the_stream(&draw, false),
+            "it has no screen to draw on"
         );
     }
 

@@ -419,6 +419,7 @@ mod tests {
                 values: vec![1],
             },
             InputPacket::Pen(PenSample::default()),
+            InputPacket::Draw(crate::streaming::drawing::DrawStep::Clear),
             InputPacket::Laser {
                 dx: 1,
                 dy: 1,

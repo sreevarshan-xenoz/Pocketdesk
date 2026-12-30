@@ -1327,6 +1327,8 @@ impl InputInjector {
             // The viewer's ask for the pointer's places is the streaming
             // server's (the cursor feed), never injected.
             InputPacket::CursorTrack { .. } => Ok(()),
+            // Shown by `drawing`, which needs its session; nothing to inject.
+            InputPacket::Draw(_) => Ok(()),
             // Mic audio is consumed by the streaming server's mic relay task
             // (R4 E2) before the input channel; never injected.
             InputPacket::Mic { .. } => Ok(()),

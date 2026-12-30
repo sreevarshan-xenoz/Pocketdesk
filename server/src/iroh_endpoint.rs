@@ -537,6 +537,8 @@ pub struct WanSettings {
     pub slow_link_frame_rate: bool,
     /// Whether a remote is offered the laser dot (G4).
     pub laser: bool,
+    /// Whether a screen session is offered to draw over the screen.
+    pub drawing: bool,
     pub capture_backend: pocketdesk_core::streaming::CaptureBackend,
     pub mic_relay_device: Option<String>,
     /// Where phones' casts go (T10k); `None` refuses them.
@@ -591,6 +593,7 @@ pub async fn spawn_wan_endpoint(
         allow_hevc,
         slow_link_frame_rate,
         laser,
+        drawing,
         capture_backend,
         mic_relay_device,
         cast,
@@ -638,6 +641,7 @@ pub async fn spawn_wan_endpoint(
         allow_hevc,
         slow_link_frame_rate,
         laser,
+        drawing,
         capture_backend,
         mic_relay_device,
         cast,

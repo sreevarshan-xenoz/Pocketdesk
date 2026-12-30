@@ -139,6 +139,11 @@ pub const SCREEN_FEATURE_MIC: u8 = 32;
 /// place (an X server's enigo) leaves it off.
 pub const SCREEN_FEATURE_PER_SCREEN: u8 = 64;
 
+/// In a second byte of the ready stream (the first is full), which computers
+/// before it leave out: the computer shows what the phone draws over its
+/// screen ([`super::InputPacket::Draw`]).
+pub const SCREEN_MORE_DRAWING: u8 = 1;
+
 /// A remote's ready stream carries one byte of what the computer offers
 /// it (G4): this bit marks the byte as said. Computers before G4 send a
 /// remote's ready stream with no payload, and read as offering none of it.
@@ -167,6 +172,15 @@ pub fn screen_features(payload: &[u8]) -> u8 {
         .copied()
         .filter(|b| b & SCREEN_FEATURES_SAID != 0)
         .unwrap_or(0)
+}
+
+/// Whether the computer shows what the phone draws, from its ready stream's
+/// payload.
+pub fn screen_shows_drawing(payload: &[u8]) -> bool {
+    screen_features(payload) != 0
+        && payload
+            .get(1)
+            .is_some_and(|more| more & SCREEN_MORE_DRAWING != 0)
 }
 
 /// Whether the computer takes a screen session's input, from what its ready
@@ -488,6 +502,9 @@ pub struct RemoteFlags {
     /// A screen session's features as the computer said them
     /// ([`screen_features`], E3): 0 until said, or from a computer before E3.
     pub screen_features: Arc<std::sync::atomic::AtomicU8>,
+    /// Whether it shows what this screen session draws
+    /// ([`screen_shows_drawing`]).
+    pub shows_drawing: Arc<std::sync::atomic::AtomicBool>,
     /// The computer sent a picture or sound anyway: it does not know
     /// input-only sessions, and the session was closed.
     pub too_old: Arc<std::sync::atomic::AtomicBool>,
@@ -1272,6 +1289,12 @@ mod remote_tests {
         // Nothing said: no pen offered.
         assert_eq!(screen_features(&[]), 0);
         assert_eq!(screen_features(&[SCREEN_FEATURE_PEN]), 0);
+        // The second byte, which a computer before it leaves out.
+        let said = SCREEN_FEATURES_SAID | SCREEN_FEATURE_INPUT;
+        assert!(screen_shows_drawing(&[said, SCREEN_MORE_DRAWING]));
+        assert!(!screen_shows_drawing(&[said, 0]));
+        assert!(!screen_shows_drawing(&[said]));
+        assert!(!screen_shows_drawing(&[0, SCREEN_MORE_DRAWING]));
         // G4: a remote's byte, said or not.
         assert_eq!(
             remote_features(&[REMOTE_FEATURES_SAID | REMOTE_FEATURE_LASER]) & REMOTE_FEATURE_LASER,
@@ -1537,6 +1560,10 @@ async fn recv_with_cancel(
                                 // picture.
                                 if !remote.input_only {
                                     if let Ok(payload) = recv_stream.read_to_end(16).await {
+                                        remote.shows_drawing.store(
+                                            screen_shows_drawing(&payload),
+                                            std::sync::atomic::Ordering::Release,
+                                        );
                                         remote.screen_features.store(
                                             screen_features(&payload),
                                             std::sync::atomic::Ordering::Release,
