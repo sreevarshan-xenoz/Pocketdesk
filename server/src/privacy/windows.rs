@@ -76,6 +76,11 @@ unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+/// [`session_locked`], as Linux has to ask for it.
+pub async fn locked_hint() -> Option<bool> {
+    session_locked()
+}
+
 /// Whether this session is locked now (PR #572 review I1), from
 /// `WTSSessionInfoEx`'s flags; `None` when it cannot be read.
 pub fn session_locked() -> Option<bool> {

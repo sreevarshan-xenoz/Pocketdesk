@@ -156,6 +156,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         "kdeconnect.mousepad.request"
         | "kdeconnect.presenter"
         | "kdeconnect.pocketdesk.virtual_screen"
+        // Opening a program of the computer's menu, as with its pointer.
+        | "kdeconnect.pocketdesk.open_program"
         // The slideshow here moved from the phone, its notes shown there.
         | crate::protocol::slides::SLIDES => Capability::Input,
         "kdeconnect.clipboard"
@@ -643,6 +645,10 @@ mod tests {
             ("kdeconnect.pocketdesk.privacy", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.programs", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.brightness", Some(Capability::Power)),
+            (
+                "kdeconnect.pocketdesk.open_program",
+                Some(Capability::Input),
+            ),
             ("kdeconnect.pocketdesk.print", Some(Capability::Files)),
             ("kdeconnect.pocketdesk.wol", Some(Capability::Power)),
             ("kdeconnect.pocketdesk.exec", Some(Capability::Exec)),
