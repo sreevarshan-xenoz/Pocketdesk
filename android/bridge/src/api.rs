@@ -4289,6 +4289,26 @@ pub async fn open_program(
     ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
 }
 
+/// Ask for the windows open on the computer, or to `act` ("show", "minimize"
+/// or "close") on the one it calls `id`. Its answer `{ok, error?, off?,
+/// unsupported?, windows?, can?, done?}`, or `{silent: true}` from one that
+/// does not know of this.
+pub async fn open_windows(
+    address: String,
+    port: u16,
+    act: String,
+    id: String,
+) -> Result<serde_json::Value, String> {
+    let body = if act.is_empty() {
+        serde_json::json!({})
+    } else {
+        serde_json::json!({ "act": act, "id": id })
+    };
+    let kind = "kdeconnect.pocketdesk.open_windows";
+    // The computer watches the window for 2.5 s to see what came of it.
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
+}
+
 /// Type `text`, a scanned code, where the computer's cursor is, and press
 /// `then` ("enter", "tab" or empty). Its answer `{ok, error?, off?}`, or
 /// `{silent: true}` from one that does not know of this.

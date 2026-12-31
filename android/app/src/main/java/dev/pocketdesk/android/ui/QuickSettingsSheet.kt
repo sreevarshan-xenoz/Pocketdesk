@@ -79,6 +79,7 @@ fun QuickSettingsSheet(
     onOpenCommand: () -> Unit,
     onOpenDeck: () -> Unit,
     onOpenPrograms: () -> Unit,
+    onOpenWindows: () -> Unit,
     micOn: Boolean,
     onSetMic: (Boolean) -> Unit,
     privacyGrab: Boolean,
@@ -166,6 +167,7 @@ fun QuickSettingsSheet(
 
             GroupHeader(stringResource(R.string.group_computer))
             OpenRow(LlIcons.Search, stringResource(R.string.open_program), null, onOpenPrograms)
+            OpenRow(LlIcons.Desktop, stringResource(R.string.open_windows), null, onOpenWindows)
             OpenRow(LlIcons.Volume, stringResource(R.string.row_audio), null, onOpenAudio)
             ActionRow(LlIcons.Notifications, stringResource(R.string.ring_pc), onRing)
             ActionRow(LlIcons.Lock, stringResource(R.string.lock_pc), onLock)

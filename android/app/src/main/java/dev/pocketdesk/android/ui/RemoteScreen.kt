@@ -201,6 +201,7 @@ fun RemoteScreen(
     var showCommand by remember { mutableStateOf(false) }
     var showDeck by remember { mutableStateOf(false) }
     var showPrograms by remember { mutableStateOf(false) }
+    var showWindows by remember { mutableStateOf(false) }
     var sendTextNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(sendTextNotice) {
         sendTextNotice?.let {
@@ -1806,6 +1807,15 @@ fun RemoteScreen(
             onDismiss = { showPrograms = false },
         )
     }
+    if (showWindows) {
+        OpenWindowsSheet(
+            address = address,
+            controlPort = controlPort,
+            computer = HostStore.shownName(context, address),
+            inSession = true,
+            onDismiss = { showWindows = false },
+        )
+    }
     if (showTasks) {
         TasksSheet(address = address, controlPort = controlPort, onDismiss = { showTasks = false })
     }
@@ -2025,6 +2035,10 @@ fun RemoteScreen(
             onOpenPrograms = {
                 showQuick = false
                 showPrograms = true
+            },
+            onOpenWindows = {
+                showQuick = false
+                showWindows = true
             },
             micOn = micShare.on,
             onSetMic = { if (it) micShare.start() else micShare.stop() },

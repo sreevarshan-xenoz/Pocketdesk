@@ -2717,6 +2717,26 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenPro
     to_jstring(&mut env, json)
 }
 
+/// The windows open on the computer (`act` empty), or one of them shown,
+/// minimized or asked to close: `{"ok": {ok, error?, off?, unsupported?,
+/// windows?, can?, done?}}`, or `{"ok": {"silent": true}}` from a computer
+/// that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenWindows(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    act: JString<'_>,
+    id: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let act = jstring_to_string(&mut env, &act);
+    let id = jstring_to_string(&mut env, &id);
+    let json = envelope(RUNTIME.block_on(api::open_windows(address, port as u16, act, id)));
+    to_jstring(&mut env, json)
+}
+
 /// A scanned code typed where the computer's cursor is, and the key `then`
 /// pressed: `{"ok": {ok, error?, off?}}`, or `{"ok": {"silent": true}}` from
 /// a computer that does not know of this.

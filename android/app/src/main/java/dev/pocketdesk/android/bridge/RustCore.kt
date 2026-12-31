@@ -301,6 +301,7 @@ object RustCore {
     private external fun nativeRecordStop(): String
     private external fun nativeFindFiles(address: String, port: Int, name: String): String
     private external fun nativeOpenProgram(address: String, port: Int, open: String): String
+    private external fun nativeOpenWindows(address: String, port: Int, act: String, id: String): String
     private external fun nativeTypeText(address: String, port: Int, text: String, then: String): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
@@ -1683,6 +1684,14 @@ object RustCore {
      */
     fun openProgram(address: String, port: Int, open: String = ""): Result<String> =
         envelope(nativeOpenProgram(address, port, open))
+
+    /**
+     * The windows open on the computer, or [act] ("show", "minimize" or "close") on the one it calls
+     * [id]: the answer's JSON, `{"silent":true}` from a computer that does not know of this. Blocks a
+     * few seconds.
+     */
+    fun openWindows(address: String, port: Int, act: String = "", id: String = ""): Result<String> =
+        envelope(nativeOpenWindows(address, port, act, id))
 
     /**
      * Type [text], a scanned code, where the computer's cursor is, and press [then] ("enter", "tab"
