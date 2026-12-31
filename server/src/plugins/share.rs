@@ -873,12 +873,14 @@ impl Plugin for SharePlugin {
                     }
                     Some(Err(reason)) => return refused(reason).await,
                     Some(Ok(file)) => {
-                        match crate::kept_folders::accept(
-                            sender.device_id(),
-                            &file,
-                            size,
-                            &crate::events::current_config(),
-                        ) {
+                        let device = sender.device_id().to_string();
+                        let config = crate::events::current_config();
+                        // It may read the file there, and waits for others.
+                        match on_disk(move || {
+                            crate::kept_folders::accept(&device, &file, size, &config)
+                        })
+                        .await
+                        {
                             Ok(accepted) => Some(accepted),
                             Err(reason) => return refused(reason).await,
                         }
@@ -1121,7 +1123,12 @@ async fn send_planned(
                             touched = std::time::Instant::now();
                         }
                     };
-                    let sent = send_file_counted(fetch.route, &key, &fetch.path, progress).await;
+                    let sent = match fetch.file {
+                        Some(file) => {
+                            send_open_file(fetch.route, &key, file.into(), progress).await
+                        }
+                        None => send_file_counted(fetch.route, &key, &fetch.path, progress).await,
+                    };
                     crate::offers::keep_device_alive(&device);
                     drop(tracker);
                     match &sent {
@@ -1159,10 +1166,18 @@ async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
         return;
     };
     let config = crate::events::current_config();
-    let asked = asked_of(&packet.body).and_then(|(folder_id, asked)| {
-        crate::kept_folders::both_of(sender.device_id(), &folder_id, &config)
-            .map(|id| (id, folder_id, asked))
-    });
+    let deletes = config.kept_folders_allow_delete;
+    let asked = match asked_of(&packet.body) {
+        Ok((folder_id, asked)) => {
+            let device = sender.device_id().to_string();
+            on_disk(move || {
+                crate::kept_folders::both_of(&device, &folder_id, &config)
+                    .map(|id| (id, folder_id, asked))
+            })
+            .await
+        }
+        Err(reason) => Err(reason),
+    };
     let (id, folder_id, asked) = match asked {
         Ok(asked) => asked,
         Err(reason) => {
@@ -1178,10 +1193,13 @@ async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
             return;
         }
         running().supersede(&running_key).await;
-        let found = id
-            .ok_or_else(|| "no such kept folder here".to_string())
-            .and_then(|id| crate::kept_both::file(&id, path));
-        let plan = found.and_then(|(path, size)| {
+        let path = path.clone();
+        let found = on_disk(move || {
+            let id = id.ok_or("no such kept folder here")?;
+            crate::kept_both::file(&id, &path)
+        })
+        .await;
+        let plan = found.and_then(|(path, file, size)| {
             let reach = reach(sender, asked_port(&packet.body))?;
             let slot = transfer_slots().take(sender.device_id())?;
             if size > MAX_FILE_BYTES {
@@ -1191,6 +1209,7 @@ async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
             Ok(Fetch {
                 route: route(reach, sender)?,
                 path,
+                file: Some(file),
                 size,
                 offer: None,
                 slot,
@@ -1210,7 +1229,6 @@ async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
             return;
         }
     };
-    let deletes = config.kept_folders_allow_delete;
     // Beside the phone's link, which a walk of a large folder must not hold
     // up.
     tokio::spawn(async move {
@@ -1244,6 +1262,15 @@ async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     });
 }
 
+/// Disk work for a packet, off the threads the links run on.
+async fn on_disk<T: Send + 'static>(
+    work: impl FnOnce() -> std::result::Result<T, String> + Send + 'static,
+) -> std::result::Result<T, String> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .unwrap_or_else(|e| Err(e.to_string()))
+}
+
 /// The port a phone's request says it listens on, if it says one.
 fn asked_port(body: &serde_json::Value) -> Option<u16> {
     body.get("port")
@@ -1257,6 +1284,8 @@ struct Fetch {
     /// How the bytes reach the phone that asked.
     route: Route,
     path: PathBuf,
+    /// The file itself, when it was opened as it was checked.
+    file: Option<std::fs::File>,
     size: u64,
     /// The desktop app's send this download answers, if any.
     offer: Option<String>,
@@ -1330,6 +1359,7 @@ fn plan_fetch(
     Ok(Fetch {
         route,
         path,
+        file: None,
         size,
         offer,
         slot,
@@ -1623,9 +1653,19 @@ pub(crate) async fn send_file_counted(
     path: &Path,
     progress: impl FnMut(u64),
 ) -> Result<u64> {
-    let mut file = tokio::fs::File::open(path)
+    let file = tokio::fs::File::open(path)
         .await
         .map_err(|e| io_error("open", e))?;
+    send_open_file(route, key, file, progress).await
+}
+
+/// [`send_file_counted`] for a `file` already open.
+async fn send_open_file(
+    route: Route,
+    key: &str,
+    mut file: tokio::fs::File,
+    progress: impl FnMut(u64),
+) -> Result<u64> {
     let size = file
         .metadata()
         .await

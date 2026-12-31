@@ -28,7 +28,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use pocketdesk_core::local::config::Config;
@@ -48,6 +49,9 @@ const MAX_WALK: usize = 2_000_000;
 /// The most entries of one folder looked at for a name that differs only by
 /// case, so a folder of millions cannot stall a file.
 const MAX_SCAN: usize = 50_000;
+
+/// The most files that wait to be read ahead of the next run.
+const AHEAD: usize = 10_000;
 
 /// The most files a phone's run may delete in all.
 const MAX_DELETE_PER_RUN: u64 = 1000;
@@ -248,10 +252,7 @@ pub(crate) fn accept(
     }
     // Under the root this folder was made under, which a later change of
     // the setting does not move.
-    let made_under = top
-        .parent()
-        .and_then(Path::parent)
-        .map_or_else(|| root.clone(), Path::to_path_buf);
+    let made_under = made_under(&top).map_or_else(|| root.clone(), Path::to_path_buf);
     let placed = place(&top, &made_under, &file.path);
     list[at].was_both |= file.was.is_some();
     let guard = list[at].was_both.then(|| Guard {
@@ -451,6 +452,26 @@ pub(crate) fn join(top: &Path, path: &[String]) -> PathBuf {
         .fold(top.to_path_buf(), |dir, part| dir.join(part))
 }
 
+/// The root the kept folder `top` was made under: `<root>/<phone>/<folder>`.
+fn made_under(top: &Path) -> Option<&Path> {
+    top.parent().and_then(Path::parent)
+}
+
+/// Where the kept folder `top` really is; refused when a link on the way
+/// takes it out of the root it was made under.
+pub(crate) fn real_top(top: &Path) -> Result<PathBuf, String> {
+    real_under(top, made_under(top).ok_or("no root for the kept folder")?)
+}
+
+fn real_under(top: &Path, root: &Path) -> Result<PathBuf, String> {
+    let real_top = std::fs::canonicalize(top).map_err(|e| e.to_string())?;
+    let real_root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
+    if !real_top.starts_with(&real_root) {
+        return Err("the kept folder leads out of the kept-folders root".to_string());
+    }
+    Ok(real_top)
+}
+
 /// Make the folder `path` (names under `top`, the file's own name last)
 /// lands in, and return it, the file's name, and the size of the file it
 /// replaces. The disk has the last word: a folder that leads out of `top`
@@ -474,15 +495,10 @@ fn place(
     no_case_clash(&at, name)?;
     let dir = join(top, within);
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
-    let real_top = std::fs::canonicalize(top).map_err(|e| e.to_string())?;
+    let real_top = real_under(top, root)?;
     let real_dir = std::fs::canonicalize(&dir).map_err(|e| e.to_string())?;
     if !real_dir.starts_with(&real_top) {
         return Err("the file's folder leads out of the kept folder".to_string());
-    }
-    // The kept folder itself is under the root, even through a link.
-    let real_root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
-    if !real_top.starts_with(&real_root) {
-        return Err("the kept folder leads out of the kept-folders root".to_string());
     }
     let replaces = match std::fs::symlink_metadata(dir.join(name)) {
         Ok(meta) if meta.is_file() => Some(meta.len()),
@@ -497,7 +513,11 @@ fn place(
 
 /// The file `accepted` described is in place: count it, and date the folder.
 pub(crate) fn placed(device: &str, accepted: &Accepted, size: u64) {
+    count_placed(device, accepted, size);
     read_ahead(accepted);
+}
+
+fn count_placed(device: &str, accepted: &Accepted, size: u64) {
     let Ok(state) = crate::state::state_dir() else {
         return;
     };
@@ -522,15 +542,28 @@ pub(crate) fn placed(device: &str, accepted: &Accepted, size: u64) {
 }
 
 /// The file `accepted` described is in place in a folder kept the same on
-/// both: read what it holds while it is at hand, on a thread of its own, so
-/// the next run finds it known.
+/// both: read what it holds while it is at hand, so the next run finds it
+/// known. One thread reads them all, one after the other; past [`AHEAD`]
+/// waiting, or without that thread, the next run reads it instead.
 fn read_ahead(accepted: &Accepted) {
+    static QUEUE: LazyLock<SyncSender<(Instant, Guard)>> = LazyLock::new(|| {
+        let (queue, files) = std::sync::mpsc::sync_channel::<(Instant, Guard)>(AHEAD);
+        let reader = std::thread::Builder::new()
+            .name("kept-read-ahead".to_string())
+            .spawn(move || {
+                for (placed, guard) in files {
+                    // Long enough for its times to tell the next change.
+                    std::thread::sleep(Duration::from_secs(4).saturating_sub(placed.elapsed()));
+                    kept_both::read_quietly(&guard.id, &guard.path);
+                }
+            });
+        if let Err(e) = reader {
+            tracing::warn!("Kept files are not read ahead: {e}");
+        }
+        queue
+    });
     if let Some(guard) = accepted.guard.clone().filter(|g| g.was.is_some()) {
-        std::thread::spawn(move || {
-            // Long enough for its times to tell the next change.
-            std::thread::sleep(Duration::from_secs(4));
-            kept_both::read_quietly(&guard.id, &guard.path);
-        });
+        let _ = QUEUE.try_send((Instant::now(), guard));
     }
 }
 
@@ -643,13 +676,12 @@ fn apply_run(folder: &mut KeptFolder, run: &Run, computer_allows: bool) {
     if !run.empty.is_empty() {
         let top = PathBuf::from(&folder.path);
         for (path, was) in run.empty.iter().zip(&run.empty_was) {
-            let hidden = path.iter().any(|name| name.starts_with('.'));
-            if let Some(id) = &aside
-                && (hidden || kept_both::make_room(id, path, known(was).as_deref()).is_err())
-            {
+            if aside.is_some() && path.iter().any(|name| name.starts_with('.')) {
                 continue;
             }
-            if let Some(size_before) = make_empty(&top, path, aside.is_some()) {
+            let was = known(was);
+            let over = aside.as_ref().map(|id| (id, was.as_deref()));
+            if let Some(size_before) = make_empty(&top, path, over) {
                 if size_before.is_none() {
                     folder.files = folder.files.saturating_add(1);
                 }
@@ -726,15 +758,26 @@ fn deletions_refusal(already: u64, now: usize, kept: u64) -> Option<String> {
 /// Make the file at `path` under `top` empty (a phone's file of no bytes,
 /// which a share cannot carry), made if it was not there; the size it had,
 /// `Some(None)` when it was new, and `None` when it was refused (a link, a
-/// folder, a name that differs only by case, a place that leads out). With
-/// `new`, a file that is there by now is left as it is.
-fn make_empty(top: &Path, path: &[String], new: bool) -> Option<Option<u64>> {
-    let made_under = top.parent().and_then(Path::parent)?;
-    let (dir, name, replaces) = place(top, made_under, path).ok()?;
-    if new {
-        std::fs::File::create_new(dir.join(name)).ok()?;
-    } else {
-        std::fs::File::create(dir.join(name)).ok()?;
+/// folder, a name that differs only by case, a place that leads out, a file
+/// that could not be made). With `over`, what is there goes aside if it is
+/// what the phone last knew, and stays when anything fails.
+fn make_empty(
+    top: &Path,
+    path: &[String],
+    over: Option<(&kept_both::Id, Option<&str>)>,
+) -> Option<Option<u64>> {
+    let (dir, name, replaces) = place(top, made_under(top)?, path).ok()?;
+    let to = dir.join(name);
+    let Some((id, was)) = over else {
+        std::fs::File::create(to).ok()?;
+        return Some(replaces);
+    };
+    // Made before anything makes way for it, under a name no list shows.
+    let from = dir.join(format!(".pocketdesk-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::File::create_new(&from).ok()?;
+    if kept_both::put(id, path, was, &from, &to).is_err() {
+        let _ = std::fs::remove_file(&from);
+        return None;
     }
     Some(replaces)
 }
@@ -1080,6 +1123,43 @@ mod tests {
         assert_eq!((folder.last_sent, folder.last_failed), (2, 1));
         assert!(folder.last_unix > 0);
         assert_eq!(folder.errors.len(), 1, "a failed file is a problem to show");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_file_emptied_on_the_phone_counts_once_and_its_old_copy_is_aside() {
+        let _state = crate::state::use_test_dirs();
+        let root = temp_dir("emptied");
+        let top = root.join("Notes");
+        std::fs::create_dir_all(&top).unwrap();
+        std::fs::write(top.join("a.txt"), b"12345").unwrap();
+        let mut folder = entry(&top);
+        (folder.files, folder.bytes) = (1, 5);
+        let empty = |was: &str| Run {
+            empty: vec![path(&["a.txt"])],
+            empty_was: vec![was.to_string()],
+            both: true,
+            ..a_run(false, &[], None)
+        };
+        let names = || {
+            let mut names: Vec<_> = std::fs::read_dir(&top)
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        // Changed here since: it stays, and nothing is left beside it.
+        apply_run(&mut folder, &empty(kept::EMPTY_SHA), false);
+        assert_eq!(std::fs::read(top.join("a.txt")).unwrap(), b"12345");
+        assert_eq!(names(), ["a.txt"]);
+        assert_eq!((folder.files, folder.bytes), (1, 5));
+        let was = "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5";
+        apply_run(&mut folder, &empty(was), false);
+        assert_eq!(std::fs::read(top.join("a.txt")).unwrap(), b"");
+        assert_eq!(names(), [kept::REMOVED_DIR, "a.txt"]);
+        assert_eq!((folder.files, folder.bytes), (1, 0));
         let _ = std::fs::remove_dir_all(&root);
     }
 

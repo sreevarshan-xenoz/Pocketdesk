@@ -121,17 +121,32 @@ fn rename_new_once(from: &Path, to: &Path) -> io::Result<()> {
             return Err(e);
         }
     }
+    take_name(from, to)
+}
+
+/// [`rename_new`] for a disk without such a rename.
+#[cfg(not(windows))]
+fn take_name(from: &Path, to: &Path) -> io::Result<()> {
     // A second name is only given where none is.
     match std::fs::hard_link(from, to) {
         Ok(()) => return std::fs::remove_file(from),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(e),
         Err(_) => {}
     }
-    // Nor has it those: looked at right before.
-    if std::fs::symlink_metadata(to).is_ok() {
-        return Err(io::ErrorKind::AlreadyExists.into());
-    }
-    std::fs::rename(from, to)
+    // Nor has it those: a file is only made where none is.
+    name_by_making(from, to)
+}
+
+/// Take the name `to` with a new file of no bytes, which only one can, and
+/// put `from` over that one.
+#[cfg(not(windows))]
+fn name_by_making(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::File::create_new(to)?;
+    std::fs::rename(from, to).inspect_err(|_| {
+        if std::fs::symlink_metadata(to).is_ok_and(|m| m.is_file() && m.len() == 0) {
+            let _ = std::fs::remove_file(to);
+        }
+    })
 }
 
 /// A temp file beside `dest` that no other save shares, in this process or
@@ -302,6 +317,33 @@ mod tests {
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
         assert_eq!(std::fs::read(&a).unwrap(), b"again");
         assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The two ways for a disk that has no rename which replaces nothing.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_name_is_taken_only_where_nothing_has_it() {
+        let dir = std::env::temp_dir().join(format!("pd-take-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        for take in [take_name, name_by_making] {
+            std::fs::write(&a, "new").unwrap();
+            std::fs::write(&b, "theirs").unwrap();
+            let e = take(&a, &b).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+            assert_eq!(std::fs::read(&b).unwrap(), b"theirs");
+            assert_eq!(std::fs::read(&a).unwrap(), b"new");
+            std::fs::remove_file(&b).unwrap();
+            take(&a, &b).unwrap();
+            assert_eq!(std::fs::read(&b).unwrap(), b"new");
+            assert!(!a.exists());
+            // Nothing to move: no empty file is left behind.
+            std::fs::remove_file(&b).unwrap();
+            assert!(take(&a, &b).is_err());
+            assert!(!b.exists());
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

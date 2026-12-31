@@ -25,7 +25,7 @@ use pocketdesk_core::protocol::relpath;
 
 use pocketdesk_core::atomic_file::rename_new;
 
-use crate::kept_folders::{is_link, join, no_links, only_this_spelling};
+use crate::kept_folders::{is_link, join, no_links, only_this_spelling, real_top};
 
 /// How many days what was replaced or removed is kept.
 const KEEP_DAYS: u64 = 30;
@@ -47,6 +47,13 @@ const SETTLED: Duration = Duration::from_secs(3);
 /// How long an ask for contents waits before it answers with what is known.
 /// The reading goes on, and the phone asks again.
 pub(crate) const HASH_WAIT: Duration = Duration::from_secs(15);
+
+/// The largest file read before its replacement is sent for: a longer read
+/// would hold up everything else on the phone's link.
+const READ_FIRST: u64 = 64 * 1024 * 1024;
+
+/// The longest ending kept on a name that is numbered.
+const LONGEST_ENDING: usize = 40;
 
 /// What a file held when it was last read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,11 +209,63 @@ fn plain(target: &Path) -> Option<std::fs::Metadata> {
         .filter(|m| m.is_file() && !is_link(m))
 }
 
-/// What the file at `target` holds and the stamp it had, read now; `None`
-/// when it cannot be read or changed meanwhile.
-fn read_sha(target: &Path) -> Option<(String, Stamp)> {
+/// The plain file at `target` in the kept folder `top`, opened: the file
+/// itself says where it is, so a folder on the way swapped for a link in
+/// that moment leads nowhere.
+fn open_inside(top: &Path, target: &Path) -> Result<std::fs::File, String> {
+    const GONE: &str = "the file is no longer there";
+    let real_top = real_top(top)?;
+    let mut how = std::fs::OpenOptions::new();
+    how.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // Nor does it wait for a pipe.
+        how.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC);
+    }
+    let file = how.open(target).map_err(|_| GONE)?;
+    if !file.metadata().is_ok_and(|m| m.is_file()) {
+        return Err(GONE.to_string());
+    }
+    if !place_of(&file).is_ok_and(|at| at.starts_with(&real_top)) {
+        return Err("the file is not in the kept folder".to_string());
+    }
+    Ok(file)
+}
+
+/// Where an open file is.
+#[cfg(unix)]
+fn place_of(file: &std::fs::File) -> std::io::Result<PathBuf> {
+    use std::os::fd::AsRawFd;
+    std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))
+}
+
+/// Where an open file is, written as `canonicalize` writes it.
+#[cfg(windows)]
+fn place_of(file: &std::fs::File) -> std::io::Result<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW};
+    let mut name = vec![0u16; 33_000];
+    let n = unsafe {
+        GetFinalPathNameByHandleW(
+            HANDLE(file.as_raw_handle()),
+            &mut name,
+            FILE_NAME_NORMALIZED,
+        )
+    } as usize;
+    if n == 0 || n > name.len() {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(PathBuf::from(std::ffi::OsString::from_wide(&name[..n])))
+}
+
+/// What the file at `target` in `top` holds and the stamp it had, read now;
+/// `None` when it cannot be read or changed meanwhile.
+fn read_sha(top: &Path, target: &Path) -> Option<(String, Stamp)> {
     let before = stamp(target, &plain(target)?);
-    let mut file = std::fs::File::open(target).ok()?;
+    let mut file = open_inside(top, target).ok()?;
     let mut hash = Sha256::new();
     let mut buffer = vec![0u8; 256 * 1024];
     loop {
@@ -243,7 +302,12 @@ fn sha_of(id: &Id, path: &[String]) -> Option<(String, Stamp)> {
         return Some((sha, now));
     }
     let _one = READING.lock().unwrap_or_else(|e| e.into_inner());
-    let (sha, stamp) = read_sha(&target)?;
+    // Another may have read it while this one waited.
+    let now = stamp(&target, &plain(&target)?);
+    if let Some(sha) = known_sha(id, path, &now) {
+        return Some((sha, now));
+    }
+    let (sha, stamp) = read_sha(&id.top, &target)?;
     if settled(&stamp, SystemTime::now()) {
         with_known(id, |known| {
             known.insert(
@@ -272,7 +336,7 @@ pub(crate) fn list(id: &Id, deletes: bool) -> Listing {
         ..Listing::default()
     };
     match std::fs::symlink_metadata(&id.top) {
-        Ok(m) if m.is_dir() && !is_link(&m) => {}
+        Ok(m) if m.is_dir() && !is_link(&m) && real_top(&id.top).is_ok() => {}
         _ => return out,
     }
     out.there = true;
@@ -353,30 +417,51 @@ pub(crate) fn read_quietly(id: &Id, path: &[String]) {
     }
 }
 
-/// `paths` with what they hold as known now; one that is not there is not
-/// named.
+/// `paths` with what they hold as known now. One that is surely not there is
+/// not named; one that cannot be told is named as left alone.
 pub(crate) fn listed(id: &Id, paths: &[Vec<String>], deletes: bool) -> Listing {
-    let files = paths
-        .iter()
-        .filter_map(|path| {
-            within_folder(id, path).ok()?;
-            let at = join(&id.top, path);
-            let now = stamp(&at, &plain(&at)?);
-            Some(Listed {
-                sha: known_sha(id, path, &now),
-                size: now.size,
-                modified_ms: now.modified_ns / 1_000_000,
-                path: path.clone(),
-            })
-        })
-        .collect();
-    Listing {
+    let mut out = Listing {
         there: true,
         whole: false,
         deletes,
-        files,
-        left: Vec::new(),
+        ..Listing::default()
+    };
+    for path in paths {
+        let at = join(&id.top, path);
+        match within_folder(id, path).ok().and_then(|()| plain(&at)) {
+            Some(meta) => {
+                let now = stamp(&at, &meta);
+                out.files.push(Listed {
+                    sha: known_sha(id, path, &now),
+                    size: now.size,
+                    modified_ms: now.modified_ns / 1_000_000,
+                    path: path.clone(),
+                });
+            }
+            None if surely_gone(id, path) => {}
+            None => out.left.push(path.clone()),
+        }
     }
+    out
+}
+
+/// Whether nothing is at `path`, because it or a folder on the way is not
+/// there; not for one that cannot be looked at, or while the kept folder
+/// itself is away.
+fn surely_gone(id: &Id, path: &[String]) -> bool {
+    if real_top(&id.top).is_err() {
+        return false;
+    }
+    let mut at = id.top.clone();
+    for part in path {
+        at.push(part);
+        match std::fs::symlink_metadata(&at) {
+            Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+            Ok(m) if m.is_dir() && !is_link(&m) => {}
+            Ok(_) => return false,
+        }
+    }
+    false
 }
 
 /// Refuse a `path` with a link on the way, or one that leads out.
@@ -386,7 +471,7 @@ fn within_folder(id: &Id, path: &[String]) -> Result<(), String> {
         return Err("a hidden name is no file of the folder".to_string());
     }
     no_links(&id.top, within)?;
-    let real_top = std::fs::canonicalize(&id.top).map_err(|e| e.to_string())?;
+    let real_top = real_top(&id.top)?;
     let real_dir = std::fs::canonicalize(join(&id.top, within)).map_err(|e| e.to_string())?;
     if !real_dir.starts_with(&real_top) {
         return Err("the file's folder leads out of the kept folder".to_string());
@@ -394,25 +479,34 @@ fn within_folder(id: &Id, path: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The file the phone asked for, and its size.
-pub(crate) fn file(id: &Id, path: &[String]) -> Result<(PathBuf, u64), String> {
+/// The file the phone asked for, open, and its size: what is sent is what
+/// was looked at here, whatever takes its name meanwhile.
+pub(crate) fn file(id: &Id, path: &[String]) -> Result<(PathBuf, std::fs::File, u64), String> {
     within_folder(id, path)?;
     let target = join(&id.top, path);
-    let meta = plain(&target).ok_or("the file is no longer there")?;
+    plain(&target).ok_or("the file is no longer there")?;
     let (name, within) = path.split_last().ok_or("no file name")?;
     if !only_this_spelling(&join(&id.top, within), name) {
         return Err("another name in that folder differs from this one only by case".to_string());
     }
-    Ok((target, meta.len()))
+    let file = open_inside(&id.top, &target)?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    Ok((target, file, size))
 }
 
 /// Whether the phone may put a file at `path`: nothing is there, or what is
-/// there holds `was`.
+/// there holds `was`. Asked before its bytes come; a large file not read yet
+/// is left to [`put`], which always looks.
 pub(crate) fn may_replace(id: &Id, path: &[String], was: &str) -> Result<(), String> {
     let target = join(&id.top, path);
     match std::fs::symlink_metadata(&target) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.to_string()),
+        Ok(m) if m.is_file() && m.len() > READ_FIRST => {
+            if known_sha(id, path, &stamp(&target, &m)).is_none() {
+                return Ok(());
+            }
+        }
         Ok(_) => {}
     }
     match sha_of(id, path) {
@@ -496,7 +590,9 @@ fn aside(id: &Id, path: &[String], now: SystemTime) -> Result<PathBuf, String> {
     let dir = join(&id.top, &under);
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
     let (stem, extension) = match name.rsplit_once('.') {
-        Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
+        Some((stem, extension)) if !stem.is_empty() && extension.len() <= LONGEST_ENDING => {
+            (stem, format!(".{extension}"))
+        }
         _ => (name.as_str(), String::new()),
     };
     (1u32..)
@@ -544,7 +640,7 @@ pub(crate) fn clear_old(top: &Path, now: SystemTime) {
 fn clear_old_over(top: &Path, now: SystemTime, most: u64) {
     let removed = top.join(REMOVED_DIR);
     let real = |at: &Path| std::fs::symlink_metadata(at).is_ok_and(|m| m.is_dir() && !is_link(&m));
-    if !real(top) || !real(&removed) {
+    if !real(top) || !real(&removed) || real_top(top).is_err() {
         return;
     }
     let Ok(entries) = std::fs::read_dir(&removed) else {
@@ -679,7 +775,7 @@ mod tests {
         std::fs::write(&file, "two").unwrap();
         assert_eq!(sha_of(&id, &path(&["a"])).unwrap().0, sha("two"));
         // Once known, a listing says it, until the file changes.
-        let (sum, stamp) = read_sha(&file).unwrap();
+        let (sum, stamp) = read_sha(&id.top, &file).unwrap();
         with_known(&id, |k| k.insert("a".into(), Known { stamp, sha: sum }));
         assert_eq!(list(&id, true).files[0].sha, Some(sha("two")));
         save(&id);
@@ -755,12 +851,12 @@ mod tests {
         for at in [path(&["d", "a"]), path(&["l"])] {
             assert!(file(&id, &at).is_err());
             assert!(make_room(&id, &at, Some(&sha("secret"))).is_err());
-            assert!(
-                listed(&id, std::slice::from_ref(&at), true)
-                    .files
-                    .is_empty()
-            );
+            let told = listed(&id, std::slice::from_ref(&at), true);
+            assert!(told.files.is_empty());
+            assert_eq!(told.left, [at], "not taken for gone");
         }
+        assert!(open_inside(&id.top, &id.top.join("d").join("a")).is_err());
+        assert!(open_inside(&id.top, &id.top.join("l")).is_err());
         // Nor is the older copy put aside through one.
         std::fs::write(id.top.join("b"), "mine").unwrap();
         std::os::unix::fs::symlink(&outside, id.top.join(REMOVED_DIR)).unwrap();
@@ -770,6 +866,65 @@ mod tests {
         assert!(outside.join("a").exists());
         let _ = std::fs::remove_dir_all(&id.top);
         let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_led_out_of_its_root_is_not_read() {
+        let (_state, mut id) = folder("root");
+        let outside = std::env::temp_dir().join(format!("pd-both-away-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&outside);
+        std::fs::create_dir_all(outside.join("Notes")).unwrap();
+        std::fs::write(outside.join("Notes").join("a"), "secret").unwrap();
+        // The phone's folder under the root is now a link to elsewhere.
+        std::os::unix::fs::symlink(&outside, id.top.join("Phone")).unwrap();
+        let root = std::mem::take(&mut id.top);
+        id.top = root.join("Phone").join("Notes");
+        let a = path(&["a"]);
+        assert!(!list(&id, true).there);
+        assert!(file(&id, &a).is_err());
+        assert!(make_room(&id, &a, None).is_err());
+        assert_eq!(listed(&id, std::slice::from_ref(&a), true).left, [a]);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[test]
+    fn a_file_is_said_to_be_gone_only_when_it_surely_is() {
+        let (_state, id) = folder("gone");
+        std::fs::create_dir_all(id.top.join("d")).unwrap();
+        let asked = [path(&["a"]), path(&["d", "b"]), path(&["no", "c"])];
+        let told = listed(&id, &asked, true);
+        assert!(told.files.is_empty() && told.left.is_empty());
+        // The whole folder away: nothing is known of any.
+        std::fs::remove_dir_all(&id.top).unwrap();
+        assert_eq!(listed(&id, &asked, true).left, asked);
+    }
+
+    #[test]
+    fn what_is_sent_is_the_file_that_was_looked_at() {
+        let (_state, id) = folder("handle");
+        let at = id.top.join("a");
+        std::fs::write(&at, "mine").unwrap();
+        let (_, mut open, size) = file(&id, &path(&["a"])).unwrap();
+        std::fs::rename(&at, id.top.join("b")).unwrap();
+        std::fs::write(&at, "another").unwrap();
+        let mut text = String::new();
+        open.read_to_string(&mut text).unwrap();
+        assert_eq!((text.as_str(), size), ("mine", 4));
+        let _ = std::fs::remove_dir_all(&id.top);
+    }
+
+    #[test]
+    fn a_long_name_put_aside_twice_still_fits_the_disk() {
+        let (_state, id) = folder("long");
+        let long = path(&[&format!("a.{}", "x".repeat(240))]);
+        for text in ["one", "two"] {
+            std::fs::write(join(&id.top, &long), text).unwrap();
+            assert!(make_room(&id, &long, None).unwrap().is_some());
+        }
+        assert_eq!(put_aside(&id), ["one", "two"]);
+        let _ = std::fs::remove_dir_all(&id.top);
     }
 
     #[test]
