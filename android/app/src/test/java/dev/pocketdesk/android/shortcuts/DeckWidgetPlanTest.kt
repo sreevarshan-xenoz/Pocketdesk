@@ -37,6 +37,8 @@ class DeckWidgetPlanTest {
         assertEquals(DeckWidgetPlan.Said.Done, DeckWidgetPlan.said(Deck.Outcome(ok = true, reason = null)))
         assertEquals(DeckWidgetPlan.Said.Waiting, DeckWidgetPlan.said(Deck.Outcome(ok = true, reason = null, waiting = true)))
         assertEquals(DeckWidgetPlan.Said.Refused, DeckWidgetPlan.said(Deck.Outcome(ok = false, reason = "Input is off")))
+        assertEquals(DeckWidgetPlan.Said.Started, DeckWidgetPlan.said(Deck.outcome(true, null, steps = "started")))
+        assertEquals(DeckWidgetPlan.Said.Stopped, DeckWidgetPlan.said(Deck.outcome(true, null, steps = "stopped")))
         assertEquals(DeckWidgetPlan.Said.Failed, DeckWidgetPlan.said(null))
     }
 

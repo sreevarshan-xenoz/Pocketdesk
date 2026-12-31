@@ -1286,6 +1286,8 @@
     <string name="deck_failed">Could not ask the computer: %1$s</string>
     <string name="deck_done">Done</string>
     <string name="deck_waiting">Waiting for the computer\'s owner</string>
+    <string name="deck_steps_started">Started. Tap again to stop.</string>
+    <string name="deck_steps_stopped">Stopped</string>
     <string name="settings_deck_columns">Deck buttons per row</string>
     <string name="settings_deck_columns_summary">How many of the computer\'s deck buttons a row holds on this phone</string>
     <string name="settings_deck_follows">Deck follows the program</string>

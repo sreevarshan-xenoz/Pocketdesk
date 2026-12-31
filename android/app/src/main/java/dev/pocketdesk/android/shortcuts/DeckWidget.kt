@@ -114,6 +114,8 @@ class DeckWidget : AppWidgetProvider() {
             val words = when (DeckWidgetPlan.said(outcome)) {
                 DeckWidgetPlan.Said.Done -> app.getString(R.string.deck_done)
                 DeckWidgetPlan.Said.Waiting -> app.getString(R.string.deck_waiting)
+                DeckWidgetPlan.Said.Started -> app.getString(R.string.deck_steps_started)
+                DeckWidgetPlan.Said.Stopped -> app.getString(R.string.deck_steps_stopped)
                 DeckWidgetPlan.Said.Refused -> app.plainErrorText(outcome?.reason)
                 DeckWidgetPlan.Said.Failed -> app.plainErrorText(answer.exceptionOrNull()?.message)
             }

@@ -144,6 +144,8 @@ class TagReceiver : BroadcastReceiver() {
         return when (DeckWidgetPlan.said(outcome)) {
             DeckWidgetPlan.Said.Done -> app.getString(R.string.deck_done)
             DeckWidgetPlan.Said.Waiting -> app.getString(R.string.deck_waiting)
+            DeckWidgetPlan.Said.Started -> app.getString(R.string.deck_steps_started)
+            DeckWidgetPlan.Said.Stopped -> app.getString(R.string.deck_steps_stopped)
             else -> app.plainErrorText(outcome.reason)
         }
     }

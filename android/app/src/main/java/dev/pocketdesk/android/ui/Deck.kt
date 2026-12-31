@@ -26,22 +26,33 @@ object Deck {
 
     /**
      * How a press went: [ok], or the computer's [reason]; [waiting] when it
-     * waits for the computer's owner (a task that asks first).
+     * waits for the computer's owner (a task that asks first); [steps] for a
+     * button of recorded steps, which go on after the answer.
      */
-    data class Outcome(val ok: Boolean, val reason: String?, val waiting: Boolean = false)
+    data class Outcome(
+        val ok: Boolean,
+        val reason: String?,
+        val waiting: Boolean = false,
+        val steps: Steps? = null,
+    )
+
+    /** What a press did to the computer's recorded steps: began them, or ended those going on. */
+    enum class Steps { STARTED, STOPPED }
 
     /** The kinds a button may have; any other is shown as keys. */
-    val KINDS = listOf("keys", "task", "media", "link", "text")
+    val KINDS = listOf("keys", "task", "media", "link", "text", "steps")
 
     /**
      * Each kind's icon, on the deck sheet and the widget (I2): keys a
-     * keyboard, a task a gear, media play, a link the globe, text the clipboard.
+     * keyboard, a task a gear, media play, a link the globe, text the
+     * clipboard, recorded steps a finger.
      */
     fun iconRes(kind: String): Int = when (kind) {
         "task" -> R.drawable.ic_ll_settings
         "media" -> R.drawable.ic_ll_play
         "link" -> R.drawable.ic_ll_language
         "text" -> R.drawable.ic_ll_clipboard
+        "steps" -> R.drawable.ic_ll_touch
         else -> R.drawable.ic_ll_keyboard
     }
 
@@ -56,8 +67,17 @@ object Deck {
     }
 
     /** A press's answer: ok, or why not (null when the computer gave none). */
-    fun outcome(ok: Boolean, reason: String?, waiting: Boolean = false): Outcome =
-        Outcome(ok, if (ok) null else reason?.takeIf { it.isNotBlank() }, ok && waiting)
+    fun outcome(ok: Boolean, reason: String?, waiting: Boolean = false, steps: String? = null): Outcome =
+        Outcome(
+            ok,
+            if (ok) null else reason?.takeIf { it.isNotBlank() },
+            ok && waiting,
+            when (steps.takeIf { ok }) {
+                "started" -> Steps.STARTED
+                "stopped" -> Steps.STOPPED
+                else -> null
+            },
+        )
 
     /** The buttons in rows of [columns], the last row short. */
     fun rows(buttons: List<Button>, columns: Int): List<List<Button>> =
@@ -115,6 +135,11 @@ object Deck {
     /** A press's answer as JSON. */
     fun outcome(json: String): Outcome {
         val body = JSONObject(json)
-        return outcome(body.optBoolean("ok", false), body.optString("reason"), body.optBoolean("waiting", false))
+        return outcome(
+            body.optBoolean("ok", false),
+            body.optString("reason"),
+            body.optBoolean("waiting", false),
+            body.optString("steps"),
+        )
     }
 }
