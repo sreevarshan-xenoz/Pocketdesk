@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import dev.pocketdesk.android.ui.FirstSteps
 import dev.pocketdesk.watchlink.WatchButton
 
 /**
@@ -73,6 +74,7 @@ object Prefs {
     private const val KEY_CAPTURE_MOUSE = "capture_mouse"
     private const val KEY_SMOOTH_SCROLLING = "smooth_scrolling"
     private const val KEY_BACKGROUND_REMINDER = "background_reminder"
+    private const val KEY_FIRST_STEPS = "first_steps"
     private const val KEY_HEALTH_ALERTS = "health_alerts"
     private const val KEY_STAY_LINKED = "stay_linked"
     private const val KEY_LAST_FREEZE = "last_freeze_ms"
@@ -160,6 +162,25 @@ object Prefs {
 
     fun setKeepScreenOn(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_KEEP_SCREEN_ON, enabled) }
+        bump()
+    }
+
+    /** The first steps done, on a phone new to Pocketdesk; null when they are not shown ([FirstSteps]). */
+    fun firstSteps(ctx: Context): Set<FirstSteps.Step>? = FirstSteps.done(prefs(ctx).getString(KEY_FIRST_STEPS, null))
+
+    /** Home opened, with a computer saved or not. */
+    fun beginFirstSteps(ctx: Context, hasSaved: Boolean) =
+        keepFirstSteps(ctx, FirstSteps.begun(prefs(ctx).getString(KEY_FIRST_STEPS, null), hasSaved))
+
+    /** [step] was done, from wherever. */
+    fun didFirstStep(ctx: Context, step: FirstSteps.Step) =
+        keepFirstSteps(ctx, FirstSteps.with(prefs(ctx).getString(KEY_FIRST_STEPS, null), step))
+
+    fun endFirstSteps(ctx: Context) = keepFirstSteps(ctx, FirstSteps.OFF)
+
+    private fun keepFirstSteps(ctx: Context, kept: String?) {
+        if (kept == null) return
+        prefs(ctx).edit { putString(KEY_FIRST_STEPS, kept) }
         bump()
     }
 

@@ -479,6 +479,9 @@ impl PairView {
                 });
             } else {
                 ui.label("The phone can connect now.");
+                ui.label(
+                    "On the phone, Connect shows this screen, and Share in any app sends a file here.",
+                );
                 ui.add_space(8.0);
                 if ui.button("Pair another phone").clicked() {
                     self.reset(state_dir);

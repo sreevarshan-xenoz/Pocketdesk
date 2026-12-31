@@ -6,6 +6,10 @@ object Route {
     const val FORM = "form"
     const val SETTINGS = "settings"
     const val SCAN = "scan"
+
+    /** What Pocketdesk can do, from Home; [FEATURES_SETTINGS] from Settings. */
+    const val FEATURES = "features"
+    const val FEATURES_SETTINGS = "features_settings"
 }
 
 /**
@@ -17,6 +21,7 @@ object Route {
 object Navigation {
     fun backTo(route: String): String? = when (route) {
         Route.HOME -> null
+        Route.FEATURES_SETTINGS -> Route.SETTINGS
         else -> Route.HOME
     }
 }

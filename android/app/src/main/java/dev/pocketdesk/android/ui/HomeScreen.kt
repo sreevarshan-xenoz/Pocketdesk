@@ -1,24 +1,17 @@
 package dev.pocketdesk.android.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,23 +19,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,59 +58,65 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.core.net.toUri
+import androidx.lifecycle.repeatOnLifecycle
+import dev.pocketdesk.android.ComputerName
 import dev.pocketdesk.android.ForgetComputer
 import dev.pocketdesk.android.HostStore
-import dev.pocketdesk.android.ComputerName
-import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.PeerVersion
+import dev.pocketdesk.android.Prefs
 import dev.pocketdesk.android.R
-import dev.pocketdesk.android.scan.CodeScanActivity
-import dev.pocketdesk.android.scan.ScanActivity
-import dev.pocketdesk.android.ui.theme.Space
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.discovery.FoundComputer
 import dev.pocketdesk.android.discovery.FoundComputers
 import dev.pocketdesk.android.discovery.rememberFoundComputers
-import dev.pocketdesk.android.pair.IntroduceRule
 import dev.pocketdesk.android.doctor.BackgroundLimit
+import dev.pocketdesk.android.doctor.BackgroundRunning
 import dev.pocketdesk.android.doctor.Health
 import dev.pocketdesk.android.doctor.HealthCheck
 import dev.pocketdesk.android.doctor.HealthProblem
 import dev.pocketdesk.android.doctor.HealthReceiver
-import dev.pocketdesk.android.doctor.BackgroundRunning
+import dev.pocketdesk.android.pair.IntroduceRule
+import dev.pocketdesk.android.scan.CodeScanActivity
+import dev.pocketdesk.android.scan.ScanActivity
+import dev.pocketdesk.android.service.TransferService
+import dev.pocketdesk.android.ui.theme.Space
 import dev.pocketdesk.android.wake.Waker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.collapse
-import androidx.compose.ui.semantics.expand
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
-import androidx.lifecycle.repeatOnLifecycle
 
 /** How a move of a saved computer to a found address went (O3). */
 private enum class MoveOutcome { MOVED, REFUSED, UNREACHED }
@@ -201,6 +207,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onScan: () -> Unit,
     onOpenSettings: () -> Unit,
+    onFeatures: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -212,6 +219,12 @@ fun HomeScreen(
         context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
     }
     var autoConnect by remember { mutableStateOf(HostStore.autoConnect(context)) }
+    LaunchedEffect(Unit) { Prefs.beginFirstSteps(context, hosts.isNotEmpty()) }
+    val sendFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        hosts.firstOrNull()?.takeIf { files.isNotEmpty() }?.let {
+            TransferService.start(context, it.address, it.controlPort, files)
+        }
+    }
     var removing by remember { mutableStateOf<HostStore.Host?>(null) }
     // U3: the card being renamed, and a count that redraws names.
     var renaming by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -528,13 +541,15 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    // At a large text the steps are longer than a small screen.
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 IconPlate(LlIcons.Desktop, size = 96.dp)
                 Spacer(Modifier.height(16.dp))
-                FirstRunExplainer(centered = true)
+                FirstRunExplainer(centered = true, scan = hasCamera)
                 Spacer(Modifier.height(16.dp))
                 if (hasCamera) {
                     Button(onClick = onScan) {
@@ -573,7 +588,8 @@ fun HomeScreen(
                 // Only with a computer saved: the background features need
                 // one to send to (HomeCards).
                 // One system card at a time, Health first (UX1).
-                val card = HomeCards.shown(hosts.isNotEmpty(), showHealth, remindBackground)
+                val firstSteps = Prefs.firstSteps(context)
+                val card = HomeCards.shown(hosts.isNotEmpty(), showHealth, firstSteps != null, remindBackground)
                 if (card == HomeCards.Card.HEALTH) {
                     item(key = "#health", span = line) {
                         HealthCard(
@@ -596,6 +612,28 @@ fun HomeScreen(
                         )
                     }
                 }
+                if (card == HomeCards.Card.FIRST_STEPS) {
+                    item(key = "#first-steps", span = line) {
+                        val host = hosts.first()
+                        FirstStepsCard(
+                            computer = names.let { HostStore.name(context, host.address) } ?: host.address,
+                            paired = HostStore.pairedDesktopId(context, host.address) != null,
+                            done = firstSteps.orEmpty(),
+                            onConnect = { onConnect(host) },
+                            onSendFile = {
+                                // A TV may have nothing to pick a file with:
+                                // that step is then not one of its.
+                                runCatching { sendFile.launch(arrayOf("*/*")) }
+                                    .onFailure { Prefs.didFirstStep(context, FirstSteps.Step.FILE) }
+                            },
+                            onFeatures = {
+                                Prefs.endFirstSteps(context)
+                                onFeatures()
+                            },
+                            onClose = { Prefs.endFirstSteps(context) },
+                        )
+                    }
+                }
                 if (card == HomeCards.Card.BACKGROUND) {
                     item(key = "#background", span = line) {
                         BackgroundCard(
@@ -610,7 +648,7 @@ fun HomeScreen(
                 if (hosts.isEmpty()) {
                     item(key = "#first-run", span = line) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                            FirstRunExplainer(centered = false)
+                            FirstRunExplainer(centered = false, scan = hasCamera)
                             GetDesktopAppButton()
                         }
                     }
@@ -1125,24 +1163,24 @@ private fun FoundCard(computer: FoundComputer, onConnect: () -> Unit) {
     }
 }
 
-/** What Home says before any computer is saved. */
+/** What Home says before any computer is saved: the way to the first one. */
 @Composable
-private fun FirstRunExplainer(centered: Boolean) {
-    val align = if (centered) TextAlign.Center else TextAlign.Start
+private fun FirstRunExplainer(centered: Boolean, scan: Boolean) {
     Text(
         stringResource(R.string.no_computers),
-        style = MaterialTheme.typography.bodyLarge,
-        textAlign = align,
+        style = MaterialTheme.typography.titleLarge,
+        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(Space.sm))
-    Text(
-        stringResource(R.string.home_explainer),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = align,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Spacer(Modifier.height(Space.md))
+    Column(
+        Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        NumberedStep(1, stringResource(R.string.home_step_install))
+        NumberedStep(2, stringResource(R.string.home_step_open))
+        NumberedStep(3, stringResource(if (scan) R.string.home_step_scan else R.string.home_step_add))
+    }
 }
 
 /** A first-time user may have only the phone app: where the computer's half comes from. */

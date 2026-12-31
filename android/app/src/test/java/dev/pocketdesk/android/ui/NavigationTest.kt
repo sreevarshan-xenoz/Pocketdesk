@@ -11,5 +11,7 @@ class NavigationTest {
             assertEquals(route, Route.HOME, Navigation.backTo(route))
         }
         assertNull(Navigation.backTo(Route.HOME))
+        assertEquals(Route.HOME, Navigation.backTo(Route.FEATURES))
+        assertEquals(Route.SETTINGS, Navigation.backTo(Route.FEATURES_SETTINGS))
     }
 }

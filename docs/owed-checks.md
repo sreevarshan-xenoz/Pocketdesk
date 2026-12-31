@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1722 open items.
+1728 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 22 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 347 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 353 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1156,6 +1156,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The page looks as it did before. (where: owner)
 - A page scanned a little crooked, to the Windows PC: a word searched for is marked along its line. (where: owner)
 - A Tamil page, with Tamil among the Windows languages or `tesseract-ocr-tam` installed. (where: owner)
+
+**332. First steps**
+
+- Install the app anew (or clear its data): Home shows the three steps, and "Add computer" leads through pairing. (where: owner)
+- After pairing, the card's button opens the computer's screen; back on Home that step is ticked. (where: owner)
+- "Choose a file" sends one, and its step is ticked once it has arrived. (where: owner)
+- "What Pocketdesk can do" opens from the card and from Settings, and Back returns to where it was opened. (where: owner)
+- "Skip" puts the card away, also after the app is closed and opened again. (where: owner)
+- The app updated on a phone that already has a computer: no card. (where: owner)
 
 ## A phone with a SIM
 
