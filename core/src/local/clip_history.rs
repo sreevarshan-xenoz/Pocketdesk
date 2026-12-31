@@ -1,5 +1,6 @@
 //! The clipboard's history across devices (D3): the texts that crossed
-//! between this computer and its phones, either way, newest first, kept
+//! between this computer and its phones, either way, and with
+//! `clipboard_board` every other one copied here, newest first, kept
 //! owner-only in `<state>/clip_history.json` while `clipboard_history` (a
 //! count, 0 for off) allows. The server adds; the desktop app reads, and
 //! empties it with Clear. A copy marked private never crosses, so it is

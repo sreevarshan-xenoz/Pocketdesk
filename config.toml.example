@@ -202,6 +202,9 @@ video_quality = "balanced"
 # Keep the last this many texts that crossed, either way, in a file only you can
 # read; 0 keeps none.
 # clipboard_history = 0
+# Show those texts to phones with the Clipboard permission, and keep every copy
+# made here, also with no phone connected.
+# clipboard_board = true
 # Copies that never leave this computer: from these programs, by file name
 # (Windows only: ["KeePassXC.exe"]), or matching these regular expressions.
 # clipboard_never_from = []

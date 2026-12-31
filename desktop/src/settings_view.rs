@@ -189,6 +189,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
     ),
     ("clipboard_history", "Clipboard history", Section::Phones),
     (
+        "clipboard_board",
+        "Clipboard history on phones",
+        Section::Phones,
+    ),
+    (
         "clipboard_never_from",
         "Never send copies from these programs",
         Section::Phones,
@@ -1011,6 +1016,7 @@ pub fn applies_live(key: &str) -> bool {
             | "direct_link_band"
             | "direct_link_idle_minutes"
             | "clipboard_history"
+            | "clipboard_board"
             | "clipboard_never_from"
             | "clipboard_never_like"
             | "clipboard_images"
@@ -1950,7 +1956,14 @@ impl SettingsForm {
                     });
                     note(
                         ui,
-                        "The last texts that crossed between this computer and its phones, either way, kept on this computer for the Clipboard page; 0 keeps none, and emptying it there or here forgets them.",
+                        "The last texts that crossed between this computer and its phones, either way, and with the switch below every other one copied here, kept on this computer for the Clipboard page; 0 keeps none, and emptying it there or here forgets them. A copy a password manager marks private is never kept.",
+                    );
+                });
+                row(ui, "clipboard_board", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.clipboard_board,
+                        "phones that may use the clipboard see the texts kept above and copy one again; copies made with no phone connected are kept too",
                     );
                 });
                 // Windows, and Linux through the portal (R4): elsewhere nothing

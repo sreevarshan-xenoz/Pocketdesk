@@ -221,6 +221,7 @@ fun HomeScreen(
     var programsFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var windowsFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var textsFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    var copiesFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
     // The desk panel comes back after a turn of the phone on its stand.
     var dockFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -678,6 +679,7 @@ fun HomeScreen(
                         onPrograms = { programsFor = host },
                         onWindows = { windowsFor = host },
                         onTexts = { textsFor = host },
+                        onCopies = { copiesFor = host },
                         onFiles = { filesFor = host },
                         onState = { stateFor = host },
                         onPower = { powerFor = host },
@@ -956,6 +958,16 @@ fun HomeScreen(
         )
     }
 
+    // What was copied there, with no session.
+    copiesFor?.let { host ->
+        ComputerCopiesSheet(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            onDismiss = { copiesFor = null },
+        )
+    }
+
     // The computer's files, with no session.
     filesFor?.let { host ->
         RemoteFilesSheet(
@@ -1182,6 +1194,7 @@ private fun HostCard(
     onPrograms: () -> Unit,
     onWindows: () -> Unit,
     onTexts: () -> Unit,
+    onCopies: () -> Unit,
     onFiles: () -> Unit,
     onState: () -> Unit,
     onPower: () -> Unit,
@@ -1256,6 +1269,7 @@ private fun HostCard(
                                 CardMenu.Action.PEEK -> onPeek()
                                 CardMenu.Action.PROGRAMS -> onPrograms()
                                 CardMenu.Action.WINDOWS -> onWindows()
+                                CardMenu.Action.COPIES -> onCopies()
                                 CardMenu.Action.SOUND -> onSound()
                                 CardMenu.Action.STATE -> onState()
                                 CardMenu.Action.COMMAND -> onCommand()
@@ -1472,6 +1486,7 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.PEEK -> R.string.card_peek
     CardMenu.Action.PROGRAMS -> R.string.open_program
     CardMenu.Action.WINDOWS -> R.string.open_windows
+    CardMenu.Action.COPIES -> R.string.computer_copies
     CardMenu.Action.SOUND -> R.string.sound_button
     CardMenu.Action.STATE -> R.string.card_state
     CardMenu.Action.COMMAND -> R.string.command_menu
@@ -1496,6 +1511,7 @@ private fun cardMenuIcon(action: CardMenu.Action): LlGlyph = when (action) {
     CardMenu.Action.PEEK -> LlIcons.Eye
     CardMenu.Action.PROGRAMS -> LlIcons.Play
     CardMenu.Action.WINDOWS -> LlIcons.Desktop
+    CardMenu.Action.COPIES -> LlIcons.History
     CardMenu.Action.SOUND -> LlIcons.Volume
     CardMenu.Action.STATE -> LlIcons.Info
     CardMenu.Action.COMMAND -> LlIcons.Terminal

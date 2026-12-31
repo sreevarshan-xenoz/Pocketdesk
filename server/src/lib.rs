@@ -89,6 +89,7 @@ pub mod peer_computers;
 pub mod pen;
 pub mod phone_approves;
 pub mod phone_camera;
+pub mod phone_clips;
 pub mod phone_location;
 pub mod phone_sound;
 pub mod platform;

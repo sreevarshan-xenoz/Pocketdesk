@@ -168,6 +168,7 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | "kdeconnect.clipboard.connect"
         | "kdeconnect.pocketdesk.clipboard_image"
         | "kdeconnect.pocketdesk.clipboard_image_fetch"
+        | "kdeconnect.pocketdesk.clip_history"
         | crate::protocol::clipboard::CLIPBOARD_VIEW
         | "kdeconnect.pocketdesk.notification_reply" => Capability::Clipboard,
         // Browsing this computer, and a folder from it (M2b). A file fetched
@@ -632,6 +633,10 @@ mod tests {
             ("kdeconnect.presenter", Some(Capability::Input)),
             ("kdeconnect.clipboard", Some(Capability::Clipboard)),
             ("kdeconnect.clipboard.connect", Some(Capability::Clipboard)),
+            (
+                "kdeconnect.pocketdesk.clip_history",
+                Some(Capability::Clipboard),
+            ),
             (
                 super::super::clipboard::CLIPBOARD_IMAGE,
                 Some(Capability::Clipboard),

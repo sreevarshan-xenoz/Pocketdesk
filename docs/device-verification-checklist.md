@@ -4457,3 +4457,13 @@ Built 2026-12-31. "Saved texts" in the menu of a computer's card, and in a sessi
 - [ ] In a session, the sheet closes once the text is typed. (where: owner)
 - [ ] In a session on the Linux computer, "Send text" with a few thousand characters into a browser: all of it arrives and the browser stays open. (where: owner)
 - [ ] "Type texts saved on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+## 330. Copied on the computer
+
+Built 2026-12-31. With "Clipboard history" above 0 in the computer app's Settings, "Copied on the computer" in the menu of a computer's card lists its last copies. It ran live on a headless Sway; no real phone or Windows PC has tried it yet.
+
+- [ ] Copy three texts on the Windows PC, one of them with the phone's Wi-Fi off: all three are listed, the newest first. (where: owner)
+- [ ] A tap copies one to the phone; it pastes in another app. (where: owner)
+- [ ] The screen button puts one on the computer's clipboard; it pastes there. (where: owner)
+- [ ] A password copied from a password manager is not listed. (where: owner)
+- [ ] "Clipboard history" 0: the phone says where to turn it on. (where: owner)

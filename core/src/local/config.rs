@@ -447,10 +447,16 @@ pub struct Config {
     #[serde(default = "default_computer_introductions")]
     pub computer_introductions: bool,
     /// Keep the last this many texts that crossed between this computer and
-    /// its phones, either way (D3); 0 keeps none. Off by default: the texts
+    /// its phones, either way (D3), and with `clipboard_board` every other
+    /// one copied here; 0 keeps none. Off by default: the texts
     /// stay on disk, owner-only.
     #[serde(default)]
     pub clipboard_history: u32,
+    /// Show the texts `clipboard_history` keeps to the phones with the
+    /// Clipboard permission, and keep every copy made here, also with no
+    /// phone connected.
+    #[serde(default = "default_true")]
+    pub clipboard_board: bool,
     /// Programs whose copies never leave this computer (O4), by their file
     /// name (`KeePassXC.exe`): a copy names its program on Windows only.
     #[serde(default)]
@@ -1056,6 +1062,7 @@ impl Default for Config {
             remote_revoke: true,
             computer_introductions: true,
             clipboard_history: 0,
+            clipboard_board: true,
             clipboard_never_from: Vec::new(),
             clipboard_never_like: Vec::new(),
             clipboard_hotkey: String::new(),
@@ -1385,6 +1392,7 @@ impl Config {
         "remote_revoke",
         "computer_introductions",
         "clipboard_history",
+        "clipboard_board",
         "clipboard_never_from",
         "clipboard_never_like",
         "phone_drive",

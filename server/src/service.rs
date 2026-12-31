@@ -311,9 +311,9 @@ pub async fn run(config: Config) -> Result<()> {
     tokio::spawn(crate::plugins::typing::run());
     // The clipboard to connected phones as it changes (T10b), and shared
     // with the owner's other computers (2g).
-    if crate::clipboard_push::configure(config.clipboard_push, config.computer_clipboard) {
-        tokio::spawn(crate::clipboard_push::run());
-    }
+    // It also keeps this computer's copies for its phones to look through.
+    crate::clipboard_push::configure(config.clipboard_push, config.computer_clipboard);
+    tokio::spawn(crate::clipboard_push::run());
     // D3: a text from the clipboard's history put on a phone's clipboard.
     tokio::spawn(crate::clip_history::run_sends());
     crate::plugins::phone_battery::configure(config.phone_battery_alerts);
