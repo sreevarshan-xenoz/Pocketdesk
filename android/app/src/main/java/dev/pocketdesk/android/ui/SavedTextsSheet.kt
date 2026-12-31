@@ -46,6 +46,7 @@ import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.scan.CodeReply
 import dev.pocketdesk.android.scan.ThenKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -79,7 +80,7 @@ fun SavedTextsSheet(
         typing = text.shown
         said = null
         scope.launch {
-            val reply = withContext(Dispatchers.IO) { ask(context, address, controlPort, text) }
+            val reply = ask(context, address, controlPort, text)
             typing = null
             if (reply == CodeReply.Typed && inSession) {
                 onDismiss()
@@ -118,7 +119,8 @@ fun SavedTextsSheet(
                         modifier = Modifier.weight(1f).titled().padding(horizontal = 8.dp),
                     )
                     IconButton(
-                        enabled = texts.size < SavedTexts.MOST,
+                        // Not while one is typed: in a session the sheet closes after.
+                        enabled = typing == null && texts.size < SavedTexts.MOST,
                         onClick = {
                             said = null
                             writing = UUID.randomUUID().toString()
@@ -276,10 +278,13 @@ private fun Context.whatCame(name: String, reply: CodeReply): String = when (rep
     CodeReply.Silent -> getString(R.string.code_scan_silent)
 }
 
-/** Have [text] typed on the computer. Blocks. */
-private fun ask(context: Context, address: String, controlPort: Int, text: SavedText): CodeReply {
-    linkFromAway(context, address, controlPort)
-    val then = if (text.enter) ThenKey.ENTER else ThenKey.NONE
-    return RustCore.typeText(address, controlPort, text.text, then.wire, saved = true)
-        .fold(CodeReply::read) { CodeReply.Refused(it.message) }
-}
+/** Have [text] typed on the computer. */
+private suspend fun ask(context: Context, address: String, controlPort: Int, text: SavedText): CodeReply =
+    withContext(Dispatchers.IO) {
+        linkFromAway(context, address, controlPort)
+        // The sheet was closed meanwhile: nothing is typed any more.
+        ensureActive()
+        val then = if (text.enter) ThenKey.ENTER else ThenKey.NONE
+        RustCore.typeText(address, controlPort, text.text, then.wire, saved = true)
+            .fold(CodeReply::read) { CodeReply.Refused(it.message) }
+    }
