@@ -510,16 +510,20 @@ class TransferService : Service() {
         val record = KeptFolders.record(this, folder, computerId).toMutableMap()
         val memory = KeptFolders.bothMemory(this, folder, computerId)
         val unsure = memory.unsure()
+        var unread = emptySet<String>()
         if (unsure.isNotEmpty()) {
-            val whole = KeptRule.settle(plan, record, unsure, ::stopped, bothPhone(tree, rootId)::sha)
+            val left = KeptRule.settle(plan, record, unsure, ::stopped, bothPhone(tree, rootId)::sha)
             KeptFolders.saveRecord(this, folder, computerId, record)
-            if (!whole) {
+            if (left == null) {
                 cancelledAny = true
                 return false
             }
-            memory.forgetUnsure()
+            unread = left
         }
-        val diff = KeptRule.diff(plan, record)
+        val diff = KeptRule.diff(plan, record).let { diff ->
+            // Whether these are newer than the computer's is not known: next time.
+            diff.copy(send = diff.send.filterNot { KeptRule.key(it.path) in unread })
+        }
         // A file of no bytes cannot be shared (a share names its bytes), so
         // it is told in the run's own packet: a file emptied on the phone is
         // emptied there too, and not left holding its old content.
@@ -599,6 +603,7 @@ class TransferService : Service() {
             }
         }
         KeptFolders.saveRecord(this, folder, computerId, record)
+        if (unsure.isNotEmpty()) memory.saveUnsure(KeptRule.stillUnsure(unsure, record))
         // The run's end: the computer counts the folder again and records it.
         keepPacket(job, folder, mirror) {
             put("done", true)
@@ -606,7 +611,8 @@ class TransferService : Service() {
             put("failed", failed)
         }.onFailure { Log.w(TAG, "the computer was not told a kept folder's run ended: ${it.message}") }
         val heldNote = diff.held?.let { getString(if (it == KeptRule.Held.MANY) R.string.kept_held_many else R.string.kept_held_part) }
-        keepStatus(folder, sent, failed, note ?: heldNote, diff.held)
+        val unreadNote = unread.size.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.kept_both_waiting, it, it) }
+        keepStatus(folder, sent, failed, note ?: heldNote ?: unreadNote, diff.held)
         if (plan.skipped > 0) Log.i(TAG, "a kept folder: ${plan.skipped} names left out (hidden, or the computer would refuse them)")
         return !stop
     }
@@ -650,14 +656,18 @@ class TransferService : Service() {
         )
         val result = runCatching { run.run() }.onFailure { Log.w(TAG, "a folder kept both ways stopped", it) }
         val out = result.getOrElse { run.soFar.let { it.copy(failed = it.failed + 1, cut = true) } }
-        // What was planned and not reached is not sent; what was found on the way is.
-        plannedSends = maxOf(plannedSends, before + computer.sends)
-        sendCount += (plannedSends - before - computer.sends).coerceAtLeast(0)
+        // A run cut short did not send what it had not reached; one that was
+        // not leaves some for the next, which is no failure.
+        val unreached = if (out.cut) (plannedSends - before - computer.sends).coerceAtLeast(0) else 0
+        val sends = maxOf(computer.sends, out.sent + out.failed - out.failedToCome) + unreached
+        plannedSends = before + sends
+        sendCount += sends - computer.sends
         // Empty files are sent once the computer has them.
         sentTotal += (out.sent - computer.sent).coerceAtLeast(0)
         // And a file has come once it is in its place.
         savedTotal += out.received
-        receiveCount += out.received + out.failedToCome + (plannedFetches - computer.fetches).coerceAtLeast(0)
+        receiveCount += out.received + out.failedToCome
+        if (out.cut) receiveCount += (plannedFetches - out.begunToCome).coerceAtLeast(0)
         if (stopped()) cancelledAny = true
         keepPacket(job, folder, mirror) {
             put("both", true)
@@ -711,9 +721,6 @@ class TransferService : Service() {
         var sends = 0
         var sent = 0
 
-        /** Files asked for, each counted once. */
-        var fetches = 0
-
         /** Why the computer takes no part, in words for the owner. */
         var refused: String? = null
         private val streak = TransferRetry.FolderStreak()
@@ -759,7 +766,6 @@ class TransferService : Service() {
         override fun fetch(key: String, size: Long, into: java.io.File): BothRun.Went {
             val name = key.substringAfterLast('/')
             val title = getString(R.string.transfer_receiving_folder, folder.label)
-            fetches++
             // Its bytes come to the app's own storage first, then to the folder.
             if (!BothPhone.hasRoom(tree, size, filesDir.usableSpace, ROOM_LEFT)) {
                 lastError = getString(R.string.transfer_no_space, name)

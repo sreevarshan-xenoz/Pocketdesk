@@ -325,6 +325,12 @@ class BothMemory(private val dir: File, private val id: String, private val comp
         }
     }.isSuccess
 
+    /** What both sides held, for the copy that goes on alone: of a file a run was cut short in, only what it held, not its date. */
+    fun left(): Map<String, BothRule.Base> {
+        val open = opened()
+        return load().mapValues { (key, base) -> if (key in open) base.copy(mark = base.mark.copy(modified = 0)) else base }
+    }
+
     /** The files kept by [saveUnsure]. */
     fun unsure(): Map<String, BothRule.Base> =
         runCatching { if (unsure.isFile) BothRule.read(unsure.readText(), computer) else emptyMap() }.getOrDefault(emptyMap())

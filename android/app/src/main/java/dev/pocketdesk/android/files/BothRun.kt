@@ -121,6 +121,8 @@ class BothRun(
         val failed: Int = 0,
         /** Of [failed], those that were to come from the computer. */
         val failedToCome: Int = 0,
+        /** Files the run began to bring from the computer. */
+        val begunToCome: Int = 0,
         /** Files left for the next run, being changed as they were looked at. */
         val waiting: Int = 0,
         val note: Note? = null,
@@ -338,6 +340,7 @@ class BothRun(
 
     /** Bring the computer's [key], over [file] when the phone has one. */
     private fun fetch(key: String, other: BothRule.There, file: FolderWalk.File?): Went {
+        out = out.copy(begunToCome = out.begunToCome + 1)
         val part = memory.arriving(key, other)
         if (other.size == 0L) {
             part.writeBytes(ByteArray(0))

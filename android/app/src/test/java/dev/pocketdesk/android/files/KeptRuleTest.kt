@@ -138,9 +138,10 @@ class KeptRuleTest {
         val sha = "a".repeat(64)
         val unsure = listOf("same", "changed", "longer", "gone").associateWith { BothRule.Base(KeptRule.Mark(3, 0), sha) }
         val record = (unsure.mapValues { it.value.mark } + ("old" to KeptRule.Mark(1, 7))).toMutableMap()
-        assertFalse("stopped", KeptRule.settle(plan, record, unsure, { true }) { sha })
+        assertNull("stopped", KeptRule.settle(plan, record, unsure, { true }) { sha })
         val read = mutableListOf<String>()
-        assertTrue(
+        assertEquals(
+            emptySet<String>(),
             KeptRule.settle(plan, record, unsure, { false }) {
                 read += it.id
                 if (it.id == "same") sha else "b".repeat(64)
@@ -148,6 +149,19 @@ class KeptRuleTest {
         )
         assertEquals("only what the date does not tell is read", listOf("same", "changed"), read)
         assertEquals(listOf("changed", "longer"), KeptRule.diff(plan, record).send.map { it.id })
+        // What was not listed is looked at when it is; what was sent has its date.
+        assertEquals(setOf("changed", "longer", "gone"), KeptRule.stillUnsure(unsure, record).keys)
+        record["changed"] = KeptRule.Mark(3, 60)
+        assertEquals(setOf("longer", "gone"), KeptRule.stillUnsure(unsure, record).keys)
+    }
+
+    @Test
+    fun aFileThatCannotBeReadNowIsNotSentUntilItIs() {
+        val plan = FolderWalk.Plan(listOf(FolderWalk.File("a", listOf("a"), 3, 50)), 0, truncated = false)
+        val unsure = mapOf("a" to BothRule.Base(KeptRule.Mark(3, 0), "a".repeat(64)))
+        val record = mutableMapOf("a" to KeptRule.Mark(3, 0))
+        assertEquals(setOf("a"), KeptRule.settle(plan, record, unsure, { false }) { null })
+        assertEquals("asked again next time", unsure, KeptRule.stillUnsure(unsure, record))
     }
 
     @Test

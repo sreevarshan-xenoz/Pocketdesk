@@ -512,6 +512,9 @@ class BothRunTest {
         w.full = true
         val out = w.run()
         assertEquals(listOf(1, 0, 1, 1), listOf(out.sent, out.received, out.failed, out.failedToCome))
+        w.full = false
+        w.computer["none"] = ""
+        assertEquals("one of no bytes too", listOf(2, 2), w.run().let { listOf(it.received, it.begunToCome) })
     }
 
     /**
