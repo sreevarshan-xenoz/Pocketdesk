@@ -190,6 +190,8 @@ pub async fn run(config: Config) -> Result<()> {
     tokio::spawn(crate::quiet_phone::run_watcher());
     tokio::spawn(crate::transfers::run());
     tokio::spawn(crate::plugins::phone_battery::run_writer());
+    // Its own battery and disks, for its phones.
+    tokio::spawn(crate::own_alerts::run());
     // Home Assistant over MQTT (ecosystem 1e), while config.toml turns it on.
     tokio::spawn(crate::home_assistant::run());
     tokio::spawn(crate::plugins::phone_media::run_watcher());

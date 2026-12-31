@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use pocketdesk_core::local::alerts::{self, Alert};
+use pocketdesk_core::local::alerts;
 use pocketdesk_core::local::paths::ALERTS_DIR;
 use tokio::sync::broadcast;
 
@@ -27,17 +27,17 @@ pub async fn run(notifications: broadcast::Sender<ForwardedNotification>) {
         for alert in alerts::take_all(&dir, pocketdesk_core::local::pin::now_unix()) {
             tracing::info!(title = %alert.title, "An alert for the phone");
             // None listening is no phone to tell: nothing is kept for later.
-            let _ = notifications.send(forwarded(&alert));
+            let _ = notifications.send(forwarded(&alert.title, &alert.text));
         }
     }
 }
 
-/// `alert` as one of this computer's notifications.
-fn forwarded(alert: &Alert) -> ForwardedNotification {
+/// An alert as one of this computer's notifications.
+pub(crate) fn forwarded(title: &str, text: &str) -> ForwardedNotification {
     ForwardedNotification {
         app_name: APP.to_string(),
-        summary: alert.title.clone(),
-        body: alert.text.clone(),
+        summary: title.to_string(),
+        body: text.to_string(),
         urgency: "normal".to_string(),
     }
 }
@@ -50,13 +50,7 @@ mod tests {
     /// do, never held back as the server's own.
     #[test]
     fn an_alert_is_relayed_as_the_computer_s_notification() {
-        let alert = Alert {
-            id: "a".to_string(),
-            title: "Done: make".to_string(),
-            text: "took 3 s".to_string(),
-            created_unix: 1,
-        };
-        let shown = forwarded(&alert);
+        let shown = forwarded("Done: make", "took 3 s");
         assert!(!shown.is_own());
         let packet: serde_json::Value =
             serde_json::from_str(&shown.to_kdeconnect_payload()).unwrap();

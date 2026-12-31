@@ -433,6 +433,9 @@ video_quality = "balanced"
 # charged_alert = 0
 # Tell me once when a phone is running out of room.
 # phone_storage_alerts = true
+# Tell my phones when this computer's battery is low (15 %, and again at 5 %,
+# not charging) or one of its disks is almost full, with no session open.
+# computer_alerts = true
 
 # Minutes a phone with "Lock this computer when it leaves" on must be gone before
 # this computer locks, 2 to 60.

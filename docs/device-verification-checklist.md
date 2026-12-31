@@ -4422,3 +4422,13 @@ Built 2026-12-30. "Type a scanned code" in the menu of a computer's card reads b
 - [ ] On Windows with a program run as administrator in front, a code is refused with the reason, and no Enter follows. (where: owner)
 - [ ] "Type codes scanned by phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 - [ ] Pairing by QR code still works, as its camera page shares this one's parts. (where: owner)
+
+## 327. Alerts about the computer on the phone
+
+Built 2026-12-31. The computer's battery running low and a disk almost full come to its phones as notifications. No real laptop or phone has tried it yet.
+
+- [ ] A Windows or Linux laptop unplugged under 15 %, the phone's screen off and no session open: the phone says "Battery low on <computer>" within about two minutes, once. (where: owner)
+- [ ] It goes on down to 5 %: "Battery nearly empty". Plugged in and out again: nothing more until it was above 20 %. (where: owner)
+- [ ] A disk filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
+- [ ] A phone that was away when it happened says so soon after it connects, if it is still so. (where: owner)
+- [ ] "Tell my phones about this computer" off in the computer app's Settings, or "Alerts from the computer" off on the phone: nothing comes. (where: owner)

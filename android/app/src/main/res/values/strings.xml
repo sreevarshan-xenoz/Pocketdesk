@@ -748,7 +748,7 @@
     <string name="settings_watch_pair_closed">Pairing is closed. Open it again.</string>
     <string name="settings_watch_pair_done">Paired. The watch\'s tile and list now work.</string>
     <string name="settings_computer_alerts">Alerts from the computer</string>
-    <string name="settings_computer_alerts_summary">When a command the computer watches with pocketdesk done ends, a notification says how it went, with no session open. Keeps a link to your computer. Off: such alerts are dropped</string>
+    <string name="settings_computer_alerts_summary">The computer\'s battery is low, a disk of it is almost full, or a command it watches with pocketdesk done has ended: a notification says so, with no session open. Keeps a link to your computer. Off: such alerts are dropped</string>
     <string name="settings_share_battery">Share the phone\'s state with the computer</string>
     <string name="settings_share_battery_summary">The computer shows this phone\'s battery, free storage, network (Wi-Fi or mobile data and its bars, never its name) and ringer, and which of its features are on, and can warn when the battery runs low: during a session, and in the background while another background feature keeps the phone connected</string>
     <string name="media_player_label">Player: %1$s</string>

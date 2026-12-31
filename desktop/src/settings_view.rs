@@ -301,6 +301,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         Section::Phones,
     ),
     (
+        "computer_alerts",
+        "Tell my phones about this computer",
+        Section::Phones,
+    ),
+    (
         "virtual_screens",
         "Phones may add a screen",
         Section::Phones,
@@ -1015,6 +1020,7 @@ pub fn applies_live(key: &str) -> bool {
             | "phone_drive_write"
             | "charged_alert"
             | "phone_storage_alerts"
+            | "computer_alerts"
             | "quiet_hours"
             | "quiet_from"
             | "quiet_to"
@@ -2371,6 +2377,17 @@ impl SettingsForm {
                     note(
                         ui,
                         "Once, when its free storage falls under a gigabyte (or 2 % of a large phone), again only after it has had room. The phone says its storage with \"Share the phone's state with the computer\" on.",
+                    );
+                });
+                row(ui, "computer_alerts", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.computer_alerts,
+                        "a notification on them when its battery is low or a disk is almost full",
+                    );
+                    note(
+                        ui,
+                        "The battery at 15 % and again at 5 %, not charging; a disk with less than a tenth or 5 GB free. A phone shows them with \"Alerts from the computer\" on, with no session open.",
                     );
                 });
                 row(ui, "virtual_screens", |ui| {

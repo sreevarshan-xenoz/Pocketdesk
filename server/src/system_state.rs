@@ -17,7 +17,12 @@ pub const SYSTEM: &str = "kdeconnect.pocketdesk.system";
 pub struct Disk {
     pub name: String,
     pub used: u64,
+    /// What a program can still write, which is less than what is not used
+    /// where the system keeps some for itself.
+    pub free: u64,
     pub total: u64,
+    /// Nothing can be written to it: an image, full by design.
+    pub read_only: bool,
 }
 
 /// What the computer reads of itself; a part it could not read is None.
@@ -119,13 +124,19 @@ pub(crate) fn parse_df(text: &str) -> Vec<Disk> {
         if mount.starts_with("/media/") || mount.starts_with("/run/media/") {
             continue;
         }
-        let (Ok(total_kb), Ok(used_kb)) = (parts[1].parse::<u64>(), parts[2].parse::<u64>()) else {
+        let (Ok(total_kb), Ok(used_kb), Ok(free_kb)) = (
+            parts[1].parse::<u64>(),
+            parts[2].parse::<u64>(),
+            parts[3].parse::<u64>(),
+        ) else {
             continue;
         };
         let disk = Disk {
             name: mount,
             used: used_kb * 1024,
+            free: free_kb * 1024,
             total: total_kb * 1024,
+            read_only: false,
         };
         match found.iter_mut().find(|(d, _)| d == device) {
             Some((_, kept)) if disk.name.len() < kept.name.len() => *kept = disk,
@@ -216,7 +227,7 @@ pub(crate) fn memory() -> Option<(u64, u64)> {
 }
 
 #[cfg(windows)]
-fn disks() -> Vec<Disk> {
+pub(crate) fn disks() -> Vec<Disk> {
     use windows::Win32::Storage::FileSystem::{
         GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
     };
@@ -247,19 +258,42 @@ fn disks() -> Vec<Disk> {
             found.push(Disk {
                 name: format!("{letter}:"),
                 used: total.saturating_sub(free),
+                free,
                 total,
+                read_only: false,
             });
         }
     }
     found
 }
 
+/// Whether `mount` is mounted read-only in `/proc/self/mounts`' `text`,
+/// where a space in a name is written `\\040`. The last line for it counts:
+/// what is mounted over another hides it.
+// Linux reads it; the tests hold it on every system.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn mounted_read_only(text: &str, mount: &str) -> bool {
+    let mount = mount.replace(' ', "\\040");
+    text.lines()
+        .rev()
+        .map(|line| line.split(' ').collect::<Vec<_>>())
+        .find(|parts| parts.len() > 3 && parts[1] == mount)
+        .is_some_and(|parts| parts[3].split(',').any(|option| option == "ro"))
+}
+
 #[cfg(not(windows))]
-fn disks() -> Vec<Disk> {
+pub(crate) fn disks() -> Vec<Disk> {
     // Local filesystems only, and within 3 s: a dead network mount hangs a
     // plain `df`, and with it the phone's control loop (F2 review).
     pocketdesk_core::local::network::output_within("df", &["-klP"], Duration::from_secs(3))
-        .map(|out| parse_df(&String::from_utf8_lossy(&out)))
+        .map(|out| {
+            let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+            let mut disks = parse_df(&String::from_utf8_lossy(&out));
+            for disk in &mut disks {
+                disk.read_only = mounted_read_only(&mounts, &disk.name);
+            }
+            disks
+        })
         .unwrap_or_default()
 }
 
@@ -379,6 +413,21 @@ mod tests {
         );
         assert_eq!(disks[0].total, 488_281_250 * 1024);
         assert_eq!(disks[0].used, 244_140_625 * 1024);
+        assert_eq!(disks[0].free, 244_140_625 * 1024);
+    }
+
+    #[test]
+    fn a_read_only_mount_is_told_from_the_rest() {
+        let mounts = "/dev/sda1 / ext4 rw,relatime 0 0\n\
+                      /dev/sda2 /usr erofs ro,relatime 0 0\n\
+                      /dev/sda3 /my\\040disk ext4 ro 0 0\n\
+                      /dev/sda4 /mnt ext4 ro 0 0\n\
+                      /dev/sda5 /mnt ext4 rw,errors=remount-ro 0 0\n";
+        assert!(!mounted_read_only(mounts, "/"));
+        assert!(mounted_read_only(mounts, "/usr"));
+        assert!(mounted_read_only(mounts, "/my disk"));
+        assert!(!mounted_read_only(mounts, "/mnt"));
+        assert!(!mounted_read_only(mounts, "/elsewhere"));
     }
 
     #[test]
@@ -395,7 +444,9 @@ mod tests {
             disks: vec![Disk {
                 name: "C:".into(),
                 used: 3,
+                free: 1,
                 total: 4,
+                read_only: false,
             }],
             battery: None,
             uptime_secs: Some(5),
