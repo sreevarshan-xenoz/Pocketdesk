@@ -57,6 +57,7 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     crate::programs::answer_denied(packet, sender).await;
     crate::brightness::answer_denied(packet, sender).await;
     crate::open_programs::answer_denied(packet, sender).await;
+    crate::open_windows::answer_denied(packet, sender).await;
     type_text::answer_denied(packet, sender).await;
     crate::printing::answer_denied(packet, sender).await;
     exec::answer_denied(packet, sender).await;
@@ -131,6 +132,7 @@ pub fn register_all() -> PluginSet {
     registry.register(crate::programs::ProgramsPlugin);
     registry.register(crate::brightness::BrightnessPlugin);
     registry.register(crate::open_programs::OpenProgramPlugin);
+    registry.register(crate::open_windows::OpenWindowsPlugin);
     registry.register(crate::printing::PrintingPlugin);
     registry.register(exec::ExecPlugin::new());
     registry.register(crate::terminal::TerminalPlugin);

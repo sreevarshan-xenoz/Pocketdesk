@@ -229,10 +229,11 @@ pub(crate) fn memory() -> Option<(u64, u64)> {
 #[cfg(windows)]
 pub(crate) fn disks() -> Vec<Disk> {
     use windows::Win32::Storage::FileSystem::{
-        GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives,
+        GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
     };
     use windows::core::PCWSTR;
     const DRIVE_FIXED: u32 = 3;
+    const FILE_READ_ONLY_VOLUME: u32 = 0x0008_0000;
     // SAFETY: no arguments.
     let mask = unsafe { GetLogicalDrives() };
     let mut found = Vec::new();
@@ -250,17 +251,25 @@ pub(crate) fn disks() -> Vec<Disk> {
         if unsafe { GetDriveTypeW(root) } != DRIVE_FIXED {
             continue;
         }
+        // What this user may still write, which a quota can make less than
+        // what the disk has free.
+        let mut usable = 0u64;
         let (mut free, mut total) = (0u64, 0u64);
         // SAFETY: as above, with valid out-pointers.
-        if unsafe { GetDiskFreeSpaceExW(root, None, Some(&mut total), Some(&mut free)) }.is_ok()
-            && total > 0
-        {
+        let read = unsafe {
+            GetDiskFreeSpaceExW(root, Some(&mut usable), Some(&mut total), Some(&mut free))
+        };
+        if read.is_ok() && total > 0 {
+            let mut flags = 0u32;
+            // SAFETY: as above.
+            let known =
+                unsafe { GetVolumeInformationW(root, None, None, None, Some(&mut flags), None) };
             found.push(Disk {
                 name: format!("{letter}:"),
                 used: total.saturating_sub(free),
-                free,
+                free: usable,
                 total,
-                read_only: false,
+                read_only: known.is_ok() && flags & FILE_READ_ONLY_VOLUME != 0,
             });
         }
     }

@@ -77,6 +77,7 @@ mod notification_listener_windows;
 pub mod notification_monitor;
 pub mod offers;
 pub mod open_programs;
+pub mod open_windows;
 pub mod overlay;
 pub mod own_alerts;
 pub mod packets;

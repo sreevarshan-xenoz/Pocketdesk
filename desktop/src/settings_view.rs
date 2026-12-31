@@ -283,6 +283,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Open programs from phones",
         Section::Phones,
     ),
+    ("open_windows", "Open windows on phones", Section::Phones),
     (
         "type_codes",
         "Type codes scanned by phones",
@@ -963,6 +964,7 @@ pub fn applies_live(key: &str) -> bool {
             | "end_programs"
             | "phone_brightness"
             | "open_programs"
+            | "open_windows"
             | "type_codes"
             | "phone_printing"
             | "home_assistant"
@@ -2327,6 +2329,13 @@ impl SettingsForm {
                         "phones that may use its mouse and keyboard can open a program of its menu",
                     );
                 });
+                row(ui, "open_windows", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.open_windows,
+                        "phones that may use its mouse and keyboard see its open windows, and bring one up or close it",
+                    );
+                });
                 row(ui, "type_codes", |ui| {
                     crate::widgets::switch_beside(
                         ui,
@@ -2387,7 +2396,7 @@ impl SettingsForm {
                     );
                     note(
                         ui,
-                        "The battery at 15 % and again at 5 %, not charging; a disk with less than a tenth or 5 GB free. A phone shows them with \"Alerts from the computer\" on, with no session open.",
+                        "The battery at 15 % and again at 5 %, not charging; a disk with less than a tenth free, or less than 5 GB on a large one. A phone shows them with \"Alerts from the computer\" on, with no session open.",
                     );
                 });
                 row(ui, "virtual_screens", |ui| {

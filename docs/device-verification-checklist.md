@@ -4429,6 +4429,20 @@ Built 2026-12-31. The computer's battery running low and a disk almost full come
 
 - [ ] A Windows or Linux laptop unplugged under 15 %, the phone's screen off and no session open: the phone says "Battery low on <computer>" within about two minutes, once. (where: owner)
 - [ ] It goes on down to 5 %: "Battery nearly empty". Plugged in and out again: nothing more until it was above 20 %. (where: owner)
-- [ ] A disk filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
+- [ ] A disk of 50 GB or more filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
 - [ ] A phone that was away when it happened says so soon after it connects, if it is still so. (where: owner)
 - [ ] "Tell my phones about this computer" off in the computer app's Settings, or "Alerts from the computer" off on the phone: nothing comes. (where: owner)
+
+## 328. The computer's open windows on the phone
+
+Built 2026-12-31. "Open windows" in the menu of a computer's card, and in a session's menu, lists the windows open on the computer. It ran live on a headless Sway; no real phone, Windows PC or Hyprland has tried it yet.
+
+- [ ] On the Windows PC the list is that of Alt+Tab, minimized windows too, with no strange entries. (where: owner)
+- [ ] A tap brings a window up, also one that is minimized, and also while another program is in front and being typed in. (where: owner)
+- [ ] Minimize and close work on Windows; a Notepad with unsaved text asks whether to save, and the phone says it is still open. (where: owner)
+- [ ] A window with its own dialog open: closing it from the phone brings the dialog up and nothing is lost. (where: owner)
+- [ ] A program run as administrator: the phone says that Windows does not let it be closed. (where: owner)
+- [ ] On the Linux computer with Hyprland, windows are listed the last used first; a tap goes to one on another workspace, and close closes it. (where: owner)
+- [ ] In a session, the sheet closes once the window came up. (where: owner)
+- [ ] The computer locked: nothing happens to a window, and the phone says why. (where: power)
+- [ ] "Open windows on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)

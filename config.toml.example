@@ -375,6 +375,10 @@ video_quality = "balanced"
 # Let a phone with the Input permission list the programs of this computer's
 # menu and open one, with no session.
 # open_programs = true
+# Let a phone with the Input permission see the windows open on this computer,
+# and bring one to the front, minimize it or ask it to close, with no session
+# (Windows, Hyprland and Sway).
+# open_windows = true
 # Type the barcodes and QR codes a phone with the Input permission scans where
 # the cursor is, with no session.
 # type_codes = true

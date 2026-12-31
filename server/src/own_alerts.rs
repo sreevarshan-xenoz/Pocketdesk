@@ -4,7 +4,11 @@
 //! connects later while it is still so is told then.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
+
+use pocketdesk_core::protocol::kdeconnect::DeviceSender;
+use tokio::task::JoinSet;
 
 use crate::system_state::Disk;
 
@@ -34,6 +38,7 @@ enum Matter {
 /// One alert to send to one phone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Say {
+    matter: Matter,
     phone: String,
     title: String,
     text: String,
@@ -87,19 +92,18 @@ impl Watch {
         if disks.is_empty() {
             return;
         }
-        let gone: Vec<Matter> = self
-            .now
-            .keys()
-            .filter(|m| matches!(m, Matter::Disk(name) if !disks.iter().any(|d| d.name == *name)))
-            .cloned()
-            .collect();
-        for matter in gone {
-            self.over(&matter);
-        }
+        // One that is gone, and is another when it comes back.
+        let there = |m: &Matter| match m {
+            Matter::Disk(name) => disks.iter().any(|d| d.name == *name),
+            Matter::Low | Matter::Empty => true,
+        };
+        self.now.retain(|matter, _| there(matter));
+        self.told.retain(|(matter, _)| there(matter));
         for disk in disks {
             let matter = Matter::Disk(disk.name.clone());
             let limit = (disk.total / 10).min(MOST_ROOM_TO_WANT);
             if disk.total < SMALLEST_DISK || disk.read_only {
+                self.now.remove(&matter);
                 continue;
             }
             if disk.free < limit {
@@ -126,6 +130,7 @@ impl Watch {
             for phone in phones {
                 if self.told.insert((matter.clone(), phone.clone())) {
                     say.push(Say {
+                        matter: matter.clone(),
                         phone: phone.clone(),
                         title: format!("{title} on {computer}"),
                         text: text.clone(),
@@ -137,15 +142,8 @@ impl Watch {
     }
 
     /// `said` did not reach its phone: the next round says it again.
-    fn unsaid(&mut self, said: &Say, computer: &str) {
-        let matter = self
-            .now
-            .iter()
-            .find(|(_, (title, _))| said.title == format!("{title} on {computer}"))
-            .map(|(matter, _)| matter.clone());
-        if let Some(matter) = matter {
-            self.told.remove(&(matter, said.phone.clone()));
-        }
+    fn unsaid(&mut self, said: &Say) {
+        self.told.remove(&(said.matter.clone(), said.phone.clone()));
     }
 }
 
@@ -165,9 +163,15 @@ pub async fn run() {
     // One look after a sleep, not one for each minute slept.
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut watch = Watch::default();
+    let mut sends = JoinSet::new();
     let mut round = 0u32;
     loop {
         tick.tick().await;
+        while let Some(done) = sends.try_join_next() {
+            if let Ok(Some(say)) = done {
+                watch.unsaid(&say);
+            }
+        }
         if !crate::events::current_config().computer_alerts {
             // Turned on again, it starts afresh, the disks too.
             watch = Watch::default();
@@ -184,12 +188,14 @@ pub async fn run() {
         if watch.now.is_empty() {
             continue;
         }
-        tell(&mut watch).await;
+        tell(&mut watch, &mut sends).await;
     }
 }
 
-/// Send what the connected phones do not know yet.
-async fn tell(watch: &mut Watch) {
+/// Send what the connected phones do not know yet. Each goes on a task of its
+/// own, so a phone that has stopped reading holds up no other and not the
+/// watch; the task gives back what did not reach its phone.
+async fn tell(watch: &mut Watch, sends: &mut JoinSet<Option<Say>>) {
     let clients = crate::state::clone_clients().await;
     let mut phones: Vec<String> = clients.iter().map(|c| c.device_id().to_string()).collect();
     phones.sort();
@@ -200,15 +206,18 @@ async fn tell(watch: &mut Watch) {
         let Ok(packet) = shown.to_packet(&own.device_id) else {
             continue;
         };
-        let mut reached = false;
-        for client in clients.iter().filter(|c| c.device_id() == say.phone) {
-            reached |= client.send_packet(&packet).await.is_ok();
-        }
-        if reached {
-            tracing::info!(title = %say.title, "Told a phone about this computer");
-        } else {
-            watch.unsaid(&say, &own.device_name);
-        }
+        let of_phone = |c: &&Arc<dyn DeviceSender>| c.device_id() == say.phone;
+        let to: Vec<_> = clients.iter().filter(of_phone).cloned().collect();
+        sends.spawn(async move {
+            let mut reached = false;
+            for client in to {
+                reached |= client.send_packet(&packet).await.is_ok();
+            }
+            if reached {
+                tracing::info!(title = %say.title, "Told a phone about this computer");
+            }
+            (!reached).then_some(say)
+        });
     }
 }
 
@@ -287,7 +296,7 @@ mod tests {
         watch.battery(Some((10, false)));
         let said = watch.say(&["a".to_string()], "desk").remove(0);
         assert_eq!(said.text, "10 % left, and it is not charging.");
-        watch.unsaid(&said, "desk");
+        watch.unsaid(&said);
         assert_eq!(titles(&mut watch, &["a"]).len(), 1);
     }
 
@@ -312,6 +321,32 @@ mod tests {
         watch.disks(&[disk("C:", 50 * GB, 500 * GB)]);
         watch.disks(&[disk("C:", 4 * GB, 500 * GB)]);
         assert_eq!(titles(&mut watch, &["a"]).len(), 1);
+    }
+
+    #[test]
+    fn a_disk_that_was_taken_out_is_told_of_anew() {
+        const GB: u64 = 1_000_000_000;
+        let mut watch = Watch::default();
+        let c = || disk("C:", 100 * GB, 500 * GB);
+        watch.disks(&[c(), disk("E:", 4 * GB, 500 * GB)]);
+        assert_eq!(titles(&mut watch, &["a"]).len(), 1);
+        // A little room, which is not over yet; then gone, and back.
+        watch.disks(&[c(), disk("E:", 5 * GB + 1, 500 * GB)]);
+        watch.disks(&[c()]);
+        watch.disks(&[c(), disk("E:", 4 * GB, 500 * GB)]);
+        assert_eq!(titles(&mut watch, &["a"]).len(), 1);
+    }
+
+    #[test]
+    fn a_disk_that_turned_read_only_is_told_to_nobody_more() {
+        const GB: u64 = 1_000_000_000;
+        let mut watch = Watch::default();
+        let mut full = disk("/data", 4 * GB, 500 * GB);
+        watch.disks(std::slice::from_ref(&full));
+        assert_eq!(titles(&mut watch, &["a"]).len(), 1);
+        full.read_only = true;
+        watch.disks(&[full]);
+        assert!(titles(&mut watch, &["a", "b"]).is_empty());
     }
 
     #[test]

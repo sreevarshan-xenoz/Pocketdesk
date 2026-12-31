@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1696 open items.
+1705 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
-| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 21 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 323 |
+| Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 22 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 331 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -497,6 +497,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **326. Type a scanned code**
 
 - Windows locked: nothing is typed, and the phone says why. (where: power)
+
+**328. The computer's open windows on the phone**
+
+- The computer locked: nothing happens to a window, and the phone says why. (where: power)
 
 ## Needs the owner's OK on this box: input reaching Windows, or its display settings
 
@@ -1113,9 +1117,20 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - A Windows or Linux laptop unplugged under 15 %, the phone's screen off and no session open: the phone says "Battery low on <computer>" within about two minutes, once. (where: owner)
 - It goes on down to 5 %: "Battery nearly empty". Plugged in and out again: nothing more until it was above 20 %. (where: owner)
-- A disk filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
+- A disk of 50 GB or more filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
 - A phone that was away when it happened says so soon after it connects, if it is still so. (where: owner)
 - "Tell my phones about this computer" off in the computer app's Settings, or "Alerts from the computer" off on the phone: nothing comes. (where: owner)
+
+**328. The computer's open windows on the phone**
+
+- On the Windows PC the list is that of Alt+Tab, minimized windows too, with no strange entries. (where: owner)
+- A tap brings a window up, also one that is minimized, and also while another program is in front and being typed in. (where: owner)
+- Minimize and close work on Windows; a Notepad with unsaved text asks whether to save, and the phone says it is still open. (where: owner)
+- A window with its own dialog open: closing it from the phone brings the dialog up and nothing is lost. (where: owner)
+- A program run as administrator: the phone says that Windows does not let it be closed. (where: owner)
+- On the Linux computer with Hyprland, windows are listed the last used first; a tap goes to one on another workspace, and close closes it. (where: owner)
+- In a session, the sheet closes once the window came up. (where: owner)
+- "Open windows on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 
 ## A phone with a SIM
 

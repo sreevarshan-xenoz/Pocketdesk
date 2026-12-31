@@ -161,23 +161,28 @@ fn is_cloaked(hwnd: HWND) -> bool {
         && cloaked != 0
 }
 
-/// Describe one window, or `None` when it is not one the user would pick.
-fn describe(hwnd: HWND, monitors: &[(HMONITOR, HyprMonitor)]) -> Option<HyprWindow> {
+/// The title of a window the user would pick, minimized ones left out with
+/// `shown_only`.
+fn pickable_title(hwnd: HWND, shown_only: bool) -> Option<String> {
     let visible = unsafe { IsWindowVisible(hwnd) }.as_bool();
-    let minimized = unsafe { IsIconic(hwnd) }.as_bool();
+    let minimized = shown_only && unsafe { IsIconic(hwnd) }.as_bool();
     let owned = unsafe { GetWindow(hwnd, GW_OWNER) }.is_ok_and(|o| !o.is_invalid());
     let tool = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32 & WS_EX_TOOLWINDOW.0 != 0;
     let title = title_of(hwnd);
-    if !is_pickable(
+    is_pickable(
         visible,
         minimized,
         owned,
         tool,
         is_cloaked(hwnd),
         !title.is_empty(),
-    ) {
-        return None;
-    }
+    )
+    .then_some(title)
+}
+
+/// Describe one window, or `None` when it is not one the user would pick.
+fn describe(hwnd: HWND, monitors: &[(HMONITOR, HyprMonitor)]) -> Option<HyprWindow> {
+    let title = pickable_title(hwnd, true)?;
     let frame = frame_of(hwnd)?;
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
@@ -228,8 +233,8 @@ pub(crate) fn monitor_handles() -> Vec<(HMONITOR, HyprMonitor)> {
         .collect()
 }
 
-/// The pickable windows, top of the Z-order first, plus the focused one.
-pub fn visible_windows() -> (Vec<HyprWindow>, Option<HyprWindow>, Vec<HyprMonitor>) {
+/// Every top-level window, top of the Z-order first.
+fn top_level() -> Vec<HWND> {
     unsafe extern "system" fn collect(hwnd: HWND, data: LPARAM) -> BOOL {
         // SAFETY: `data` is the Vec passed below, alive for the whole call.
         let list = unsafe { &mut *(data.0 as *mut Vec<HWND>) };
@@ -240,8 +245,13 @@ pub fn visible_windows() -> (Vec<HyprWindow>, Option<HyprWindow>, Vec<HyprMonito
     unsafe {
         let _ = EnumWindows(Some(collect), LPARAM(&mut handles as *mut _ as isize));
     }
+    handles
+}
+
+/// The pickable windows, top of the Z-order first, plus the focused one.
+pub fn visible_windows() -> (Vec<HyprWindow>, Option<HyprWindow>, Vec<HyprMonitor>) {
     let monitors = monitor_handles();
-    let windows: Vec<HyprWindow> = handles
+    let windows: Vec<HyprWindow> = top_level()
         .into_iter()
         .filter_map(|hwnd| describe(hwnd, &monitors))
         .collect();
@@ -252,6 +262,34 @@ pub fn visible_windows() -> (Vec<HyprWindow>, Option<HyprWindow>, Vec<HyprMonito
         active,
         monitors.into_iter().map(|(_, m)| m).collect(),
     )
+}
+
+/// A window as [`open_windows`] lists it.
+pub struct OpenWindow {
+    pub handle: HWND,
+    pub title: String,
+    pub program: String,
+    pub minimized: bool,
+}
+
+/// The windows Alt+Tab shows, minimized ones too, top of the Z-order first.
+pub fn open_windows() -> Vec<OpenWindow> {
+    top_level()
+        .into_iter()
+        .filter_map(|handle| {
+            let title = pickable_title(handle, false)?;
+            let mut pid = 0u32;
+            // SAFETY: a window handle and an out value on this stack.
+            unsafe { GetWindowThreadProcessId(handle, Some(&mut pid)) };
+            Some(OpenWindow {
+                handle,
+                title,
+                program: program_of(pid),
+                // SAFETY: a window handle; one gone meanwhile is not.
+                minimized: unsafe { IsIconic(handle) }.as_bool(),
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
