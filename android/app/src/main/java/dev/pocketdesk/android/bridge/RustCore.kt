@@ -184,7 +184,17 @@ object RustCore {
         drive: String,
         lastModified: Long,
         keep: Boolean,
+        was: String,
     ): String
+    private external fun nativeFetchKept(
+        address: String,
+        port: Int,
+        fields: String,
+        fd: Int,
+        source: String,
+        location: String,
+    ): String
+    private external fun nativeKeepsBothWays(address: String): Boolean
     private external fun nativeTransferProgress(): LongArray?
     private external fun nativeCancelTransfer()
     private external fun nativeFetchFile(
@@ -1122,6 +1132,7 @@ object RustCore {
                 drive.orEmpty(),
                 lastModified,
                 part?.keep == true,
+                part?.was ?: "any",
             ),
         ).map { }
 
@@ -1129,9 +1140,27 @@ object RustCore {
      * Where a file sits in a folder the phone sends (T6b). With [keep] it is
      * one file of a folder this phone keeps on the computer: [folderId] is
      * that folder's id for good, [folder] its name, and the file replaces
-     * its older copy there.
+     * its older copy there. In a folder kept the same on both sides [was]
+     * is the SHA-256 of what it may replace, empty for nothing.
      */
-    data class FolderPart(val folderId: String, val folder: String, val path: List<String>, val keep: Boolean = false)
+    data class FolderPart(
+        val folderId: String,
+        val folder: String,
+        val path: List<String>,
+        val keep: Boolean = false,
+        val was: String? = null,
+    )
+
+    /**
+     * Ask the computer about a folder kept the same on both sides ([fields],
+     * a `keep_fetch`'s), its answer into [fd], which this takes over; with
+     * [source] it continues the part kept at [location].
+     */
+    fun fetchKept(address: String, port: Int, fields: org.json.JSONObject, fd: Int, source: String = "", location: String = ""): Result<Long> =
+        envelope(nativeFetchKept(address, port, fields.toString(), fd, source, location)).mapCatching { it.toLong() }
+
+    /** Whether the computer at [address] can keep a folder the same on both sides, as it last said. */
+    fun keepsBothWays(address: String): Boolean = runCatching { nativeKeepsBothWays(address) }.getOrDefault(false)
 
     /** The running file transfer as (bytes sent, total). */
     /** Stop the file transfer running now, if any (C1): its call fails with "cancelled on the phone". */

@@ -1635,7 +1635,7 @@
     <string name="there_refused_failed">El equipo no pudo hacerlo. Inténtalo de nuevo.</string>
     <!-- Folders kept on my computer -->
     <string name="kept_title">Carpetas guardadas en mi equipo</string>
-    <string name="kept_summary">Las carpetas que elijas aquí se copian solas a tu equipo, en un solo sentido. Solo se envía lo nuevo o lo que cambió, y no se lee nada más del teléfono.</string>
+    <string name="kept_summary">Las carpetas que elijas aquí se copian solas a tu equipo: en un solo sentido, o en ambos en la carpeta que quieras. Solo se envía lo nuevo o lo que cambió, y no se lee nada más del teléfono.</string>
     <string name="kept_empty">Aún no se guarda ninguna carpeta. Añade una: Android te pide elegirla y la app solo recibe esa carpeta.</string>
     <string name="kept_add">Añadir una carpeta</string>
     <string name="kept_not_kept">Android no conserva el acceso a esa carpeta</string>
@@ -1681,7 +1681,7 @@
     <string name="kept_computer_own">El equipo de este teléfono (%1$s)</string>
     <string name="kept_computer_summary">Toca para cambiar entre tus equipos. Otro equipo empieza de cero.</string>
     <string name="kept_mirror">Reflejar borrados</string>
-    <string name="kept_mirror_summary">Desactivado: un archivo que borras aquí se queda en el equipo. Activado: también se borra allí, solo si ese equipo lo permite en sus ajustes y solo archivos que este teléfono guardó.</string>
+    <string name="kept_mirror_summary">Desactivado: un archivo que borras aquí se queda en el equipo. Activado: también se borra allí, solo si ese equipo lo permite en sus ajustes y solo archivos que este teléfono guardó. En una carpeta en ambos sentidos, un archivo borrado en el equipo también se quita de aquí.</string>
     <string name="kept_run_now">Ejecutar ahora</string>
     <string name="kept_run_now_summary">Copiar lo nuevo, diga lo que diga el horario</string>
     <string name="kept_no_computer">No hay un equipo emparejado para guardar carpetas</string>
@@ -1692,6 +1692,31 @@
     <string name="kept_refused">El equipo no guarda carpetas de este teléfono: revisa sus ajustes</string>
     <string name="kept_held_many">Borrados retenidos: casi todos los archivos han desaparecido a la vez, parece una tarjeta ausente</string>
     <string name="kept_held_part">Borrados retenidos: no se pudo leer parte de la carpeta</string>
+    <string name="kept_both">En ambos sentidos</string>
+    <string name="kept_both_named">Mantener %1$s igual en ambos sentidos</string>
+    <string name="kept_both_summary">Lo que cambies en esta carpeta en el equipo también llega aquí. Un archivo cambiado en los dos lados se guarda dos veces. Lo reemplazado o borrado queda hasta 30 días en la carpeta oculta .pocketdesk-removed.</string>
+    <string name="kept_both_pick">Elige %1$s otra vez: Android pregunta antes de que la app pueda cambiarla</string>
+    <string name="kept_both_other">Esa es otra carpeta. Elige %1$s</string>
+    <string name="kept_both_storage">Solo las carpetas del almacenamiento del teléfono o de su tarjeta pueden ir en ambos sentidos</string>
+    <string name="kept_both_status">Última vez %1$s: %2$d enviados, %3$d recibidos, %4$d fallidos</string>
+    <string name="kept_both_no_write">Android ya no deja que la app cambie la carpeta: desactiva y activa «En ambos sentidos»</string>
+    <string name="kept_both_old">Este equipo aún no puede mantener carpetas en ambos sentidos: actualiza Pocketdesk en él</string>
+    <string name="kept_both_refused">En el equipo está desactivado «En ambos sentidos» para este teléfono: revisa sus ajustes</string>
+    <string name="kept_both_not_there">La carpeta ya no está en el equipo. No se cambió nada. Para enviarla de nuevo, desactiva y activa «En ambos sentidos»</string>
+    <string name="kept_both_names">Algunos nombres se dejaron como están: solo cambian en las mayúsculas, o los dos lados no pueden tenerlos</string>
+    <string name="kept_both_tag">teléfono %1$s</string>
+    <plurals name="kept_both_twice">
+        <item quantity="one">%1$d archivo cambió en los dos lados y se guarda dos veces</item>
+        <item quantity="many">%1$d archivos cambiaron en los dos lados y se guardan dos veces</item>
+        <item quantity="other">%1$d archivos cambiaron en los dos lados y se guardan dos veces</item>
+    </plurals>
+    <plurals name="kept_both_waiting">
+        <item quantity="one">%1$d archivo estaba en uso y espera a la próxima vez</item>
+        <item quantity="many">%1$d archivos estaban en uso y esperan a la próxima vez</item>
+        <item quantity="other">%1$d archivos estaban en uso y esperan a la próxima vez</item>
+    </plurals>
+    <string name="transfer_receiving_folder">Recibiendo la carpeta %1$s</string>
+    <string name="transfer_sending_kept">Enviando la carpeta %1$s</string>
     <!-- A session on a TV, driven with its remote. -->
     <string name="tv_arrows_do">Qué hacen las flechas</string>
     <string name="tv_mode_pointer">Puntero</string>

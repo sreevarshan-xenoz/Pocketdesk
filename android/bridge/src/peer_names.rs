@@ -36,6 +36,12 @@ fn kepts() -> &'static Mutex<HashMap<String, bool>> {
     KEPTS.get_or_init(Default::default)
 }
 
+/// Whether each computer keeps a folder the same on both sides, by address.
+fn boths() -> &'static Mutex<HashMap<String, bool>> {
+    static KEPTS: OnceLock<Mutex<HashMap<String, bool>>> = OnceLock::new();
+    KEPTS.get_or_init(Default::default)
+}
+
 /// Keep what the computer at `address` said (its name already cleaned by
 /// the core's handshake); no name keeps the last one heard, and no identity
 /// keeps the last word on answering.
@@ -51,6 +57,12 @@ pub(crate) fn note(address: &str, claims: PeerClaims) {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .insert(address.to_string(), takes);
+    }
+    if let Some(both) = claims.keeps_both_ways() {
+        boths()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(address.to_string(), both);
     }
     if let Some(answers) = claims.acks_notifications() {
         acks()
@@ -97,6 +109,10 @@ pub(crate) fn forget(address: &str) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(address);
+    boths()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(address);
     versions()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -130,6 +146,17 @@ pub fn takes_live(address: &str) -> bool {
 /// one would take their files as folder sends and pile copies in Downloads.
 pub fn takes_kept(address: &str) -> bool {
     kepts()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(address)
+        .copied()
+        .unwrap_or(false)
+}
+
+/// Whether the computer at `address` said, when last heard, that it can keep
+/// a folder the same on both sides.
+pub fn keeps_both_ways(address: &str) -> bool {
+    boths()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(address)

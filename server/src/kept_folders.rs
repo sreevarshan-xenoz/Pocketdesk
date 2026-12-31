@@ -28,13 +28,16 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::SyncSender;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use pocketdesk_core::local::config::Config;
 use pocketdesk_core::local::kept_folders::{self as registry, KeptFolder};
 use pocketdesk_core::local::pin::now_unix;
 use pocketdesk_core::protocol::kept::{self, KeptFile, Run};
+
+use crate::kept_both;
 
 /// The registry is read, changed and replaced under this lock.
 static LOCK: Mutex<()> = Mutex::new(());
@@ -46,6 +49,9 @@ const MAX_WALK: usize = 2_000_000;
 /// The most entries of one folder looked at for a name that differs only by
 /// case, so a folder of millions cannot stall a file.
 const MAX_SCAN: usize = 50_000;
+
+/// The most files that wait to be read ahead of the next run.
+const AHEAD: usize = 10_000;
 
 /// The most files a phone's run may delete in all.
 const MAX_DELETE_PER_RUN: u64 = 1000;
@@ -91,8 +97,62 @@ pub(crate) struct Accepted {
     pub label: String,
     /// Whether a file of this name was there already, and its size.
     pub replaces: Option<u64>,
+    /// For a folder that is or was kept the same on both: what the file may
+    /// replace, which is put aside.
+    pub guard: Option<Guard>,
     /// The bytes held against the cap while the file arrives.
     pub _reserved: Arc<Reservation>,
+}
+
+/// A file of a folder kept the same on both sides: it goes in only where
+/// nothing is, or where the file is still what the phone last knew. Once the
+/// folder goes one way again it replaces any, but that is still put aside.
+#[derive(Debug, Clone)]
+pub(crate) struct Guard {
+    pub id: kept_both::Id,
+    pub path: Vec<String>,
+    /// What it must hold; `None` for anything.
+    pub was: Option<String>,
+}
+
+impl Guard {
+    /// Move the file `from` into its place `to` on the same disk, and what
+    /// it replaces aside; an error leaves everything as it is. Disk work,
+    /// and a read of the file.
+    pub(crate) fn put(&self, from: &Path, to: &Path) -> Result<(), String> {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        kept_both::put(&self.id, &self.path, self.was.as_deref(), from, to)
+    }
+}
+
+/// The folder `folder_id` of `device`, kept the same on both, for its phone
+/// to ask about: `None` when none is here yet.
+pub(crate) fn both_of(
+    device: &str,
+    folder_id: &str,
+    config: &Config,
+) -> Result<Option<kept_both::Id>, String> {
+    if let Some(why) = not_allowed(device, config) {
+        return Err(why.to_string());
+    }
+    if !config.kept_folders_both_ways {
+        return Err(kept::BOTH_OFF.to_string());
+    }
+    let state = crate::state::state_dir().map_err(|e| e.to_string())?;
+    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let list = registry::read_checked(&state).map_err(|e| e.0)?;
+    Ok(list
+        .iter()
+        .find(|f| f.device_id == device && f.folder_id == folder_id)
+        .map(id_of))
+}
+
+fn id_of(folder: &KeptFolder) -> kept_both::Id {
+    kept_both::Id {
+        device: folder.device_id.clone(),
+        folder: folder.folder_id.clone(),
+        top: PathBuf::from(&folder.path),
+    }
 }
 
 /// Whether `device` is one of the owner's own phones.
@@ -140,6 +200,15 @@ pub(crate) fn accept(
     if let Some(why) = not_allowed(device, config) {
         return Err(why.to_string());
     }
+    if file.was.is_some() {
+        if !config.kept_folders_both_ways {
+            return Err(kept::BOTH_OFF.to_string());
+        }
+        // Hidden names are in no listing, so none could be told from gone.
+        if file.path.iter().any(|name| name.starts_with('.')) {
+            return Err("a hidden name is no file of the folder".to_string());
+        }
+    }
     let root = root(config)?;
     let state = crate::state::state_dir().map_err(|e| e.to_string())?;
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -183,13 +252,24 @@ pub(crate) fn accept(
     }
     // Under the root this folder was made under, which a later change of
     // the setting does not move.
-    let made_under = top
-        .parent()
-        .and_then(Path::parent)
-        .map_or_else(|| root.clone(), Path::to_path_buf);
+    let made_under = made_under(&top).map_or_else(|| root.clone(), Path::to_path_buf);
     let placed = place(&top, &made_under, &file.path);
+    list[at].was_both |= file.was.is_some();
+    let guard = list[at].was_both.then(|| Guard {
+        id: id_of(&list[at]),
+        path: file.path.clone(),
+        was: file.was.clone(),
+    });
     match placed {
         Ok((dir, name, replaces)) => {
+            // Before its bytes are sent for nothing; asked again when it is
+            // put in its place. An ordinary answer, not a problem to show.
+            if let Some(g) = &guard
+                && let Some(was) = &g.was
+            {
+                let _ = registry::write(&state, &list);
+                kept_both::may_replace(&g.id, &g.path, was)?;
+            }
             let _ = registry::write(&state, &list);
             // Held under the same lock as the check, so two files cannot
             // both pass it.
@@ -201,6 +281,7 @@ pub(crate) fn accept(
                 folder_id: file.folder_id.clone(),
                 label: file.label.clone(),
                 replaces,
+                guard,
                 _reserved: Arc::new(Reservation(size)),
             })
         }
@@ -257,6 +338,8 @@ fn new_entry(list: &[KeptFolder], root: &Path, device: &str, file: &KeptFile) ->
         deleted: 0,
         deletes_skipped: 0,
         mirror: false,
+        both: false,
+        was_both: false,
         errors: Vec::new(),
     }
 }
@@ -274,7 +357,7 @@ fn exists_like(parent: &Path, name: &str) -> bool {
 
 /// Whether `meta` is a link: a symbolic link, or on Windows a junction or any
 /// other reparse point, none of which a kept folder may have in its way.
-fn is_link(meta: &std::fs::Metadata) -> bool {
+pub(crate) fn is_link(meta: &std::fs::Metadata) -> bool {
     meta.file_type().is_symlink() || is_reparse_point(meta)
 }
 
@@ -294,7 +377,7 @@ fn is_reparse_point(_: &std::fs::Metadata) -> bool {
 /// the folders `within` names, looking at each before anything is made, so
 /// no folder is made through one. Below the first name that is not there,
 /// nothing exists to be a link.
-fn no_links(top: &Path, within: &[String]) -> Result<(), String> {
+pub(crate) fn no_links(top: &Path, within: &[String]) -> Result<(), String> {
     if std::fs::symlink_metadata(top).is_ok_and(|m| is_link(&m)) {
         return Err("a link is where the kept folder is".to_string());
     }
@@ -340,7 +423,7 @@ fn no_case_clash(parent: &Path, name: &str) -> Result<(), String> {
 
 /// Whether `name` is in `dir` exactly as spelled and no other name there
 /// differs from it only by case, so a delete by it can reach no other file.
-fn only_this_spelling(dir: &Path, name: &str) -> bool {
+pub(crate) fn only_this_spelling(dir: &Path, name: &str) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
@@ -364,9 +447,29 @@ fn existing_len(top: &Path, path: &[String]) -> Option<u64> {
 }
 
 /// `top` with `path`'s names after it.
-fn join(top: &Path, path: &[String]) -> PathBuf {
+pub(crate) fn join(top: &Path, path: &[String]) -> PathBuf {
     path.iter()
         .fold(top.to_path_buf(), |dir, part| dir.join(part))
+}
+
+/// The root the kept folder `top` was made under: `<root>/<phone>/<folder>`.
+fn made_under(top: &Path) -> Option<&Path> {
+    top.parent().and_then(Path::parent)
+}
+
+/// Where the kept folder `top` really is; refused when a link on the way
+/// takes it out of the root it was made under.
+pub(crate) fn real_top(top: &Path) -> Result<PathBuf, String> {
+    real_under(top, made_under(top).ok_or("no root for the kept folder")?)
+}
+
+fn real_under(top: &Path, root: &Path) -> Result<PathBuf, String> {
+    let real_top = std::fs::canonicalize(top).map_err(|e| e.to_string())?;
+    let real_root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
+    if !real_top.starts_with(&real_root) {
+        return Err("the kept folder leads out of the kept-folders root".to_string());
+    }
+    Ok(real_top)
 }
 
 /// Make the folder `path` (names under `top`, the file's own name last)
@@ -392,15 +495,10 @@ fn place(
     no_case_clash(&at, name)?;
     let dir = join(top, within);
     std::fs::create_dir_all(&dir).map_err(|e| format!("could not make {}: {e}", dir.display()))?;
-    let real_top = std::fs::canonicalize(top).map_err(|e| e.to_string())?;
+    let real_top = real_under(top, root)?;
     let real_dir = std::fs::canonicalize(&dir).map_err(|e| e.to_string())?;
     if !real_dir.starts_with(&real_top) {
         return Err("the file's folder leads out of the kept folder".to_string());
-    }
-    // The kept folder itself is under the root, even through a link.
-    let real_root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
-    if !real_top.starts_with(&real_root) {
-        return Err("the kept folder leads out of the kept-folders root".to_string());
     }
     let replaces = match std::fs::symlink_metadata(dir.join(name)) {
         Ok(meta) if meta.is_file() => Some(meta.len()),
@@ -415,6 +513,11 @@ fn place(
 
 /// The file `accepted` described is in place: count it, and date the folder.
 pub(crate) fn placed(device: &str, accepted: &Accepted, size: u64) {
+    count_placed(device, accepted, size);
+    read_ahead(accepted);
+}
+
+fn count_placed(device: &str, accepted: &Accepted, size: u64) {
     let Ok(state) = crate::state::state_dir() else {
         return;
     };
@@ -435,6 +538,32 @@ pub(crate) fn placed(device: &str, accepted: &Accepted, size: u64) {
         }
         folder.last_unix = now_unix();
         let _ = registry::write(&state, &list);
+    }
+}
+
+/// The file `accepted` described is in place in a folder kept the same on
+/// both: read what it holds while it is at hand, so the next run finds it
+/// known. One thread reads them all, one after the other; past [`AHEAD`]
+/// waiting, or without that thread, the next run reads it instead.
+fn read_ahead(accepted: &Accepted) {
+    static QUEUE: LazyLock<SyncSender<(Instant, Guard)>> = LazyLock::new(|| {
+        let (queue, files) = std::sync::mpsc::sync_channel::<(Instant, Guard)>(AHEAD);
+        let reader = std::thread::Builder::new()
+            .name("kept-read-ahead".to_string())
+            .spawn(move || {
+                for (placed, guard) in files {
+                    // Long enough for its times to tell the next change.
+                    std::thread::sleep(Duration::from_secs(4).saturating_sub(placed.elapsed()));
+                    kept_both::read_quietly(&guard.id, &guard.path);
+                }
+            });
+        if let Err(e) = reader {
+            tracing::warn!("Kept files are not read ahead: {e}");
+        }
+        queue
+    });
+    if let Some(guard) = accepted.guard.clone().filter(|g| g.was.is_some()) {
+        let _ = QUEUE.try_send((Instant::now(), guard));
     }
 }
 
@@ -484,6 +613,9 @@ pub(crate) fn run(device: &str, body: &serde_json::Value, config: &Config) -> Re
         }
         return Err("no such kept folder here".to_string());
     };
+    if run.both && !config.kept_folders_both_ways {
+        return Err(kept::BOTH_OFF.to_string());
+    }
     apply_run(folder, &run, config.kept_folders_allow_delete);
     registry::write(&state, &list).map_err(|e| e.to_string())
 }
@@ -492,6 +624,12 @@ pub(crate) fn run(device: &str, body: &serde_json::Value, config: &Config) -> Re
 fn apply_run(folder: &mut KeptFolder, run: &Run, computer_allows: bool) {
     let now = now_unix();
     folder.mirror = run.mirror;
+    folder.both = run.both;
+    folder.was_both |= run.both;
+    // Where nothing goes but aside; what the phone last knew is said only
+    // while it is kept the same on both.
+    let aside = folder.was_both.then(|| id_of(folder));
+    let known = |was: &String| run.both.then(|| was.clone());
     let key = (folder.device_id.clone(), folder.folder_id.clone());
     // A run's start (no deletions, no end) begins its count anew.
     if run.gone.is_empty() && run.empty.is_empty() && run.end.is_none() {
@@ -513,8 +651,21 @@ fn apply_run(folder: &mut KeptFolder, run: &Run, computer_allows: bool) {
         } else {
             let top = PathBuf::from(&folder.path);
             let mut made = 0u64;
-            for path in &run.gone {
-                if delete_one(&top, path) {
+            for (path, was) in run.gone.iter().zip(&run.gone_was) {
+                let gone = match &aside {
+                    Some(id) => {
+                        let went = matches!(
+                            kept_both::make_room(id, path, known(was).as_deref()),
+                            Ok(Some(_))
+                        );
+                        if went {
+                            clear_empty(&top, path);
+                        }
+                        went
+                    }
+                    None => delete_one(&top, path),
+                };
+                if gone {
                     made += 1;
                 }
             }
@@ -524,8 +675,13 @@ fn apply_run(folder: &mut KeptFolder, run: &Run, computer_allows: bool) {
     }
     if !run.empty.is_empty() {
         let top = PathBuf::from(&folder.path);
-        for path in &run.empty {
-            if let Some(size_before) = make_empty(&top, path) {
+        for (path, was) in run.empty.iter().zip(&run.empty_was) {
+            if aside.is_some() && path.iter().any(|name| name.starts_with('.')) {
+                continue;
+            }
+            let was = known(was);
+            let over = aside.as_ref().map(|id| (id, was.as_deref()));
+            if let Some(size_before) = make_empty(&top, path, over) {
                 if size_before.is_none() {
                     folder.files = folder.files.saturating_add(1);
                 }
@@ -535,6 +691,10 @@ fn apply_run(folder: &mut KeptFolder, run: &Run, computer_allows: bool) {
     }
     if let Some(end) = run.end {
         forget_run_deleted(&key);
+        if let Some(id) = &aside {
+            kept_both::save(id);
+            kept_both::clear_old(&id.top, std::time::SystemTime::now());
+        }
         let (files, bytes) = count(Path::new(&folder.path));
         folder.files = files;
         folder.bytes = bytes;
@@ -598,11 +758,27 @@ fn deletions_refusal(already: u64, now: usize, kept: u64) -> Option<String> {
 /// Make the file at `path` under `top` empty (a phone's file of no bytes,
 /// which a share cannot carry), made if it was not there; the size it had,
 /// `Some(None)` when it was new, and `None` when it was refused (a link, a
-/// folder, a name that differs only by case, a place that leads out).
-fn make_empty(top: &Path, path: &[String]) -> Option<Option<u64>> {
-    let made_under = top.parent().and_then(Path::parent)?;
-    let (dir, name, replaces) = place(top, made_under, path).ok()?;
-    std::fs::File::create(dir.join(name)).ok()?;
+/// folder, a name that differs only by case, a place that leads out, a file
+/// that could not be made). With `over`, what is there goes aside if it is
+/// what the phone last knew, and stays when anything fails.
+fn make_empty(
+    top: &Path,
+    path: &[String],
+    over: Option<(&kept_both::Id, Option<&str>)>,
+) -> Option<Option<u64>> {
+    let (dir, name, replaces) = place(top, made_under(top)?, path).ok()?;
+    let to = dir.join(name);
+    let Some((id, was)) = over else {
+        std::fs::File::create(to).ok()?;
+        return Some(replaces);
+    };
+    // Made before anything makes way for it, under a name no list shows.
+    let from = dir.join(format!(".pocketdesk-{}", uuid::Uuid::new_v4().simple()));
+    std::fs::File::create_new(&from).ok()?;
+    if kept_both::put(id, path, was, &from, &to).is_err() {
+        let _ = std::fs::remove_file(&from);
+        return None;
+    }
     Some(replaces)
 }
 
@@ -635,8 +811,14 @@ fn delete_one(top: &Path, path: &[String]) -> bool {
     if std::fs::remove_file(&target).is_err() {
         return false;
     }
-    let mut parent = real_dir;
-    while parent != real_top && parent.starts_with(&real_top) {
+    climb(real_dir, &real_top);
+    true
+}
+
+/// Remove `parent` if it is empty, then the folders above it that this
+/// leaves empty, up to (not including) `real_top`.
+fn climb(mut parent: PathBuf, real_top: &Path) {
+    while parent != real_top && parent.starts_with(real_top) {
         // Fails while the folder holds anything, which ends the climb.
         if std::fs::remove_dir(&parent).is_err() {
             break;
@@ -645,11 +827,24 @@ fn delete_one(top: &Path, path: &[String]) -> bool {
             break;
         }
     }
-    true
 }
 
-/// Files and bytes under `dir`, never following a link, bounded.
-fn count(dir: &Path) -> (u64, u64) {
+/// The folders the file at `path` left empty, removed.
+fn clear_empty(top: &Path, path: &[String]) {
+    let Some((_, within)) = path.split_last() else {
+        return;
+    };
+    if let (Ok(real_top), Ok(real_dir)) = (
+        std::fs::canonicalize(top),
+        std::fs::canonicalize(join(top, within)),
+    ) {
+        climb(real_dir, &real_top);
+    }
+}
+
+/// Files and bytes under `dir`, but not what a folder kept the same on both
+/// put aside ([`kept::REMOVED_DIR`]), never following a link, bounded.
+pub(crate) fn count(dir: &Path) -> (u64, u64) {
     let (mut files, mut bytes, mut seen) = (0u64, 0u64, 0usize);
     let mut pending = vec![dir.to_path_buf()];
     while let Some(next) = pending.pop() {
@@ -665,6 +860,9 @@ fn count(dir: &Path) -> (u64, u64) {
                 continue;
             };
             if kind.is_dir() {
+                if next == dir && entry.file_name() == kept::REMOVED_DIR {
+                    continue;
+                }
                 pending.push(entry.path());
             } else if kind.is_file() {
                 files += 1;
@@ -708,6 +906,8 @@ mod tests {
             deleted: 0,
             deletes_skipped: 0,
             mirror: false,
+            both: false,
+            was_both: false,
             errors: Vec::new(),
         }
     }
@@ -719,6 +919,9 @@ mod tests {
             mirror,
             gone: gone.iter().map(|p| path(p)).collect(),
             empty: Vec::new(),
+            both: false,
+            gone_was: vec![String::new(); gone.len()],
+            empty_was: Vec::new(),
             end,
         }
     }
@@ -783,6 +986,7 @@ mod tests {
             folder_id: id.to_string(),
             label: label.to_string(),
             path: path(&["x"]),
+            was: None,
         };
         let first = new_entry(&[], root, "phone-a", &file(&"1".repeat(32), "Notes"));
         assert_eq!(first.folder_dir, "Notes");
@@ -923,6 +1127,43 @@ mod tests {
     }
 
     #[test]
+    fn a_file_emptied_on_the_phone_counts_once_and_its_old_copy_is_aside() {
+        let _state = crate::state::use_test_dirs();
+        let root = temp_dir("emptied");
+        let top = root.join("Notes");
+        std::fs::create_dir_all(&top).unwrap();
+        std::fs::write(top.join("a.txt"), b"12345").unwrap();
+        let mut folder = entry(&top);
+        (folder.files, folder.bytes) = (1, 5);
+        let empty = |was: &str| Run {
+            empty: vec![path(&["a.txt"])],
+            empty_was: vec![was.to_string()],
+            both: true,
+            ..a_run(false, &[], None)
+        };
+        let names = || {
+            let mut names: Vec<_> = std::fs::read_dir(&top)
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        // Changed here since: it stays, and nothing is left beside it.
+        apply_run(&mut folder, &empty(kept::EMPTY_SHA), false);
+        assert_eq!(std::fs::read(top.join("a.txt")).unwrap(), b"12345");
+        assert_eq!(names(), ["a.txt"]);
+        assert_eq!((folder.files, folder.bytes), (1, 5));
+        let was = "5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5";
+        apply_run(&mut folder, &empty(was), false);
+        assert_eq!(std::fs::read(top.join("a.txt")).unwrap(), b"");
+        assert_eq!(names(), [kept::REMOVED_DIR, "a.txt"]);
+        assert_eq!((folder.files, folder.bytes), (1, 0));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_count_walks_files_and_bytes_without_following_links() {
         let root = temp_dir("count");
         std::fs::create_dir_all(root.join("a").join("b")).unwrap();
@@ -954,6 +1195,7 @@ mod tests {
             folder_id: folder.to_string(),
             label: "Notes".to_string(),
             path: path(parts),
+            was: None,
         }
     }
 
@@ -1257,6 +1499,7 @@ mod tests {
         folder.bytes = 5;
         let told = Run {
             empty: vec![path(&["e.txt"]), path(&["sub", "n.txt"])],
+            empty_was: vec![String::new(); 2],
             ..a_run(false, &[], None)
         };
         apply_run(&mut folder, &told, false);
@@ -1280,12 +1523,126 @@ mod tests {
             std::os::unix::fs::symlink(outside.join("secret"), top.join("link")).unwrap();
             let told = Run {
                 empty: vec![path(&["link"])],
+                empty_was: vec![String::new()],
                 ..a_run(false, &[], None)
             };
             apply_run(&mut folder, &told, false);
             assert_eq!(std::fs::read(outside.join("secret")).unwrap(), b"keep me");
             let _ = std::fs::remove_dir_all(&outside);
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder kept the same on both: a file changed here is not replaced,
+    /// removed or emptied by a phone that did not know, and what is, is put
+    /// aside.
+    #[test]
+    fn both_ways_nothing_here_goes_unless_the_phone_knew_it() {
+        use sha2::{Digest, Sha256};
+        let sha = |text: &str| format!("{:x}", Sha256::digest(text.as_bytes()));
+        let _state = crate::state::use_test_dirs();
+        let root = temp_dir("both-ways");
+        let mut config = setup("both-phone", &root);
+        config.kept_folders_allow_delete = true;
+        let id = "ab".repeat(16);
+        let share = |parts: &[&str], was: &str| KeptFile {
+            was: Some(was.to_string()),
+            ..file(&id, parts)
+        };
+        let first = accept("both-phone", &share(&["a.txt"], ""), 3, &config).unwrap();
+        let top = first.top.clone();
+        std::fs::write(top.join("a.txt"), "one").unwrap();
+        std::fs::write(top.join("b.txt"), "two").unwrap();
+
+        // Changed here since: refused before a byte comes, and again at the
+        // moment it would go in.
+        let refused = accept("both-phone", &share(&["a.txt"], &sha("old")), 3, &config);
+        assert_eq!(refused.unwrap_err(), kept::CHANGED);
+        let knew = accept("both-phone", &share(&["a.txt"], &sha("one")), 3, &config).unwrap();
+        std::fs::write(top.join("a.txt"), "edited").unwrap();
+        let part = top.join(".part");
+        std::fs::write(&part, "new").unwrap();
+        assert_eq!(
+            knew.guard
+                .as_ref()
+                .unwrap()
+                .put(&part, &top.join("a.txt"))
+                .unwrap_err(),
+            kept::CHANGED
+        );
+        std::fs::remove_file(&part).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(top.join("a.txt")).unwrap(),
+            "edited"
+        );
+
+        let run_with = |body: serde_json::Value, config: &Config| {
+            let mut whole = serde_json::json!({"folderId": id, "folder": "Notes", "mirror": true,
+                "both": true});
+            whole
+                .as_object_mut()
+                .unwrap()
+                .extend(body.as_object().unwrap().clone());
+            run("both-phone", &whole, config)
+        };
+        // A deletion of what the phone did not know is not made; one it
+        // knew is, and its file is put aside.
+        run_with(
+            serde_json::json!({"gone": [["a.txt"], ["b.txt"]], "goneWas": [sha("one"), sha("two")]}),
+            &config,
+        )
+        .unwrap();
+        assert!(top.join("a.txt").exists());
+        assert!(!top.join("b.txt").exists());
+        assert_eq!(count(&top.join(kept::REMOVED_DIR)), (1, 3));
+        assert_eq!(count(&top), (1, 6), "what is aside is not counted");
+        // Emptied, the same.
+        run_with(
+            serde_json::json!({"empty": [["a.txt"], ["new"]], "emptyWas": [sha("one"), ""]}),
+            &config,
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(top.join("a.txt")).unwrap(),
+            "edited"
+        );
+        assert_eq!(std::fs::read(top.join("new")).unwrap(), b"");
+
+        // Turned off here: neither a file nor a run is taken.
+        config.kept_folders_both_ways = false;
+        assert_eq!(
+            accept("both-phone", &share(&["c"], ""), 3, &config).unwrap_err(),
+            kept::BOTH_OFF
+        );
+        assert!(run_with(serde_json::json!({"done": true}), &config).is_err());
+        assert!(both_of("both-phone", &id, &config).is_err());
+        config.kept_folders_both_ways = true;
+        assert!(both_of("both-phone", &id, &config).unwrap().is_some());
+        assert!(both_of("someone-else", &id, &config).is_err());
+
+        // One way again: the phone's replace and delete what was changed
+        // here, but nothing of it is lost.
+        let aside = || count(&top.join(kept::REMOVED_DIR)).0;
+        let before = aside();
+        let one_way = accept("both-phone", &file(&id, &["a.txt"]), 3, &config).unwrap();
+        std::fs::write(&part, "new").unwrap();
+        one_way
+            .guard
+            .as_ref()
+            .unwrap()
+            .put(&part, &top.join("a.txt"))
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(top.join("a.txt")).unwrap(), "new");
+        assert_eq!(aside(), before + 1);
+        // A run of its own: its start counts the deletions anew.
+        run_with(serde_json::json!({"both": false}), &config).unwrap();
+        run_with(
+            serde_json::json!({"both": false, "gone": [["a.txt"]]}),
+            &config,
+        )
+        .unwrap();
+        assert!(!top.join("a.txt").exists());
+        assert_eq!(aside(), before + 2);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

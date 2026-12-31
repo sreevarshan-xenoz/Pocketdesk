@@ -58,6 +58,135 @@ pub fn replace(tmp: impl AsRef<Path>, dest: impl AsRef<Path>) -> io::Result<()> 
     )
 }
 
+/// Rename `from` to `to` only where nothing is: a file that is there, or
+/// comes there in that moment, stays, and the error is `AlreadyExists`. On
+/// Windows a transient sharing error is retried as in [`replace`]. `from`
+/// stays when it fails.
+pub fn rename_new(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+    let (from, to) = (from.as_ref(), to.as_ref());
+    let mut waits = BACKOFF_MS.iter();
+    loop {
+        let Err(e) = rename_new_once(from, to) else {
+            return Ok(());
+        };
+        if matches!(classify(&e), Retry::No) || std::fs::symlink_metadata(to).is_ok() {
+            return Err(e);
+        }
+        let Some(ms) = waits.next() else {
+            return Err(e);
+        };
+        std::thread::sleep(Duration::from_millis(*ms));
+    }
+}
+
+/// `path` as Windows takes one of 260 characters or more (`\\?\`), as the
+/// standard library writes it for its own calls; a shorter one as it is.
+#[cfg(windows)]
+fn long_path(path: &Path) -> io::Result<PathBuf> {
+    use std::path::{Component, Prefix};
+    /// A folder's limit, the lower one.
+    const SHORT: usize = 248;
+    let whole = std::path::absolute(path)?;
+    if whole.as_os_str().len() < SHORT {
+        return Ok(path.to_path_buf());
+    }
+    let start = match whole.components().next() {
+        Some(Component::Prefix(p)) => p.kind(),
+        _ => return Ok(whole),
+    };
+    let mut long = std::ffi::OsString::new();
+    match start {
+        Prefix::Disk(_) => {
+            long.push(r"\\?\");
+            long.push(&whole);
+        }
+        Prefix::UNC(server, share) => {
+            long.push(r"\\?\UNC\");
+            long.push(server);
+            long.push(r"\");
+            long.push(share);
+            for part in whole.components().skip(2) {
+                long.push(r"\");
+                long.push(part);
+            }
+        }
+        // Written so already, or a device.
+        _ => return Ok(whole),
+    }
+    Ok(PathBuf::from(long))
+}
+
+#[cfg(windows)]
+fn rename_new_once(from: &Path, to: &Path) -> io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
+    use windows::core::HSTRING;
+    let (from, to) = (long_path(from)?, long_path(to)?);
+    // No flag: neither replaced nor copied to another volume.
+    unsafe {
+        MoveFileExW(
+            &HSTRING::from(from.as_os_str()),
+            &HSTRING::from(to.as_os_str()),
+            MOVE_FILE_FLAGS(0),
+        )
+    }
+    .map_err(|_| io::Error::last_os_error())
+}
+
+#[cfg(not(windows))]
+fn rename_new_once(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let c = |path: &Path| std::ffi::CString::new(path.as_os_str().as_bytes());
+        let (old, new) = (c(from)?, c(to)?);
+        // The call itself, as an older libc has no function for it.
+        let done = unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                libc::AT_FDCWD,
+                old.as_ptr(),
+                libc::AT_FDCWD,
+                new.as_ptr(),
+                libc::RENAME_NOREPLACE,
+            )
+        };
+        if done == 0 {
+            return Ok(());
+        }
+        let e = io::Error::last_os_error();
+        // A disk that has no such rename (some network ones).
+        if !matches!(e.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS)) {
+            return Err(e);
+        }
+    }
+    take_name(from, to)
+}
+
+/// [`rename_new`] for a disk without such a rename.
+#[cfg(not(windows))]
+fn take_name(from: &Path, to: &Path) -> io::Result<()> {
+    // A second name is only given where none is.
+    match std::fs::hard_link(from, to) {
+        Ok(()) => return std::fs::remove_file(from),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(e),
+        Err(_) => {}
+    }
+    // Nor has it those: a file is only made where none is.
+    name_by_making(from, to)
+}
+
+/// Take the name `to` with a new file of no bytes, which only one can, and
+/// put `from` over that one.
+#[cfg(not(windows))]
+fn name_by_making(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::File::create_new(to)?;
+    std::fs::rename(from, to).inspect_err(|_| {
+        if std::fs::symlink_metadata(to).is_ok_and(|m| m.is_file() && m.len() == 0) {
+            let _ = std::fs::remove_file(to);
+        }
+    })
+}
+
 /// A temp file beside `dest` that no other save shares, in this process or
 /// another (`<dest>.<pid>.<n>.tmp`): the server and the desktop app both
 /// save some files, and a failed save removes only its own temp file.
@@ -212,6 +341,77 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_rename_to_a_new_name_replaces_nothing() {
+        let dir = temp_dir("new");
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        std::fs::write(&a, "a").unwrap();
+        rename_new(&a, &b).unwrap();
+        assert!(!a.exists());
+        std::fs::write(&a, "again").unwrap();
+        let e = rename_new(&a, &b).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&a).unwrap(), b"again");
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_rename_to_a_new_name_takes_a_path_of_any_length() {
+        let dir = temp_dir("long");
+        let deep = dir.join("d".repeat(100)).join("e".repeat(100));
+        std::fs::create_dir_all(&deep).unwrap();
+        let (a, b) = (dir.join("a"), deep.join("f".repeat(200)));
+        std::fs::write(&a, "a").unwrap();
+        rename_new(&a, &b).unwrap();
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        rename_new(&b, &a).unwrap();
+        assert_eq!(std::fs::read(&a).unwrap(), b"a");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_long_path_is_written_as_windows_takes_it() {
+        let name = "x".repeat(250);
+        let long = |p: String| long_path(Path::new(&p)).unwrap().display().to_string();
+        assert_eq!(long(r"C:\a\b".into()), r"C:\a\b");
+        assert_eq!(long(format!(r"C:\a/{name}")), format!(r"\\?\C:\a\{name}"));
+        assert_eq!(
+            long(format!(r"\\srv\share\a\{name}")),
+            format!(r"\\?\UNC\srv\share\a\{name}")
+        );
+        let done = format!(r"\\?\C:\{name}");
+        assert_eq!(long(done.clone()), done);
+    }
+
+    /// The two ways for a disk that has no rename which replaces nothing.
+    #[cfg(not(windows))]
+    #[test]
+    fn a_name_is_taken_only_where_nothing_has_it() {
+        let dir = std::env::temp_dir().join(format!("pd-take-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        for take in [take_name, name_by_making] {
+            std::fs::write(&a, "new").unwrap();
+            std::fs::write(&b, "theirs").unwrap();
+            let e = take(&a, &b).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
+            assert_eq!(std::fs::read(&b).unwrap(), b"theirs");
+            assert_eq!(std::fs::read(&a).unwrap(), b"new");
+            std::fs::remove_file(&b).unwrap();
+            take(&a, &b).unwrap();
+            assert_eq!(std::fs::read(&b).unwrap(), b"new");
+            assert!(!a.exists());
+            // Nothing to move: no empty file is left behind.
+            std::fs::remove_file(&b).unwrap();
+            assert!(take(&a, &b).is_err());
+            assert!(!b.exists());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// The Windows classification, on any system.

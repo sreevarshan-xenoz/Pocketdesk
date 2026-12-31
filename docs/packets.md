@@ -61,6 +61,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.introduce_answer` |  | yes |  | introductions |
 | `kdeconnect.pocketdesk.introduce_phone` | yes | yes | none (a computer paired both ways only) | introductions |
 | `kdeconnect.pocketdesk.introduce_phone_answer` | yes | yes | none (only the computer asked, for the introduction waiting) | introductions |
+| `kdeconnect.pocketdesk.keep_fetch` | yes |  | Files | share |
 | `kdeconnect.pocketdesk.keep_run` | yes |  | Files | share |
 | `kdeconnect.pocketdesk.link` | yes | yes | Links | links |
 | `kdeconnect.pocketdesk.link_role` | yes |  | none (any paired phone) | link_role |

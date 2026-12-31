@@ -185,6 +185,7 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | crate::protocol::print::PRINT
         // A phone folder kept on the computer (a run's deletions and end).
         | crate::protocol::kept::KEEP_RUN
+        | crate::protocol::kept::KEEP_FETCH
         // The phone's storage on the computer (T10g).
         | crate::protocol::phone_files::LIST
         | crate::protocol::phone_files::LISTING

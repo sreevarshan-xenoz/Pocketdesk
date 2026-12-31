@@ -92,6 +92,9 @@ pub enum FetchTarget {
     Peek,
     /// The words on the computer's screen, which it reads itself.
     PeekText,
+    /// What a folder kept the same on both sides holds there, or one of its
+    /// files: the fields of a `keep_fetch`.
+    Kept(serde_json::Map<String, serde_json::Value>),
 }
 
 impl FetchTarget {
@@ -111,6 +114,18 @@ impl FetchTarget {
                 (CLIPBOARD_IMAGE_FETCH, MAX_CLIPBOARD_IMAGE)
             }
             FetchTarget::Peek => (PEEK, MAX_PEEK),
+            FetchTarget::Kept(fields) => {
+                for (name, value) in fields {
+                    // Never the transfer's own fields.
+                    if body.get(name).is_none() {
+                        body[name] = value.clone();
+                    }
+                }
+                (
+                    pocketdesk_core::protocol::kept::KEEP_FETCH,
+                    MAX_DOWNLOAD_BYTES,
+                )
+            }
             FetchTarget::PeekText => {
                 body["text"] = serde_json::json!(true);
                 // As a still: a computer that does not know the field sends
@@ -179,7 +194,7 @@ async fn fetch_into<P: Partial>(
     let counted = !matches!(
         target,
         FetchTarget::ClipboardImage(_) | FetchTarget::Peek | FetchTarget::PeekText
-    );
+    ) && !matches!(&target, FetchTarget::Kept(fields) if !fields.contains_key("path"));
     // An offered file may be empty: one made on this phone's drive on the
     // computer and never written to (N6).
     let empty_ok = matches!(target, FetchTarget::Offer(_));

@@ -4501,3 +4501,16 @@ Built 2026-12-31. A deck button does again what was done once on the computer. R
 - [ ] A drag, a double click and a click on a second monitor land where they were. (where: owner)
 - [ ] With another screen size the phone says why nothing is clicked. (where: owner)
 - [ ] On the Linux computer with Hyprland, in the `input` group: the same as on Windows; without the group, Record says what to do. (where: owner)
+
+## 334. A folder kept both ways
+
+Built 2026-12-31. The rules were tried on made-up folders and the wire on a stand-in phone; Android's storage itself was not.
+
+- [ ] On the phone, Settings, "Folders kept on my computer": add a small test folder, turn on "Both ways", pick the same folder again, Run now. The files are in the computer's kept folder. (where: owner)
+- [ ] On the computer, change one of them and add a new one, then Run now: both come to the phone, and the older copy is in `.pocketdesk-removed` in the phone's folder. (where: owner)
+- [ ] Change the same file on both sides, then Run now: both have it twice, the phone's with "(phone <date>)" in its name. (where: owner)
+- [ ] Delete a file on the computer, then Run now: it stays on the phone. With "Mirror deletions" on, Run now again: it goes, into `.pocketdesk-removed`. (where: owner)
+- [ ] Take the phone off the network in the middle of a run with a large file, then Run now: it goes on, and no half file is in the folder. (where: owner)
+- [ ] The same with a folder on a memory card. (where: owner)
+- [ ] On the Windows PC the same, with a file open in a program: nothing of it is lost. (where: owner)
+- [ ] Turn "Both ways" off, change a file on the phone, Run now: only that one is sent. (where: owner)

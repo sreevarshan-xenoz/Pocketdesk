@@ -1506,6 +1506,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFil
     drive: JString<'_>,
     last_modified: jlong,
     keep: jboolean,
+    was: JString<'_>,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let name = jstring_to_string(&mut env, &name);
@@ -1536,6 +1537,9 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFil
             drive,
             modified: u64::try_from(last_modified).ok().filter(|ms| *ms > 0),
             keep: keep != 0,
+            // "any" for a folder that only goes one way. Whatever else it is
+            // goes as it is, for the computer to refuse if it is no SHA-256.
+            was: Some(jstring_to_string(&mut env, &was)).filter(|was| was != "any"),
         },
     ))));
     to_jstring(&mut env, json)
@@ -1631,6 +1635,57 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchFi
         ))),
     );
     to_jstring(&mut env, json)
+}
+
+/// Ask the desktop at `address:port` about a folder kept the same on both
+/// sides (`fields`, a `keep_fetch`'s as JSON), its answer or file into `fd`,
+/// continuing the part `source` kept at `location` when both are given.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeFetchKept(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    fields: JString<'_>,
+    fd: jint,
+    source: JString<'_>,
+    location: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let fields = jstring_to_string(&mut env, &fields);
+    let source = jstring_to_string(&mut env, &source);
+    let location = jstring_to_string(&mut env, &location);
+    let fields = serde_json::from_str(&fields).unwrap_or_default();
+    let resume = (pocketdesk_core::protocol::partials::valid_source(&source)
+        && !location.is_empty())
+    .then_some(download::Resume {
+        source,
+        name: "kept".to_string(),
+        location,
+    });
+    let json = envelope(
+        RUNTIME.block_on(cancel::cancellable(download::fetch_file_fd(
+            address,
+            port as u16,
+            download::FetchTarget::Kept(fields),
+            fd,
+            resume,
+            || true,
+        ))),
+    );
+    to_jstring(&mut env, json)
+}
+
+/// Whether the computer at `address` can keep a folder the same on both
+/// sides.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeKeepsBothWays(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+) -> jboolean {
+    let address = jstring_to_string(&mut env, &address);
+    crate::peer_names::keeps_both_ways(&address) as jboolean
 }
 
 /// Where the part of `address`'s file `source` an earlier download kept is

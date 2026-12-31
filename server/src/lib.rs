@@ -56,6 +56,7 @@ pub mod introductions;
 pub mod iroh_endpoint;
 pub mod kde;
 pub mod kdeconnect_compat;
+mod kept_both;
 pub mod kept_folders;
 pub mod laser;
 #[cfg(target_os = "linux")]

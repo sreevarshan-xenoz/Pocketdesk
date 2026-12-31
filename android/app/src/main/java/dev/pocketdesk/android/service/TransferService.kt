@@ -6,6 +6,10 @@ import dev.pocketdesk.android.ui.plainErrorText
 
 import dev.pocketdesk.android.automation.PhoneEventBroadcast
 import dev.pocketdesk.android.automation.PhoneEvents
+import dev.pocketdesk.android.files.BothMemory
+import dev.pocketdesk.android.files.BothPhone
+import dev.pocketdesk.android.files.BothRule
+import dev.pocketdesk.android.files.BothRun
 import dev.pocketdesk.android.files.KeptFolders
 import dev.pocketdesk.android.files.KeptRule
 import dev.pocketdesk.android.files.PhoneFilesRule
@@ -501,9 +505,25 @@ class TransferService : Service() {
             keepStatus(folder, sent = 0, failed = 0, note = getString(R.string.kept_access_lost, folder.label))
             return true
         }
+        if (folder.both) return keepBoth(job, folder, tree, rootId, computerId, mirror)
         val plan = FolderWalk.plan(rootId, KEPT_LIMITS) { children(tree, it, sizeRequired = true) }
         val record = KeptFolders.record(this, folder, computerId).toMutableMap()
-        val diff = KeptRule.diff(plan, record)
+        val memory = KeptFolders.bothMemory(this, folder, computerId)
+        val unsure = memory.unsure()
+        var unread = emptySet<String>()
+        if (unsure.isNotEmpty()) {
+            val left = KeptRule.settle(plan, record, unsure, ::stopped, bothPhone(tree, rootId)::sha)
+            KeptFolders.saveRecord(this, folder, computerId, record)
+            if (left == null) {
+                cancelledAny = true
+                return false
+            }
+            unread = left
+        }
+        val diff = KeptRule.diff(plan, record).let { diff ->
+            // Whether these are newer than the computer's is not known: next time.
+            diff.copy(send = diff.send.filterNot { KeptRule.key(it.path) in unread })
+        }
         // A file of no bytes cannot be shared (a share names its bytes), so
         // it is told in the run's own packet: a file emptied on the phone is
         // emptied there too, and not left holding its old content.
@@ -583,6 +603,7 @@ class TransferService : Service() {
             }
         }
         KeptFolders.saveRecord(this, folder, computerId, record)
+        if (unsure.isNotEmpty()) memory.saveUnsure(KeptRule.stillUnsure(unsure, record))
         // The run's end: the computer counts the folder again and records it.
         keepPacket(job, folder, mirror) {
             put("done", true)
@@ -590,9 +611,233 @@ class TransferService : Service() {
             put("failed", failed)
         }.onFailure { Log.w(TAG, "the computer was not told a kept folder's run ended: ${it.message}") }
         val heldNote = diff.held?.let { getString(if (it == KeptRule.Held.MANY) R.string.kept_held_many else R.string.kept_held_part) }
-        keepStatus(folder, sent, failed, note ?: heldNote, diff.held)
+        val unreadNote = unread.size.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.kept_both_waiting, it, it) }
+        keepStatus(folder, sent, failed, note ?: heldNote ?: unreadNote, diff.held)
         if (plan.skipped > 0) Log.i(TAG, "a kept folder: ${plan.skipped} names left out (hidden, or the computer would refuse them)")
         return !stop
+    }
+
+    /** A run of a folder kept the same on both sides ([BothRun]); false when the whole run should stop. */
+    private fun keepBoth(
+        job: Job.Keep,
+        folder: KeptFolders.Folder,
+        tree: Uri,
+        rootId: String,
+        computerId: String,
+        mirror: Boolean,
+    ): Boolean {
+        val why = when {
+            !KeptFolders.writable(this, folder) -> getString(R.string.kept_both_no_write)
+            !RustCore.keepsBothWays(job.address) -> getString(R.string.kept_both_old)
+            else -> null
+        }
+        if (why != null) {
+            plannedSends++
+            sendCount++
+            lastError = why
+            keepStatus(folder, sent = 0, failed = 0, note = why)
+            return true
+        }
+        val memory = KeptFolders.bothMemory(this, folder, computerId)
+        memory.sweep(System.currentTimeMillis())
+        val phone = bothPhone(tree, rootId)
+        val computer = BothOverLink(job, folder, tree, memory, mirror)
+        val before = plannedSends
+        var plannedFetches = 0
+        val run = BothRun(
+            phone, computer, memory, mirror,
+            tag = getString(R.string.kept_both_tag, java.time.LocalDate.now().toString()),
+            now = System::currentTimeMillis,
+            stopped = ::stopped,
+            planned = { sends, fetches ->
+                plannedSends += sends
+                plannedFetches = fetches
+            },
+        )
+        val result = runCatching { run.run() }.onFailure { Log.w(TAG, "a folder kept both ways stopped", it) }
+        val out = result.getOrElse { run.soFar.let { it.copy(failed = it.failed + 1, cut = true) } }
+        // A run cut short did not send what it had not reached; one that was
+        // not leaves some for the next, which is no failure.
+        val unreached = if (out.cut) (plannedSends - before - computer.sends).coerceAtLeast(0) else 0
+        val sends = maxOf(computer.sends, out.sent + out.failed - out.failedToCome) + unreached
+        plannedSends = before + sends
+        sendCount += sends - computer.sends
+        // Empty files are sent once the computer has them.
+        sentTotal += (out.sent - computer.sent).coerceAtLeast(0)
+        // And a file has come once it is in its place.
+        savedTotal += out.received
+        receiveCount += out.received + out.failedToCome
+        if (out.cut) receiveCount += (plannedFetches - out.begunToCome).coerceAtLeast(0)
+        if (stopped()) cancelledAny = true
+        keepPacket(job, folder, mirror) {
+            put("both", true)
+            put("done", true)
+            put("sent", out.sent)
+            put("failed", out.failed)
+        }.onFailure { Log.w(TAG, "the computer was not told a kept folder's run ended: ${it.message}") }
+        val notes = listOfNotNull(
+            computer.refused,
+            when (out.note) {
+                BothRun.Note.NO_LIST -> getString(R.string.kept_unreachable).takeIf { computer.refused == null }
+                BothRun.Note.NOT_THERE -> getString(R.string.kept_both_not_there)
+                BothRun.Note.MANY_GONE -> getString(R.string.kept_held_many)
+                BothRun.Note.NAMES -> getString(R.string.kept_both_names)
+                null -> null
+            },
+            out.keptBoth.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.kept_both_twice, it, it) },
+            out.waiting.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.kept_both_waiting, it, it) },
+        )
+        if (out.note == BothRun.Note.NO_LIST) lastError = notes.first()
+        KeptFolders.setStatus(
+            this,
+            folder.id,
+            KeptFolders.Status(
+                System.currentTimeMillis(), out.sent, out.failed, notes.joinToString("\n").ifEmpty { null },
+                received = out.received,
+            ),
+        )
+        return !out.cut
+    }
+
+    /** The phone's side of a folder kept the same on both, its files read as they are sent. */
+    private fun bothPhone(tree: Uri, rootId: String) = BothPhone(
+        contentResolver, tree, rootId, KEPT_LIMITS,
+        children = { children(tree, it, sizeRequired = true) },
+        open = { uri ->
+            // A photo without its place holds other bytes.
+            dev.pocketdesk.android.files.PhotoPlacePrefs.open(this, uri) { contentResolver.openFileDescriptor(it, "r") }.value
+        },
+    )
+
+    /** The computer's side of a folder kept the same on both, over the link. */
+    private inner class BothOverLink(
+        private val job: Job.Keep,
+        private val folder: KeptFolders.Folder,
+        private val tree: Uri,
+        private val memory: BothMemory,
+        private val mirror: Boolean,
+    ) : BothRun.Computer {
+        /** Files that went or failed to, each counted once, and those of them that are there. */
+        var sends = 0
+        var sent = 0
+
+        /** Why the computer takes no part, in words for the owner. */
+        var refused: String? = null
+        private val streak = TransferRetry.FolderStreak()
+
+        private fun ask(fields: org.json.JSONObject.() -> Unit, into: java.io.File, source: String = ""): Result<Long> = runCatching {
+            ensureLink(job.address, job.port)
+            val fd = android.os.ParcelFileDescriptor.open(
+                into,
+                android.os.ParcelFileDescriptor.MODE_READ_WRITE or android.os.ParcelFileDescriptor.MODE_CREATE,
+            ).detachFd()
+            val body = org.json.JSONObject().put("folderId", folder.id).apply(fields)
+            RustCore.fetchKept(job.address, job.port, body, fd, source, if (source.isEmpty()) "" else into.path).getOrThrow()
+        }
+
+        private fun listing(fields: org.json.JSONObject.() -> Unit): BothRule.Listing? {
+            val file = java.io.File(cacheDir, "kept-list-${folder.id}")
+            try {
+                repeat(LIST_TRIES) { attempt ->
+                    if (stopped()) return null
+                    file.delete()
+                    val got = ask(fields, file)
+                    if (got.isSuccess) return BothRule.listing(file.readText())
+                    val error = got.exceptionOrNull()?.message
+                    Log.w(TAG, "a kept folder's list did not come: $error")
+                    if (KeptRule.isNotKept(error)) {
+                        refused = getString(R.string.kept_both_refused)
+                        return null
+                    }
+                    if (attempt < LIST_TRIES - 1) pauseFor(3_000)
+                }
+                return null
+            } finally {
+                file.delete()
+            }
+        }
+
+        override fun list() = listing { put("list", true) }
+
+        override fun hash(keys: List<String>) = listing { put("hash", paths(keys)) }
+
+        private fun paths(keys: List<String>) = org.json.JSONArray(keys.map { org.json.JSONArray(KeptRule.path(it)) })
+
+        override fun fetch(key: String, size: Long, into: java.io.File): BothRun.Went {
+            val name = key.substringAfterLast('/')
+            val title = getString(R.string.transfer_receiving_folder, folder.label)
+            // Its bytes come to the app's own storage first, then to the folder.
+            if (!BothPhone.hasRoom(tree, size, filesDir.usableSpace, ROOM_LEFT)) {
+                lastError = getString(R.string.transfer_no_space, name)
+                return BothRun.Went.FAILED
+            }
+            waitForRoad(job.address, size, name, receiving = true)?.let {
+                lastError = it.message
+                return if (stopped()) BothRun.Went.STOP else BothRun.Went.FAILED
+            }
+            val source = into.name
+            // A part no record tells of is not one to go on from.
+            if (RustCore.partialLocation(job.address, source) != into.path) into.delete()
+            show(progressNotification(title, name, 0))
+            var got = Result.failure<Long>(IllegalStateException("not started"))
+            for (attempt in 1..FETCH_TRIES) {
+                if (stopped()) return BothRun.Went.STOP
+                got = withProgress({ size }, { show(progressNotification(title, name, it)) }) {
+                    ask({ put("path", org.json.JSONArray(KeptRule.path(key))) }, into, source)
+                }
+                if (got.isSuccess || attempt == FETCH_TRIES) break
+                pauseFor(2_000L * attempt)
+            }
+            return went(got.map { })
+        }
+
+        override fun send(file: FolderWalk.File, was: String): BothRun.Went {
+            val uri = DocumentsContract.buildDocumentUriUsingTree(tree, file.id)
+            val part = RustCore.FolderPart(folder.id, folder.label, file.path, keep = true, was = was)
+            val title = getString(R.string.transfer_sending_kept, folder.label)
+            sends++
+            val result = sendCounted(job.address, job.port, uri, file.path.last(), part, title)
+            if (result.isSuccess) sent++
+            return went(result, counted = true)
+        }
+
+        private fun went(result: Result<Unit>, counted: Boolean = false): BothRun.Went {
+            val error = result.exceptionOrNull()?.message
+            if (result.isSuccess) {
+                streak.record(true, null)
+                return BothRun.Went.OK
+            }
+            Log.w(TAG, "a file of a folder kept both ways did not cross: $error")
+            if (!counted) lastError = error
+            return when {
+                KeptRule.isFull(error) -> stop(R.string.kept_full)
+                KeptRule.isNotKept(error) -> stop(R.string.kept_both_refused)
+                TransferRetry.isCancel(error) -> BothRun.Went.STOP
+                TransferRetry.held(result.exceptionOrNull()) -> BothRun.Went.FAILED
+                !streak.record(false, error) -> BothRun.Went.STOP
+                else -> BothRun.Went.FAILED
+            }
+        }
+
+        private fun stop(why: Int): BothRun.Went {
+            refused = getString(why)
+            return BothRun.Went.STOP
+        }
+
+        override fun empty(files: List<Pair<String, String>>): Boolean {
+            sends += files.size
+            sendCount += files.size
+            return tell("empty", files)
+        }
+
+        override fun gone(files: List<Pair<String, String>>) = tell("gone", files)
+
+        private fun tell(what: String, files: List<Pair<String, String>>): Boolean =
+            keepPacket(job, folder, mirror) {
+                put("both", true)
+                put(what, paths(files.map { it.first }))
+                put("${what}Was", org.json.JSONArray(files.map { it.second }))
+            }.onFailure { lastError = it.message }.isSuccess
     }
 
     /** One file sent, retried as the settings say, and counted; how it went. */
@@ -1338,6 +1583,13 @@ class TransferService : Service() {
 
         /** A kept folder's record is saved after this many files, so a run cut short continues. */
         private const val RECORD_EVERY = 25
+
+        /** Tries at a kept folder's list, and at one of its files. */
+        private const val LIST_TRIES = 3
+        private const val FETCH_TRIES = 3
+
+        /** What a file on its way in leaves free. */
+        private const val ROOM_LEFT = 200L * 1024 * 1024
 
         /**
          * Send [uris] to the desktop at [address]; the caller's read grant

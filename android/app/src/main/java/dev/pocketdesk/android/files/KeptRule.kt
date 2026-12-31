@@ -71,6 +71,38 @@ object KeptRule {
         return Diff(send, if (held == null) gone else emptyList(), held)
     }
 
+    /**
+     * Date the files of [record] whose date was too new to be kept (0), where
+     * [sha] says that they still hold what [unsure] says both sides had: such
+     * a file is not new, and must not go over a newer one there. The keys of
+     * those that could not be read, which are not to be sent yet; null when
+     * [stopped] before the end.
+     */
+    fun settle(
+        plan: FolderWalk.Plan,
+        record: MutableMap<String, Mark>,
+        unsure: Map<String, BothRule.Base>,
+        stopped: () -> Boolean,
+        sha: (FolderWalk.File) -> String?,
+    ): Set<String>? {
+        val unread = HashSet<String>()
+        for (file in plan.files) {
+            val key = key(file.path)
+            val base = unsure[key] ?: continue
+            if (record[key] != Mark(file.size, 0) || file.modified == 0L) continue
+            if (stopped()) return null
+            when (sha(file)) {
+                null -> unread += key
+                base.sha -> record[key] = Mark(file.size, file.modified)
+            }
+        }
+        return unread
+    }
+
+    /** Those of [unsure] that [record] still has no date for: not seen yet, not read, or not sent. */
+    fun stillUnsure(unsure: Map<String, BothRule.Base>, record: Map<String, Mark>): Map<String, BothRule.Base> =
+        unsure.filterKeys { record[it]?.modified == 0L }
+
     /** A record's text: one line a file, `size`, `modified` and the key, tab apart. */
     fun write(record: Map<String, Mark>): String =
         record.entries.sortedBy { it.key }
