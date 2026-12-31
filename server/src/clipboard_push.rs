@@ -272,12 +272,15 @@ static TO_PHONES: AtomicBool = AtomicBool::new(true);
 /// Shares with the owner's other computers (`computer_clipboard`, 2g).
 static WITH_COMPUTERS: AtomicBool = AtomicBool::new(false);
 
-/// What the watcher sends to, from the config at start; and whether it
-/// runs at all.
-pub(crate) fn configure(phones: bool, computers: bool) -> bool {
+/// What the watcher sends to, from the config at start.
+pub(crate) fn configure(phones: bool, computers: bool) {
     TO_PHONES.store(phones, Ordering::Relaxed);
     WITH_COMPUTERS.store(computers, Ordering::Relaxed);
-    phones || computers
+}
+
+/// Whether every copy made here is kept, gone to a phone or not.
+fn keeps_all() -> bool {
+    crate::phone_clips::on(&crate::events::current_config())
 }
 
 /// Whether the clipboard is shared with the owner's other computers.
@@ -1775,8 +1778,9 @@ impl ChangeWatch {
     }
 }
 
-/// Watch the clipboard while any connection could receive it, and push
-/// what changes. Runs for the server's life when `clipboard_push` is on.
+/// Watch the clipboard while any connection could receive it, or the history
+/// keeps every copy ([`keeps_all`]), and push what changes. Runs for the
+/// server's life.
 pub(crate) async fn run() {
     let mut watch = Watch::default();
     #[cfg(windows)]
@@ -1797,10 +1801,12 @@ pub(crate) async fn run() {
         let linked = crate::peer_computers::linked();
         // A paired KDE Connect device's link counts too (3c): it is no
         // client of the control channel's.
-        if clients.is_empty()
+        let to_none = clients.is_empty()
             && linked.is_empty()
-            && crate::kdeconnect_compat::link::live_paired().is_empty()
-        {
+            && crate::kdeconnect_compat::link::live_paired().is_empty();
+        let pushes = TO_PHONES.load(Ordering::Relaxed) || with_computers();
+        let for_history = to_none || !pushes;
+        if for_history && !keeps_all() {
             // No phone to tell: what is copied meanwhile is not pushed when
             // one comes back (a phone in a session asks for it itself).
             watch = Watch::default();
@@ -1881,7 +1887,8 @@ pub(crate) async fn run() {
                     }
                 }
             }
-            if change_watch.is_none() && may_watch_at_all && !reads_unasked() {
+            // Nor for the history alone.
+            if change_watch.is_none() && may_watch_at_all && (for_history || !reads_unasked()) {
                 continue;
             }
             let text = crate::plugins::clipboard::read_text().await.ok().flatten();
@@ -1999,14 +2006,14 @@ async fn push_change(
         Vec::new()
     };
     // This computer's own copy, gone to anyone, a phone, a computer or a KDE
-    // device: kept in the history (D3 review). A phone's own text was kept
-    // as it arrived.
+    // device: kept in the history (D3 review), as is any with [`keeps_all`].
+    // A phone's own text was kept as it arrived.
     let goes = !targets.is_empty()
         || !kde.is_empty()
         || linked
             .iter()
             .any(|c| !came_from(from_phone.as_ref(), &c.device_id, &text));
-    if from_phone.as_ref().is_none_or(|(_, from)| from != &text) && goes {
+    if from_phone.as_ref().is_none_or(|(_, from)| from != &text) && (goes || keeps_all()) {
         crate::clip_history::note(&text, None);
     }
     for target in targets {

@@ -31,6 +31,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.bluetooth.link` |  | yes |  | server |
 | `kdeconnect.pocketdesk.both_ways` | yes |  | none (any paired phone) | pair |
 | `kdeconnect.pocketdesk.brightness` | yes | yes | Power | brightness |
+| `kdeconnect.pocketdesk.clip_history` | yes | yes | Clipboard | clip_history |
 | `kdeconnect.pocketdesk.clipboard_image` | yes |  | Clipboard | clipboard |
 | `kdeconnect.pocketdesk.clipboard_image_fetch` | yes |  | Clipboard | clipboard |
 | `kdeconnect.pocketdesk.clipboard_view` | yes |  | Clipboard | clipboard |

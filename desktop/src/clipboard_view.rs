@@ -1,6 +1,6 @@
 //! The Clipboard page (D3): the texts that crossed between this computer
-//! and its phones, either way, newest first, each with Copy and Send to a
-//! phone. The server keeps the history (`core::local::clip_history`) while
+//! and its phones, either way, and with `clipboard_board` every other one
+//! copied here, newest first, each with Copy and Send to a phone. The server keeps the history (`core::local::clip_history`) while
 //! `clipboard_history` asks for any; this page reads it, empties it with
 //! Clear, and leaves sends in `clipboard_out/` for the server.
 
@@ -114,7 +114,7 @@ impl ClipboardView {
                 ui,
                 crate::icons::Icon::Clipboard,
                 OFF,
-                "With it on, texts that cross between this computer and its phones stay here, \
+                "With it on, texts copied here and those its phones send stay here, \
                  to copy or send again.",
                 |ui| ui.button("Turn it on in Settings").clicked(),
             )
@@ -126,9 +126,7 @@ impl ClipboardView {
         }
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
-            ui.label(format!(
-                "The last {history} texts that crossed, newest first."
-            ));
+            ui.label(format!("The last {history} texts kept, newest first."));
             if self.confirm_clear.is_some_and(|at| at.elapsed() >= CONFIRM) {
                 self.confirm_clear = None;
             }
@@ -167,7 +165,7 @@ impl ClipboardView {
                 ui,
                 crate::icons::Icon::Clipboard,
                 EMPTY,
-                "Copy something on a linked phone, or here with \"Clipboard to phones\" on.",
+                "Copy something here, or on a linked phone.",
                 |ui| {
                     if devices.is_empty() {
                         if crate::widgets::primary(ui, "Pair a phone").clicked() {
