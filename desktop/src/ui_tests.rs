@@ -921,6 +921,8 @@ fn files_lists_the_kept_folders_with_their_problems() {
         deleted: 0,
         deletes_skipped: 0,
         mirror: false,
+        both: false,
+        was_both: false,
         errors: vec![pocketdesk_core::local::kept_folders::KeptError {
             at_unix: pocketdesk_core::local::pin::now_unix(),
             message: full.clone(),

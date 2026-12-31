@@ -231,6 +231,14 @@ impl PeerClaims {
             .map(|takes| takes.iter().any(|t| t == crate::protocol::kept::KEEP_RUN))
     }
 
+    /// Whether it says it can keep a phone's folder the same on both sides:
+    /// `None` when it sent no identity to say either way.
+    pub fn keeps_both_ways(&self) -> Option<bool> {
+        self.takes
+            .as_ref()
+            .map(|takes| takes.iter().any(|t| t == crate::protocol::kept::KEEP_FETCH))
+    }
+
     /// Whether it says it answers a phone notification that asks (C3):
     /// `None` when it sent no identity to say either way.
     pub fn acks_notifications(&self) -> Option<bool> {
@@ -505,6 +513,9 @@ mod tests {
             "\"kdeconnect.share.request\",\"kdeconnect.pocketdesk.keep_run\"",
         ));
         assert_eq!(keeps.takes_kept(), Some(true));
+        assert_eq!(keeps.keeps_both_ways(), Some(false), "one way only");
+        let both = identity_claims(&line("\"kdeconnect.pocketdesk.keep_fetch\""));
+        assert_eq!(both.keeps_both_ways(), Some(true));
         let older = identity_claims(&line("\"kdeconnect.share.request\""));
         assert_eq!(older.takes_kept(), Some(false));
         // No identity: nothing is said either way.

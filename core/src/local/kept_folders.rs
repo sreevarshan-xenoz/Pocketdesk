@@ -71,6 +71,13 @@ pub struct KeptFolder {
     /// Whether the phone's last run asked to mirror deletions.
     #[serde(default)]
     pub mirror: bool,
+    /// Whether the phone keeps this folder the same on both sides.
+    #[serde(default)]
+    pub both: bool,
+    /// Whether it ever was: then what the phone replaces or deletes in it is
+    /// put aside also when it goes one way again.
+    #[serde(default)]
+    pub was_both: bool,
     /// The newest problems, oldest first.
     #[serde(default)]
     pub errors: Vec<KeptError>,
@@ -246,6 +253,8 @@ mod tests {
             deleted: 0,
             deletes_skipped: 0,
             mirror: false,
+            both: false,
+            was_both: false,
             errors: Vec::new(),
         }
     }

@@ -695,6 +695,7 @@ impl Plugin for SharePlugin {
             FOLDER_FETCH,
             crate::offers::DECLINE,
             pocketdesk_core::protocol::kept::KEEP_RUN,
+            pocketdesk_core::protocol::kept::KEEP_FETCH,
         ]
     }
 
@@ -710,6 +711,10 @@ impl Plugin for SharePlugin {
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
         if packet.packet_type == FETCH {
             handle_fetch(packet, sender).await;
+            return Ok(());
+        }
+        if packet.packet_type == pocketdesk_core::protocol::kept::KEEP_FETCH {
+            handle_keep_fetch(packet, sender).await;
             return Ok(());
         }
         if packet.packet_type == FOLDER_FETCH {
@@ -948,6 +953,7 @@ impl Plugin for SharePlugin {
                                 },
                                 modified,
                                 replace: kept.as_ref().map(|k| k.top.as_path()),
+                                guard: kept.as_ref().and_then(|k| k.guard.clone()),
                             },
                         )
                         .await
@@ -1066,7 +1072,18 @@ async fn handle_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
         return;
     }
     running().supersede(&running_key).await;
-    match plan_fetch(&packet.body, sender) {
+    send_planned(plan_fetch(&packet.body, sender), key, running_key, sender).await;
+}
+
+/// Send the file of a download that was planned, from a task of its own, or
+/// tell the phone why not.
+async fn send_planned(
+    plan: std::result::Result<Fetch, String>,
+    key: String,
+    running_key: String,
+    sender: &dyn DeviceSender,
+) {
+    match plan {
         Ok(fetch) => {
             tracing::info!("Sending {} to {}", fetch.path.display(), fetch.route);
             let tracker = crate::transfers::track(crate::transfers::Shown {
@@ -1126,6 +1143,115 @@ async fn handle_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
     }
 }
 
+/// What a phone asks of a folder it keeps the same on both sides: what is in
+/// it here, what some files hold, or one file's bytes. The first two are
+/// text, sent as a file is.
+async fn handle_keep_fetch(packet: &NetworkPacket, sender: &dyn DeviceSender) {
+    use pocketdesk_core::protocol::kept::{Asked, Listing, asked_of};
+    let Some(key) = packet
+        .body
+        .get("key")
+        .and_then(|v| v.as_str())
+        .filter(|k| is_transfer_key(k))
+        .map(str::to_string)
+    else {
+        tracing::warn!("A kept folder's fetch refused: no transfer key");
+        return;
+    };
+    let config = crate::events::current_config();
+    let asked = asked_of(&packet.body).and_then(|(folder_id, asked)| {
+        crate::kept_folders::both_of(sender.device_id(), &folder_id, &config)
+            .map(|id| (id, folder_id, asked))
+    });
+    let (id, folder_id, asked) = match asked {
+        Ok(asked) => asked,
+        Err(reason) => {
+            tracing::warn!("A kept folder's fetch refused: {reason}");
+            refuse(sender, &key, &reason).await;
+            return;
+        }
+    };
+    if let Asked::File(path) = &asked {
+        let running_key = format!("keep:{}:{folder_id}:{}", sender.device_id(), path.join("/"));
+        if crate::transfers::take_cancelled(&running_key) {
+            refuse(sender, &key, crate::transfers::CANCELLED_HERE).await;
+            return;
+        }
+        running().supersede(&running_key).await;
+        let found = id
+            .ok_or_else(|| "no such kept folder here".to_string())
+            .and_then(|id| crate::kept_both::file(&id, path));
+        let plan = found.and_then(|(path, size)| {
+            let reach = reach(sender, asked_port(&packet.body))?;
+            let slot = transfer_slots().take(sender.device_id())?;
+            if size > MAX_FILE_BYTES {
+                return Err("the file is larger than 8 GB".to_string());
+            }
+            fits_the_road(sender, size)?;
+            Ok(Fetch {
+                route: route(reach, sender)?,
+                path,
+                size,
+                offer: None,
+                slot,
+            })
+        });
+        send_planned(plan, key, running_key, sender).await;
+        return;
+    }
+    let plan = reach(sender, asked_port(&packet.body)).and_then(|reach| {
+        let slot = transfer_slots().take(sender.device_id())?;
+        Ok((route(reach, sender)?, slot))
+    });
+    let (route, slot) = match plan {
+        Ok(plan) => plan,
+        Err(reason) => {
+            refuse(sender, &key, &reason).await;
+            return;
+        }
+    };
+    let deletes = config.kept_folders_allow_delete;
+    // Beside the phone's link, which a walk of a large folder must not hold
+    // up.
+    tokio::spawn(async move {
+        let _slot = slot;
+        if let (Asked::Hash(paths), Some(id)) = (&asked, &id) {
+            // Goes on past the wait: the phone asks again for the rest.
+            let reading = tokio::task::spawn_blocking({
+                let (id, paths) = (id.clone(), paths.clone());
+                move || crate::kept_both::read_all(&id, &paths)
+            });
+            let _ = tokio::time::timeout(crate::kept_both::HASH_WAIT, reading).await;
+        }
+        let listing = tokio::task::spawn_blocking(move || match (&id, &asked) {
+            (Some(id), Asked::Hash(paths)) => crate::kept_both::listed(id, paths, deletes),
+            (Some(id), _) => crate::kept_both::list(id, deletes),
+            // None here yet: nothing is there, and nothing was missed.
+            (None, _) => Listing {
+                whole: true,
+                deletes,
+                ..Listing::default()
+            },
+        })
+        .await;
+        let Ok(listing) = listing else { return };
+        let text = listing.text();
+        let mut reader = text.as_bytes();
+        match send_reader(route, &key, &mut reader, text.len() as u64).await {
+            Ok(_) => tracing::info!("A kept folder's list sent ({} files)", listing.files.len()),
+            Err(e) => tracing::warn!("A kept folder's list was not sent: {e}"),
+        }
+    });
+}
+
+/// The port a phone's request says it listens on, if it says one.
+fn asked_port(body: &serde_json::Value) -> Option<u16> {
+    body.get("port")
+        .and_then(|v| v.as_u64())
+        .and_then(|p| u16::try_from(p).ok())
+        .filter(|p| *p != 0)
+}
+
 /// A download that passed every check, holding its transfer slot.
 struct Fetch {
     /// How the bytes reach the phone that asked.
@@ -1141,12 +1267,7 @@ fn plan_fetch(
     body: &serde_json::Value,
     sender: &dyn DeviceSender,
 ) -> std::result::Result<Fetch, String> {
-    let port = body
-        .get("port")
-        .and_then(|v| v.as_u64())
-        .and_then(|p| u16::try_from(p).ok())
-        .filter(|p| *p != 0);
-    let reach = reach(sender, port)?;
+    let reach = reach(sender, asked_port(body))?;
     // Taken before an offer is redeemed, so a busy desktop does not spend
     // one of the phone's tries.
     let slot = transfer_slots().take(sender.device_id())?;
@@ -1943,6 +2064,9 @@ struct Incoming<'a> {
     /// is checked to land inside this folder (the kept folder itself); any
     /// other file never overwrites one (`name (1)`).
     replace: Option<&'a Path>,
+    /// For a folder kept the same on both: what it may replace, looked at
+    /// again and put aside right before the file goes in.
+    guard: Option<crate::kept_folders::Guard>,
 }
 
 /// Reach the phone by `route` and receive one file with the resumable
@@ -1964,6 +2088,7 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
         on_saved,
         modified,
         replace,
+        guard,
     } = incoming;
     if size == 0 || size > MAX_FILE_BYTES {
         return Err(io_error(
@@ -2079,7 +2204,9 @@ async fn receive_file(route: Route, key: &str, incoming: Incoming<'_>) -> Result
                     let _in_use = in_use_guard;
                     let began = std::time::Instant::now();
                     let placed = match &replace {
-                        Some(top) => place_replacing(&part_path, &dir, &name, modified, top).await,
+                        Some(top) => {
+                            place_replacing(&part_path, &dir, &name, modified, top, guard).await
+                        }
                         None => place(&part_path, &dir, &name, modified).await,
                     };
                     records.remove(&device, &source);
@@ -2165,6 +2292,7 @@ pub(crate) async fn receive_offered(
             }),
             modified: received_date(offer),
             replace: None,
+            guard: None,
         },
     )
     .await
@@ -2252,13 +2380,15 @@ pub(crate) async fn place(
 /// is a folder that no longer lies inside `top` (the kept folder): its real
 /// path is read again right before the move, since a link could have been
 /// put in the way since the file was accepted, and the folder is not made
-/// again here, so nothing is made through one.
+/// again here, so nothing is made through one. With a `guard`, what it may
+/// replace is put aside right before, once the bytes are beside it.
 pub(crate) async fn place_replacing(
     part: &Path,
     dir: &Path,
     name: &str,
     modified: Option<std::time::SystemTime>,
     top: &Path,
+    guard: Option<crate::kept_folders::Guard>,
 ) -> Result<PathBuf> {
     let real_dir = tokio::fs::canonicalize(dir)
         .await
@@ -2282,7 +2412,28 @@ pub(crate) async fn place_replacing(
             "a folder or a link is where the file goes",
         ));
     }
-    if tokio::fs::rename(part, &final_path).await.is_err() {
+    if let Some(guard) = guard {
+        // Beside its place first, however long a copy takes: hidden, so no
+        // listing names it.
+        let beside = real_dir.join(format!(".pd-{}.part", uuid::Uuid::new_v4().simple()));
+        let mut came = tokio::fs::rename(part, &beside).await;
+        if came.is_err() {
+            came = tokio::fs::copy(part, &beside).await.map(|_| ());
+        }
+        let placed = match came {
+            Ok(()) => {
+                let (from, to) = (beside.clone(), final_path.clone());
+                tokio::task::spawn_blocking(move || guard.put(&from, &to))
+                    .await
+                    .unwrap_or_else(|e| Err(e.to_string()))
+            }
+            Err(e) => Err(e.to_string()),
+        };
+        if let Err(e) = placed {
+            let _ = tokio::fs::remove_file(&beside).await;
+            return Err(io_error("place", e));
+        }
+    } else if tokio::fs::rename(part, &final_path).await.is_err() {
         // Another volume: a name of its own beside the file, short whatever
         // the file's name is.
         let beside = dir.join(format!(".pd-{}.part", uuid::Uuid::new_v4().simple()));
@@ -2473,7 +2624,7 @@ mod tests {
         std::fs::write(dir.join("in").join("a.txt"), b"old").unwrap();
         let part = dir.join("a.part");
         std::fs::write(&part, b"newer bytes").unwrap();
-        let placed = place_replacing(&part, &dir.join("in"), "a.txt", Some(june), &dir)
+        let placed = place_replacing(&part, &dir.join("in"), "a.txt", Some(june), &dir, None)
             .await
             .unwrap();
         assert_eq!(
@@ -2497,7 +2648,7 @@ mod tests {
         let part = dir.join("c.part");
         std::fs::write(&part, b"x").unwrap();
         assert!(
-            place_replacing(&part, &dir.join("in"), "d", None, &dir)
+            place_replacing(&part, &dir.join("in"), "d", None, &dir, None)
                 .await
                 .is_err()
         );
@@ -2517,6 +2668,7 @@ mod tests {
                 "x.bin",
                 None,
                 &dir.join("in"),
+                None,
             )
             .await;
             assert!(err.is_err());
@@ -2524,7 +2676,7 @@ mod tests {
             // A folder that is gone is not made again here.
             let gone = dir.join("in").join("gone");
             assert!(
-                place_replacing(&part, &gone, "x.bin", None, &dir.join("in"))
+                place_replacing(&part, &gone, "x.bin", None, &dir.join("in"), None)
                     .await
                     .is_err()
             );
@@ -2970,6 +3122,7 @@ mod tests {
             on_saved: Box::new(|_| {}),
             modified: None,
             replace: None,
+            guard: None,
         }
     }
 

@@ -349,6 +349,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Kept folders may mirror deletions",
         Section::Phones,
     ),
+    (
+        "kept_folders_both_ways",
+        "Kept folders both ways",
+        Section::Phones,
+    ),
     ("notes_file", "Notes from phones go in", Section::Phones),
     (
         "cast_control",
@@ -1010,6 +1015,7 @@ pub fn applies_live(key: &str) -> bool {
             | "kept_folders_root"
             | "kept_folders_cap_gb"
             | "kept_folders_allow_delete"
+            | "kept_folders_both_ways"
             | "remember_screen_grant"
             | "gnome_unattended"
             // Read as each link is asked for, and each tick of one that is on.
@@ -2547,6 +2553,17 @@ impl SettingsForm {
                     note(
                         ui,
                         "Off, nothing is ever deleted from a kept folder. On, only plain files inside that phone's own folder here, and only ones it names; this and the phone's own Mirror deletions switch must both be on.",
+                    );
+                });
+                row(ui, "kept_folders_both_ways", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.kept_folders_both_ways,
+                        "a phone may keep a folder the same here and there",
+                    );
+                    note(
+                        ui,
+                        "Each folder is chosen for it on the phone. What you change in that folder here then goes to the phone too. A file changed on both sides is kept twice, and what is replaced or removed stays up to 30 days in the hidden folder .pocketdesk-removed inside it.",
                     );
                 });
                 // BF4: a file picked for notes from phones fills the box.

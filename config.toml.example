@@ -187,6 +187,9 @@ video_quality = "balanced"
 # kept_folders_cap_gb = 50
 # A phone set to mirror deletions may delete its kept copies here.
 # kept_folders_allow_delete = false
+# A phone may keep a folder the same on both sides: files changed here in that
+# kept folder go to the phone too. Each folder is chosen for it on the phone.
+# kept_folders_both_ways = true
 
 # Serve the folders phones share as a drive (WebDAV, on this computer only).
 # phone_drive = false

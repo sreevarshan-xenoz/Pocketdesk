@@ -235,8 +235,9 @@ pub fn snapshot_with(state_dir: &Path, now_unix: u64, running: bool) -> Snapshot
 /// What a kept folder's row says of its size and last run: "12 files · 3.1
 /// MB · last run 5 min ago", or that no run has ended yet.
 pub fn kept_summary(folder: &pocketdesk_core::local::kept_folders::KeptFolder, now: u64) -> String {
+    let ways = if folder.both { " · both ways" } else { "" };
     let held = format!(
-        "{} · {}",
+        "{} · {}{ways}",
         crate::words::count(folder.files as usize, "file", "files"),
         crate::words::human_size(folder.bytes)
     );
@@ -3160,6 +3161,8 @@ mod tests {
             deleted: 0,
             deletes_skipped: 0,
             mirror: false,
+            both: false,
+            was_both: false,
             errors: Vec::new(),
         }
     }
@@ -3180,6 +3183,8 @@ mod tests {
             kept_summary(&failing, 1_000),
             "12 files · 1.0 KB · last run 1 min ago · 2 files not sent"
         );
+        failing.both = true;
+        assert!(kept_summary(&failing, 1_000).starts_with("12 files · 1.0 KB · both ways · last"));
     }
 
     #[test]

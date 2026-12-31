@@ -241,6 +241,12 @@ pub struct Config {
     /// here unless this and the phone's own switch are both on.
     #[serde(default)]
     pub kept_folders_allow_delete: bool,
+
+    /// Whether a phone may keep a folder the same on both sides: files
+    /// changed here in that kept folder then go to the phone too. On by
+    /// default: each folder is chosen for it on the phone.
+    #[serde(default = "default_true")]
+    pub kept_folders_both_ways: bool,
     /// The window showing a phone's screen controls the phone, when the
     /// phone allows it (C8); off, the window only shows.
     #[serde(default = "default_true")]
@@ -1022,6 +1028,7 @@ impl Default for Config {
             kept_folders_root: String::new(),
             kept_folders_cap_gb: default_kept_folders_cap_gb(),
             kept_folders_allow_delete: false,
+            kept_folders_both_ways: true,
             cast_control: true,
             phone_apps_page: true,
             phone_apps_pin: true,
@@ -1351,6 +1358,7 @@ impl Config {
         "kept_folders_root",
         "kept_folders_cap_gb",
         "kept_folders_allow_delete",
+        "kept_folders_both_ways",
         "cast_control",
         "phone_apps_page",
         "phone_apps_pin",
