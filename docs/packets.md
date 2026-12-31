@@ -70,6 +70,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.notification_open` |  | yes |  | notification |
 | `kdeconnect.pocketdesk.notification_reply` | yes |  | Clipboard | notification_reply |
 | `kdeconnect.pocketdesk.open_program` | yes | yes | Input | open_program |
+| `kdeconnect.pocketdesk.open_windows` | yes | yes | Input | open_windows |
 | `kdeconnect.pocketdesk.pair` | yes | yes | none (any phone: pairing) | pair |
 | `kdeconnect.pocketdesk.peek` | yes |  | Peek | peek |
 | `kdeconnect.pocketdesk.phone_action` |  | yes |  | links |

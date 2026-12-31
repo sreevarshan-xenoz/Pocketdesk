@@ -158,6 +158,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         | "kdeconnect.pocketdesk.virtual_screen"
         // Opening a program of the computer's menu, as with its pointer.
         | "kdeconnect.pocketdesk.open_program"
+        // The open windows, brought up or closed as with its pointer.
+        | "kdeconnect.pocketdesk.open_windows"
         // A scanned code, typed as with its keyboard.
         | "kdeconnect.pocketdesk.type_text"
         // The slideshow here moved from the phone, its notes shown there.
@@ -649,6 +651,10 @@ mod tests {
             ("kdeconnect.pocketdesk.brightness", Some(Capability::Power)),
             (
                 "kdeconnect.pocketdesk.open_program",
+                Some(Capability::Input),
+            ),
+            (
+                "kdeconnect.pocketdesk.open_windows",
                 Some(Capability::Input),
             ),
             ("kdeconnect.pocketdesk.type_text", Some(Capability::Input)),

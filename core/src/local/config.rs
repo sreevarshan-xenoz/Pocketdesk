@@ -346,6 +346,10 @@ pub struct Config {
     /// one: what it could do with the pointer in a session.
     #[serde(default = "default_true")]
     pub open_programs: bool,
+    /// Tell a phone with Input the windows open on this computer, and bring
+    /// one to the front, minimize it or ask it to close, with no session.
+    #[serde(default = "default_true")]
+    pub open_windows: bool,
     /// Type the barcodes and QR codes a phone with Input scans where the
     /// cursor is, with no session.
     #[serde(default = "default_true")]
@@ -1029,6 +1033,7 @@ impl Default for Config {
             end_programs: false,
             phone_brightness: true,
             open_programs: true,
+            open_windows: true,
             type_codes: true,
             phone_printing: true,
             virtual_screens: true,
@@ -1352,6 +1357,7 @@ impl Config {
         "end_programs",
         "phone_brightness",
         "open_programs",
+        "open_windows",
         "type_codes",
         "phone_printing",
         "virtual_screens",
