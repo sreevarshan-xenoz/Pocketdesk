@@ -79,10 +79,48 @@ pub fn rename_new(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()
     }
 }
 
+/// `path` as Windows takes one of 260 characters or more (`\\?\`), as the
+/// standard library writes it for its own calls; a shorter one as it is.
+#[cfg(windows)]
+fn long_path(path: &Path) -> io::Result<PathBuf> {
+    use std::path::{Component, Prefix};
+    /// A folder's limit, the lower one.
+    const SHORT: usize = 248;
+    let whole = std::path::absolute(path)?;
+    if whole.as_os_str().len() < SHORT {
+        return Ok(path.to_path_buf());
+    }
+    let start = match whole.components().next() {
+        Some(Component::Prefix(p)) => p.kind(),
+        _ => return Ok(whole),
+    };
+    let mut long = std::ffi::OsString::new();
+    match start {
+        Prefix::Disk(_) => {
+            long.push(r"\\?\");
+            long.push(&whole);
+        }
+        Prefix::UNC(server, share) => {
+            long.push(r"\\?\UNC\");
+            long.push(server);
+            long.push(r"\");
+            long.push(share);
+            for part in whole.components().skip(2) {
+                long.push(r"\");
+                long.push(part);
+            }
+        }
+        // Written so already, or a device.
+        _ => return Ok(whole),
+    }
+    Ok(PathBuf::from(long))
+}
+
 #[cfg(windows)]
 fn rename_new_once(from: &Path, to: &Path) -> io::Result<()> {
     use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
     use windows::core::HSTRING;
+    let (from, to) = (long_path(from)?, long_path(to)?);
     // No flag: neither replaced nor copied to another volume.
     unsafe {
         MoveFileExW(
@@ -318,6 +356,35 @@ mod tests {
         assert_eq!(std::fs::read(&a).unwrap(), b"again");
         assert_eq!(std::fs::read(&b).unwrap(), b"a");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_rename_to_a_new_name_takes_a_path_of_any_length() {
+        let dir = temp_dir("long");
+        let deep = dir.join("d".repeat(100)).join("e".repeat(100));
+        std::fs::create_dir_all(&deep).unwrap();
+        let (a, b) = (dir.join("a"), deep.join("f".repeat(200)));
+        std::fs::write(&a, "a").unwrap();
+        rename_new(&a, &b).unwrap();
+        assert_eq!(std::fs::read(&b).unwrap(), b"a");
+        rename_new(&b, &a).unwrap();
+        assert_eq!(std::fs::read(&a).unwrap(), b"a");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_long_path_is_written_as_windows_takes_it() {
+        let name = "x".repeat(250);
+        let long = |p: String| long_path(Path::new(&p)).unwrap().display().to_string();
+        assert_eq!(long(r"C:\a\b".into()), r"C:\a\b");
+        assert_eq!(long(format!(r"C:\a/{name}")), format!(r"\\?\C:\a\{name}"));
+        assert_eq!(
+            long(format!(r"\\srv\share\a\{name}")),
+            format!(r"\\?\UNC\srv\share\a\{name}")
+        );
+        let done = format!(r"\\?\C:\{name}");
+        assert_eq!(long(done.clone()), done);
     }
 
     /// The two ways for a disk that has no rename which replaces nothing.
