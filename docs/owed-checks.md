@@ -2,13 +2,13 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1705 open items.
+1711 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 22 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 331 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 337 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
@@ -1131,6 +1131,15 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - On the Linux computer with Hyprland, windows are listed the last used first; a tap goes to one on another workspace, and close closes it. (where: owner)
 - In a session, the sheet closes once the window came up. (where: owner)
 - "Open windows on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+**329. Saved texts**
+
+- Write a text of three lines and tap it with a text editor open on the Windows PC: it is typed with its lines. (where: owner)
+- One with "Press Enter after" in a chat's box is sent. (where: owner)
+- The texts are still there after the phone restarts. (where: owner)
+- In a session, the sheet closes once the text is typed. (where: owner)
+- In a session on the Linux computer, "Send text" with a few thousand characters into a browser: all of it arrives and the browser stays open. (where: owner)
+- "Type texts saved on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
 
 ## A phone with a SIM
 

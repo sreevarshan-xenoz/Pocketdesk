@@ -80,6 +80,7 @@ fun QuickSettingsSheet(
     onOpenDeck: () -> Unit,
     onOpenPrograms: () -> Unit,
     onOpenWindows: () -> Unit,
+    onOpenTexts: () -> Unit,
     micOn: Boolean,
     onSetMic: (Boolean) -> Unit,
     privacyGrab: Boolean,
@@ -159,6 +160,7 @@ fun QuickSettingsSheet(
             // Each row its own glyph (AJ4: Send text and Deck shared the
             // keyboard, Type phone clipboard the clipboard of Clipboard sync).
             OpenRow(LlIcons.Pen, stringResource(R.string.row_send_text), null, onSendText)
+            OpenRow(LlIcons.Keyboard, stringResource(R.string.saved_texts), null, onOpenTexts)
             ActionRow(LlIcons.Keyboard, stringResource(R.string.row_type_clipboard), onTypeClipboard)
             OpenRow(LlIcons.Folder, stringResource(R.string.row_files), null, onOpenFiles)
             OpenRow(LlIcons.Play, stringResource(R.string.row_tasks), null, onOpenTasks)

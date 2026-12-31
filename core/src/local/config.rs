@@ -354,6 +354,10 @@ pub struct Config {
     /// cursor is, with no session.
     #[serde(default = "default_true")]
     pub type_codes: bool,
+    /// Type the texts saved on a phone with Input where the cursor is, with no
+    /// session.
+    #[serde(default = "default_true")]
+    pub type_saved_texts: bool,
     /// Offer this computer's printers to a phone with Files, in its own
     /// print dialog, and print what it sends.
     #[serde(default = "default_true")]
@@ -1035,6 +1039,7 @@ impl Default for Config {
             open_programs: true,
             open_windows: true,
             type_codes: true,
+            type_saved_texts: true,
             phone_printing: true,
             virtual_screens: true,
             lend_windows: true,
@@ -1359,6 +1364,7 @@ impl Config {
         "open_programs",
         "open_windows",
         "type_codes",
+        "type_saved_texts",
         "phone_printing",
         "virtual_screens",
         "lend_windows",

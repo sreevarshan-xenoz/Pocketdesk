@@ -289,6 +289,11 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Type codes scanned by phones",
         Section::Phones,
     ),
+    (
+        "type_saved_texts",
+        "Type texts saved on phones",
+        Section::Phones,
+    ),
     ("phone_printing", "Print from phones", Section::Phones),
     ("phone_battery_alerts", "Phones' batteries", Section::Phones),
     (
@@ -966,6 +971,7 @@ pub fn applies_live(key: &str) -> bool {
             | "open_programs"
             | "open_windows"
             | "type_codes"
+            | "type_saved_texts"
             | "phone_printing"
             | "home_assistant"
             | "mqtt_broker"
@@ -2341,6 +2347,13 @@ impl SettingsForm {
                         ui,
                         &mut e.type_codes,
                         "a barcode or QR code scanned by a phone that may use its keyboard is typed where the cursor is",
+                    );
+                });
+                row(ui, "type_saved_texts", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.type_saved_texts,
+                        "a text kept on a phone that may use its keyboard is typed where the cursor is, when tapped there",
                     );
                 });
                 row(ui, "phone_printing", |ui| {

@@ -25,7 +25,7 @@ class CardMenuTest {
     @Test
     fun `the open sections stay short`() {
         val open = CardMenu.sections(peek = true, phoneSound = true, hasWake = true, scan = true, codes = true).filterNot { it.folded }
-        assertEquals(13, open.sumOf { it.actions.size })
+        assertEquals(14, open.sumOf { it.actions.size })
     }
 
     @Test

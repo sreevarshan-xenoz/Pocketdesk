@@ -382,6 +382,9 @@ video_quality = "balanced"
 # Type the barcodes and QR codes a phone with the Input permission scans where
 # the cursor is, with no session.
 # type_codes = true
+# Type the texts saved on a phone with the Input permission where the cursor
+# is, when one is tapped there, with no session.
+# type_saved_texts = true
 # Offer this computer's printers to phones that may send files here, in the
 # phone's own print dialog.
 # phone_printing = true

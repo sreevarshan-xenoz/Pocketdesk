@@ -504,8 +504,9 @@ pub async fn run(config: Config) -> Result<()> {
     hypr_events::start_windows_hud();
 
     // Input injection channel shared between v1 and v2
-    let (input_tx, mut input_rx) =
-        tokio::sync::broadcast::channel::<pocketdesk_core::streaming::SessionInput>(16);
+    let (input_tx, input_rx) = tokio::sync::broadcast::channel::<
+        pocketdesk_core::streaming::SessionInput,
+    >(crate::input_queue::ARRIVING);
     let streaming_config = config.video_quality.to_streaming_config();
     // Read as each session opens its encoder.
     pocketdesk_core::streaming::keyframes::set_smooth(config.smooth_keyframes);
@@ -644,6 +645,7 @@ pub async fn run(config: Config) -> Result<()> {
     }
     // Spawn input injection task — receives InputPacket from the QUIC
     // streaming channel and injects them into the host system.
+    let mut input = crate::input_queue::waiting(input_rx);
     tokio::spawn(async move {
         tracing::info!("Input injection task started");
         // The latency probe's test pattern is the screen here, so none of
@@ -683,7 +685,7 @@ pub async fn run(config: Config) -> Result<()> {
         let mut sweep = tokio::time::interval(Duration::from_secs(1));
         loop {
             let received = tokio::select! {
-                received = input_rx.recv() => received,
+                received = input.recv() => received,
                 _ = sweep.tick() => {
                     if let Some(injector) = injector.as_mut() {
                         release_ended(injector, &mut gamepads, &mut held);
@@ -692,7 +694,7 @@ pub async fn run(config: Config) -> Result<()> {
                 }
             };
             match received {
-                Ok((session, packet)) => {
+                Some((session, packet)) => {
                     if latency_probe::divert(probe, &latency_probe::POINTER, &packet) {
                         continue;
                     }
@@ -740,17 +742,20 @@ pub async fn run(config: Config) -> Result<()> {
                     held.entry(session).or_default().note(&packet);
                     let state = gamepads.entry(session).or_insert(0);
                     let saved = injector.swap_gamepad_buttons(*state);
-                    if let Err(e) = handle_input_packet(injector, packet) {
+                    // A long text takes seconds: not on this worker, which
+                    // the input still coming in may need.
+                    let done = match packet {
+                        InputPacket::Text(_) => {
+                            crate::state::off_the_workers(|| handle_input_packet(injector, packet))
+                        }
+                        packet => handle_input_packet(injector, packet),
+                    };
+                    if let Err(e) = done {
                         tracing::warn!("Input injection error: {e}");
                     }
                     *state = injector.swap_gamepad_buttons(saved);
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
-                    tracing::warn!("Input injection lagged by {n} messages, dropped oldest");
-                }
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                    break;
-                }
+                None => break,
             }
         }
 

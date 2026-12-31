@@ -11,7 +11,7 @@ package dev.pocketdesk.android.ui
 object CardMenu {
     enum class Action {
         WAKE, PEEK, PROGRAMS, WINDOWS, SOUND, STATE, COMMAND,
-        CAST, CAMERA, SCAN, CODES, PHONE_SOUND, EARLIER_COPY,
+        CAST, CAMERA, SCAN, CODES, TEXTS, PHONE_SOUND, EARLIER_COPY,
         CHECK, WAKE_SETTINGS, ALLOWED, DEVICES, INTRODUCE, RENAME, REMOVE,
     }
 
@@ -52,6 +52,7 @@ object CardMenu {
                 add(Action.CAMERA)
                 if (scan) add(Action.SCAN)
                 if (codes) add(Action.CODES)
+                add(Action.TEXTS)
                 // M7: Android 10 and later only.
                 if (phoneSound) add(Action.PHONE_SOUND)
                 add(Action.EARLIER_COPY)

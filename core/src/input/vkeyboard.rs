@@ -52,7 +52,32 @@ pub(super) fn within<T: Send + 'static>(
 
 /// Keys sent between two waits for the compositor, so a long text never
 /// fills the socket.
-const KEYS_PER_WAIT: usize = 200;
+const KEYS_PER_WAIT: usize = 20;
+
+/// How many characters a second a long text goes at. The compositor hands
+/// each key on without waiting for the program in front, and disconnects one
+/// that falls behind by more than its socket holds: Sway closed a terminal
+/// that way 5000 characters into a text sent at once, and Xwayland, with
+/// every X program, before 4000. Twice this was fine in both.
+const A_SECOND: u32 = 1000;
+
+/// What goes at once, before the rest is held to [`A_SECOND`].
+const AT_ONCE: u32 = 200;
+
+/// Holds a long text to [`A_SECOND`].
+struct Pace {
+    /// When what was sent so far is read, at that rate.
+    read_by: Instant,
+}
+
+impl Pace {
+    /// How long to wait at `now` before `keys` more are sent.
+    fn wait(&mut self, keys: usize, now: Instant) -> Duration {
+        let each = Duration::from_secs(1) / A_SECOND;
+        self.read_by = self.read_by.max(now) + each * keys as u32;
+        self.read_by.saturating_duration_since(now + each * AT_ONCE)
+    }
+}
 
 /// The event state every Wayland input object here shares.
 pub(super) struct State;
@@ -75,6 +100,7 @@ pub struct VirtualKeyboard {
     /// The characters of the keymap uploaded last, so the same set is not
     /// uploaded again (every focused app recompiles a keymap).
     uploaded: Vec<char>,
+    pace: Pace,
 }
 
 impl VirtualKeyboard {
@@ -99,6 +125,9 @@ impl VirtualKeyboard {
             queue,
             keyboard,
             uploaded: Vec::new(),
+            pace: Pace {
+                read_by: Instant::now(),
+            },
         };
         vk.wait().map_err(|e| failed(&e))?;
         Ok(vk)
@@ -122,6 +151,7 @@ impl VirtualKeyboard {
                 self.uploaded = keys;
             }
             for chunk in presses.chunks(KEYS_PER_WAIT) {
+                std::thread::sleep(self.pace.wait(chunk.len(), Instant::now()));
                 for &index in chunk {
                     // evdev code = xkb keycode - 8; the keymap's keys start at 9.
                     let key = index as u32 + 1;
@@ -243,3 +273,22 @@ impl Dispatch<WlCallback, Arc<AtomicBool>> for State {
 wayland_client::delegate_noop!(State: ignore WlSeat);
 wayland_client::delegate_noop!(State: ZwpVirtualKeyboardManagerV1);
 wayland_client::delegate_noop!(State: ZwpVirtualKeyboardV1);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_text_goes_at_once_and_a_long_one_at_its_pace() {
+        let start = Instant::now();
+        let mut pace = Pace { read_by: start };
+        let ms = |ms| start + Duration::from_millis(ms);
+        assert_eq!(pace.wait(AT_ONCE as usize, start), Duration::ZERO);
+        assert_eq!(pace.wait(20, start), Duration::from_millis(20));
+        assert_eq!(pace.wait(20, ms(20)), Duration::from_millis(20));
+        // Part of it was read meanwhile.
+        assert_eq!(pace.wait(100, ms(140)), Duration::ZERO);
+        // A pause saves up no more than what goes at once.
+        assert_eq!(pace.wait(300, ms(60_000)), Duration::from_millis(100));
+    }
+}

@@ -886,6 +886,11 @@ object Prefs {
         bump()
     }
 
+    /** The texts its owner types often, as `SavedTexts` writes them. */
+    fun savedTexts(ctx: Context): String? = prefs(ctx).getString("saved_texts", null)
+
+    fun setSavedTexts(ctx: Context, json: String) = prefs(ctx).edit { putString("saved_texts", json) }
+
     /** A scanned code is typed on the computer at once, not after a tap. */
     fun typeCodesAtOnce(ctx: Context): Boolean =
         prefs(ctx).getBoolean(KEY_TYPE_CODES_AT_ONCE, true)
