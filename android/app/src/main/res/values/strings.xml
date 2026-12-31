@@ -1645,7 +1645,7 @@
     <string name="settings_copies_summary_on">On: what you copy goes to this phone’s own computer by itself, never a sensitive copy. Android says “Pocketdesk pasted from your clipboard” each time</string>
     <!-- Folders kept on my computer -->
     <string name="kept_title">Folders kept on my computer</string>
-    <string name="kept_summary">Folders you pick here are copied to your computer by themselves, one way. Only what is new or changed is sent, and nothing else on the phone is read.</string>
+    <string name="kept_summary">Folders you pick here are copied to your computer by themselves: one way, or both ways for a folder you choose it for. Only what is new or changed is sent, and nothing else on the phone is read.</string>
     <string name="kept_empty">No folder is kept yet. Add one: Android asks you to pick it, and the app gets that folder only.</string>
     <string name="kept_add">Add a folder</string>
     <string name="kept_not_kept">Android keeps no access to that folder</string>
@@ -1691,7 +1691,7 @@
     <string name="kept_computer_own">This phone\'s computer (%1$s)</string>
     <string name="kept_computer_summary">Tap to switch between your computers. Another computer starts from nothing.</string>
     <string name="kept_mirror">Mirror deletions</string>
-    <string name="kept_mirror_summary">Off: a file you delete here stays on the computer. On: it is deleted there too, only if that computer allows it in its settings, and only files this phone kept.</string>
+    <string name="kept_mirror_summary">Off: a file you delete here stays on the computer. On: it is deleted there too, only if that computer allows it in its settings, and only files this phone kept. For a folder kept both ways, a file deleted on the computer then goes here too.</string>
     <string name="kept_run_now">Run now</string>
     <string name="kept_run_now_summary">Copy what is new, whatever the schedule says</string>
     <string name="kept_no_computer">No paired computer to keep folders on</string>
@@ -1702,6 +1702,29 @@
     <string name="kept_refused">The computer does not keep folders for this phone: check its Settings</string>
     <string name="kept_held_many">Deletions held: most files are gone at once, which looks like a missing card</string>
     <string name="kept_held_part">Deletions held: part of the folder could not be read</string>
+    <string name="kept_both">Both ways</string>
+    <string name="kept_both_named">Keep %1$s the same both ways</string>
+    <string name="kept_both_summary">What you change in this folder on the computer comes here too. A file changed on both sides is kept twice. What is replaced or deleted stays up to 30 days in the hidden folder .pocketdesk-removed.</string>
+    <string name="kept_both_pick">Pick %1$s again: Android asks before this app may change it</string>
+    <string name="kept_both_other">That is another folder. Pick %1$s</string>
+    <string name="kept_both_storage">Only folders in the phone\'s own storage or on its card can be kept both ways</string>
+    <string name="kept_both_status">Last run %1$s: %2$d sent, %3$d received, %4$d failed</string>
+    <string name="kept_both_no_write">Android no longer lets this app change the folder: turn Both ways off and on again</string>
+    <string name="kept_both_old">This computer cannot keep folders both ways yet: update Pocketdesk on it</string>
+    <string name="kept_both_refused">Both ways is turned off for this phone on the computer: check its Settings</string>
+    <string name="kept_both_not_there">The folder is not on the computer any more. Nothing was changed. To send it again, turn Both ways off and on</string>
+    <string name="kept_both_names">Some names were left alone: they differ only in capital letters, or the two sides cannot both have them</string>
+    <string name="kept_both_tag">phone %1$s</string>
+    <plurals name="kept_both_twice">
+        <item quantity="one">%1$d file was changed on both sides and is kept twice</item>
+        <item quantity="other">%1$d files were changed on both sides and are kept twice</item>
+    </plurals>
+    <plurals name="kept_both_waiting">
+        <item quantity="one">%1$d file was in use and waits for the next run</item>
+        <item quantity="other">%1$d files were in use and wait for the next run</item>
+    </plurals>
+    <string name="transfer_receiving_folder">Receiving folder %1$s</string>
+    <string name="transfer_sending_kept">Sending folder %1$s</string>
     <!-- A session on a TV, driven with its remote. -->
     <string name="tv_arrows_do">What the arrows do</string>
     <string name="tv_mode_pointer">Pointer</string>

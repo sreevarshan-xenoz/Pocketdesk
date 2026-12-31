@@ -26,7 +26,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * "Folders kept on my computer": folders the owner picked on the phone, each
- * mirrored one way to the computer on a schedule, through the transfer path
+ * mirrored one way to the computer (or, with "Both ways", kept the same on
+ * both sides: [BothRun]) on a schedule, through the transfer path
  * the rest of the app uses (resume, whole-file SHA-256, the transfer
  * service's notice). Each folder is picked with Android's folder picker and
  * kept by its persisted read grant: no storage-wide access, and the owner
@@ -50,7 +51,13 @@ object KeptFolders {
     private const val WORK = "kept-folders"
 
     /** A kept folder: its id on the wire (32 hex digits, its own for good), its tree, and its name. */
-    data class Folder(val id: String, val uri: String, val label: String)
+    data class Folder(
+        val id: String,
+        val uri: String,
+        val label: String,
+        /** Kept the same on both sides, not only copied to the computer. */
+        val both: Boolean = false,
+    )
 
     /** How a folder's last run went. [held] says why deletions were held back, if they were. */
     data class Status(
@@ -59,6 +66,8 @@ object KeptFolders {
         val failed: Int,
         val note: String?,
         val held: KeptRule.Held? = null,
+        /** Files that came from the computer; null for a folder that only goes there. */
+        val received: Int? = null,
     )
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -69,13 +78,13 @@ object KeptFolders {
             val array = JSONArray(prefs(ctx).getString(KEY_FOLDERS, "[]"))
             (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
-                Folder(o.getString("id"), o.getString("uri"), o.getString("label"))
+                Folder(o.getString("id"), o.getString("uri"), o.getString("label"), o.optBoolean("both"))
             }
         }.getOrDefault(emptyList()).filter { KeptRule.validId(it.id) }
 
     private fun save(ctx: Context, folders: List<Folder>) {
         val array = JSONArray()
-        folders.forEach { array.put(JSONObject().put("id", it.id).put("uri", it.uri).put("label", it.label)) }
+        folders.forEach { array.put(JSONObject().put("id", it.id).put("uri", it.uri).put("label", it.label).put("both", it.both)) }
         prefs(ctx).edit { putString(KEY_FOLDERS, array.toString()) }
     }
 
@@ -100,6 +109,42 @@ object KeptFolders {
         return true
     }
 
+    /** Whether this app may write in [folder] too, as both ways needs. */
+    fun writable(ctx: Context, folder: Folder): Boolean =
+        BothPhone.usable(folder.uri.toUri()) && runCatching {
+            ctx.contentResolver.persistedUriPermissions.any { it.isWritePermission && it.uri.toString() == folder.uri }
+        }.getOrDefault(false)
+
+    /** Keep the grant to write in [folder], picked again as [tree]; false for another folder, or when Android keeps none. */
+    fun allowWriting(ctx: Context, folder: Folder, tree: Uri): Boolean {
+        if (tree.toString() != folder.uri) return false
+        val both = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        return runCatching { ctx.contentResolver.takePersistableUriPermission(tree, both) }.isSuccess && writable(ctx, folder)
+    }
+
+    /**
+     * Keep [folder] the same on both sides, or only copy it. Turned off, what
+     * both held is remembered as sent, so the next copy sends only what was
+     * changed here since, and not the phone's older file over a newer one.
+     * What it does replace there, the computer still puts aside.
+     */
+    fun setBoth(ctx: Context, folder: Folder, on: Boolean) {
+        val now = folders(ctx).firstOrNull { it.id == folder.id } ?: return
+        if (now.both == on) return
+        val computerId = target(ctx)?.let { HostStore.pairedDesktopId(ctx, it.address) ?: it.address }
+        if (computerId != null && !on) {
+            val memory = bothMemory(ctx, folder, computerId)
+            val record = runCatching { memory.load() - memory.opened() }.getOrDefault(emptyMap())
+            saveRecord(ctx, folder, computerId, record.mapValues { it.value.mark })
+        }
+        bothMemory(ctx, folder, "").clear()
+        save(ctx, folders(ctx).map { if (it.id == folder.id) it.copy(both = on) else it })
+        prefs(ctx).edit { remove("status_${folder.id}") }
+    }
+
+    fun bothMemory(ctx: Context, folder: Folder, computerId: String) =
+        BothMemory(File(ctx.filesDir, "kept"), folder.id, computerId)
+
     /**
      * Stop keeping [folder]: what was remembered of it goes, and its grant
      * is given back unless another setting still reads the same folder (the
@@ -108,6 +153,7 @@ object KeptFolders {
     fun remove(ctx: Context, folder: Folder) {
         save(ctx, folders(ctx).filterNot { it.id == folder.id })
         recordFile(ctx, folder.id).delete()
+        bothMemory(ctx, folder, "").clear()
         prefs(ctx).edit {
             remove("status_${folder.id}")
             remove("computer_${folder.id}")
@@ -119,6 +165,10 @@ object KeptFolders {
         if (!others) {
             runCatching {
                 ctx.contentResolver.releasePersistableUriPermission(folder.uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            // Its own, as there is none for a folder that only goes one way.
+            runCatching {
+                ctx.contentResolver.releasePersistableUriPermission(folder.uri.toUri(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
         }
         schedule(ctx)
@@ -168,6 +218,7 @@ object KeptFolders {
                 o.getInt("failed"),
                 o.optString("note").ifEmpty { null },
                 o.optString("held").takeIf { it.isNotEmpty() }?.let { runCatching { KeptRule.Held.valueOf(it) }.getOrNull() },
+                if (o.has("received")) o.getInt("received") else null,
             )
         }.getOrNull()
 
@@ -175,6 +226,7 @@ object KeptFolders {
         val o = JSONObject().put("at", status.atMs).put("sent", status.sent).put("failed", status.failed)
         status.note?.let { o.put("note", it) }
         status.held?.let { o.put("held", it.name) }
+        status.received?.let { o.put("received", it) }
         prefs(ctx).edit { putString("status_$id", o.toString()) }
     }
 

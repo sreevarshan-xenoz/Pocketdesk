@@ -2235,6 +2235,10 @@ pub struct ShareTags {
     /// [`FolderPart`] (its folder's stable id, name and path), it replaces
     /// its older copy there, in that folder's own place.
     pub keep: bool,
+    /// For a kept folder that is the same on both sides: the SHA-256 of what
+    /// it may replace there, empty for nothing. None for one that only goes
+    /// one way, which replaces whatever is there.
+    pub was: Option<String>,
 }
 
 /// Send `size` bytes read from `fd` as `name`, taking ownership of the file
@@ -2302,6 +2306,9 @@ fn tag_body(body: &mut serde_json::Value, source: Option<&str>, tags: &ShareTags
     // Only with its folder fields: a kept file has nowhere to go without.
     if tags.keep && tags.folder.is_some() {
         body["keep"] = serde_json::json!(true);
+        if let Some(was) = &tags.was {
+            body["was"] = serde_json::json!(was);
+        }
     }
     if let Some(ms) = tags.modified {
         body[pocketdesk_core::protocol::file_time::FIELD] = serde_json::json!(ms);
@@ -6273,6 +6280,7 @@ mod share_tag_tests {
         };
         tag_body(&mut body, None, &tags);
         assert_eq!(body["keep"], json!(true));
+        assert!(body.get("was").is_none(), "one way");
         assert_eq!(body["folderId"], json!("0123456789abcdef0123456789abcdef"));
         assert_eq!(body["folder"], json!("Notes"));
         assert_eq!(body["path"], json!(["a", "b.txt"]));
