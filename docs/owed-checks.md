@@ -1117,7 +1117,7 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 
 - A Windows or Linux laptop unplugged under 15 %, the phone's screen off and no session open: the phone says "Battery low on <computer>" within about two minutes, once. (where: owner)
 - It goes on down to 5 %: "Battery nearly empty". Plugged in and out again: nothing more until it was above 20 %. (where: owner)
-- A disk filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
+- A disk of 50 GB or more filled with a large file until less than 5 GB is free: the phone says so within ten minutes, once. (where: owner)
 - A phone that was away when it happened says so soon after it connects, if it is still so. (where: owner)
 - "Tell my phones about this computer" off in the computer app's Settings, or "Alerts from the computer" off on the phone: nothing comes. (where: owner)
 

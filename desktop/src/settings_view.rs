@@ -2396,7 +2396,7 @@ impl SettingsForm {
                     );
                     note(
                         ui,
-                        "The battery at 15 % and again at 5 %, not charging; a disk with less than a tenth or 5 GB free. A phone shows them with \"Alerts from the computer\" on, with no session open.",
+                        "The battery at 15 % and again at 5 %, not charging; a disk with less than a tenth free, or less than 5 GB on a large one. A phone shows them with \"Alerts from the computer\" on, with no session open.",
                     );
                 });
                 row(ui, "virtual_screens", |ui| {
