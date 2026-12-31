@@ -10,7 +10,7 @@ package dev.pocketdesk.android.ui
  */
 object CardMenu {
     enum class Action {
-        WAKE, PEEK, PROGRAMS, WINDOWS, SOUND, STATE, COMMAND,
+        WAKE, PEEK, PROGRAMS, WINDOWS, COPIES, SOUND, STATE, COMMAND,
         CAST, CAMERA, SCAN, CODES, TEXTS, PHONE_SOUND, EARLIER_COPY,
         CHECK, WAKE_SETTINGS, ALLOWED, DEVICES, INTRODUCE, RENAME, REMOVE,
     }
@@ -40,6 +40,7 @@ object CardMenu {
                 if (peek) add(Action.PEEK)
                 add(Action.PROGRAMS)
                 add(Action.WINDOWS)
+                add(Action.COPIES)
                 add(Action.SOUND)
                 add(Action.STATE)
                 add(Action.COMMAND)

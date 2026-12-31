@@ -4309,6 +4309,27 @@ pub async fn open_windows(
     ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
 }
 
+/// Ask for the texts of the computer's clipboard history with `find` in them,
+/// for the one it calls `get` whole, or for the one it calls `put` to be on
+/// its clipboard again. Its answer `{ok, error?, off?, entries?, any?, text?,
+/// cut?, put?}`, or `{silent: true}` from one that does not know of this.
+pub async fn computer_copies(
+    address: String,
+    port: u16,
+    find: String,
+    get: String,
+    put: String,
+) -> Result<serde_json::Value, String> {
+    let mut body = serde_json::json!({});
+    for (key, value) in [("find", find), ("get", get), ("put", put)] {
+        if !value.is_empty() {
+            body[key] = serde_json::json!(value);
+        }
+    }
+    let kind = "kdeconnect.pocketdesk.clip_history";
+    ask_or_silent(&address, port, kind, body, ANSWERS_IN).await
+}
+
 /// Type `text`, a scanned code or one its owner `saved`, where the computer's
 /// cursor is, and press `then` ("enter", "tab" or empty). A code goes as one
 /// line. Its answer `{ok, error?, off?}`, or

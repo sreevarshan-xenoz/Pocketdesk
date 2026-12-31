@@ -302,6 +302,7 @@ object RustCore {
     private external fun nativeFindFiles(address: String, port: Int, name: String): String
     private external fun nativeOpenProgram(address: String, port: Int, open: String): String
     private external fun nativeOpenWindows(address: String, port: Int, act: String, id: String): String
+    private external fun nativeComputerCopies(address: String, port: Int, find: String, get: String, put: String): String
     private external fun nativeTypeText(address: String, port: Int, text: String, then: String, saved: Boolean): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
@@ -1692,6 +1693,19 @@ object RustCore {
      */
     fun openWindows(address: String, port: Int, act: String = "", id: String = ""): Result<String> =
         envelope(nativeOpenWindows(address, port, act, id))
+
+    /**
+     * The texts of the computer's clipboard history with [find] in them, the one it calls [get] whole,
+     * or the one it calls [put] on its clipboard again: the answer's JSON, `{"silent":true}` from a
+     * computer that does not know of this. Blocks a few seconds.
+     */
+    fun computerCopies(
+        address: String,
+        port: Int,
+        find: String = "",
+        get: String = "",
+        put: String = "",
+    ): Result<String> = envelope(nativeComputerCopies(address, port, find, get, put))
 
     /**
      * Type [text], a scanned code or one its owner [saved], where the computer's cursor is, and press

@@ -2737,6 +2737,29 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenWin
     to_jstring(&mut env, json)
 }
 
+/// The computer's clipboard history with `find` in it, one text of it whole
+/// (`get`), or one on its clipboard again (`put`): `{"ok": {ok, error?, off?,
+/// entries?, any?, text?, cut?, put?}}`, or `{"ok": {"silent": true}}` from a
+/// computer that does not know of this.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeComputerCopies(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    find: JString<'_>,
+    get: JString<'_>,
+    put: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let find = jstring_to_string(&mut env, &find);
+    let get = jstring_to_string(&mut env, &get);
+    let put = jstring_to_string(&mut env, &put);
+    let asked = api::computer_copies(address, port as u16, find, get, put);
+    let json = envelope(RUNTIME.block_on(asked));
+    to_jstring(&mut env, json)
+}
+
 /// A scanned code or a `saved` text typed where the computer's cursor is, and the key `then`
 /// pressed: `{"ok": {ok, error?, off?}}`, or `{"ok": {"silent": true}}` from
 /// a computer that does not know of this.
