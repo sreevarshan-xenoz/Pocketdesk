@@ -14,6 +14,7 @@ mod cast_view;
 mod clipboard_view;
 mod computer_view;
 mod computers_view;
+mod deck_steps_view;
 mod diagnostics_view;
 mod direct_link_view;
 mod fonts;
