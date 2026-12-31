@@ -62,7 +62,7 @@ private const val SEARCH_CHARS = 64
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
+fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "", onFeatures: () -> Unit = {}) {
     val context = LocalContext.current
     Prefs.observedVersion()
 
@@ -172,6 +172,10 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                         keyboard?.hide()
                         page = topic
                     }
+                }
+                SettingsPageRow(stringResource(R.string.features_title), stringResource(R.string.features_hint), LlIcons.Grid) {
+                    keyboard?.hide()
+                    onFeatures()
                 }
             }
             CompositionLocalProvider(LocalSettingsFilter provides filter) {

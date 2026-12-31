@@ -980,6 +980,7 @@ fun RemoteScreen(
     LaunchedEffect(started) {
         if (started) {
             HostStore.markUsed(context, address)
+            Prefs.didFirstStep(context, FirstSteps.Step.SCREEN)
             wasUp.set(true)
         }
     }

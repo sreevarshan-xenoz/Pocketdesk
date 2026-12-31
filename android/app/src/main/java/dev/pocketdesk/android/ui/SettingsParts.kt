@@ -107,17 +107,22 @@ fun SettingsGroup(topic: SettingsTopic, open: SettingsTopic?, content: @Composab
 
 /** The way to a topic's page: its icon, its name and what is in it. */
 @Composable
-fun SettingsTopicRow(topic: SettingsTopic, onClick: () -> Unit) {
+fun SettingsTopicRow(topic: SettingsTopic, onClick: () -> Unit) =
+    SettingsPageRow(stringResource(topic.label), stringResource(topic.hint), topic.icon, onClick)
+
+/** A row that opens a page of its own. */
+@Composable
+internal fun SettingsPageRow(label: String, hint: String, icon: LlGlyph, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(stringResource(topic.label), style = MaterialTheme.typography.titleMedium) },
+        headlineContent = { Text(label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Text(
-                stringResource(topic.hint),
+                hint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        leadingContent = { IconPlate(topic.icon) },
+        leadingContent = { IconPlate(icon) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }

@@ -43,6 +43,7 @@ import dev.pocketdesk.android.bluetooth.BluetoothNotice
 import dev.pocketdesk.android.pair.SessionPins
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.ui.ConnectScreen
+import dev.pocketdesk.android.ui.FeaturesScreen
 import dev.pocketdesk.android.ui.HomeScreen
 import dev.pocketdesk.android.ui.RemoteInputScreen
 import dev.pocketdesk.android.ui.SoundScreen
@@ -536,7 +537,11 @@ class MainActivity : ComponentActivity() {
                                     Route.SETTINGS -> SettingsScreen(
                                         onBack = { route = Route.HOME },
                                         initialQuery = settingsQuery,
+                                        onFeatures = { route = Route.FEATURES_SETTINGS },
                                     )
+
+                                    Route.FEATURES, Route.FEATURES_SETTINGS ->
+                                        FeaturesScreen(onBack = { route = Navigation.backTo(current) ?: Route.HOME })
 
                                     Route.SCAN -> QrScanScreen(
                                         onCode = { uri ->
@@ -610,6 +615,7 @@ class MainActivity : ComponentActivity() {
                                         onAdd = { route = Route.FORM },
                                         onScan = { route = Route.SCAN },
                                         onOpenSettings = { route = Route.SETTINGS },
+                                        onFeatures = { route = Route.FEATURES },
                                     )
                                 }
                             }

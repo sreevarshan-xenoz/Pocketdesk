@@ -671,6 +671,7 @@ class TransferService : Service() {
             sentTotal++
             offline.reset()
             dev.pocketdesk.android.scan.ScanFiles.arrived(this, uri)
+            dev.pocketdesk.android.Prefs.didFirstStep(this, dev.pocketdesk.android.ui.FirstSteps.Step.FILE)
         } else {
             lastError = result.exceptionOrNull()?.message
             Log.w(TAG, "sending $name failed: $lastError")

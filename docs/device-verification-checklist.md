@@ -4478,3 +4478,14 @@ Built 2026-12-31. The words of a paper scanned with the phone are put in its PDF
 - [ ] A page scanned a little crooked, to the Windows PC: a word searched for is marked along its line. (where: owner)
 - [ ] The same with the Linux computer, `tesseract` installed. (where: linux)
 - [ ] A Tamil page, with Tamil among the Windows languages or `tesseract-ocr-tam` installed. (where: owner)
+
+## 332. First steps
+
+Built 2026-12-31. A phone with no computer shows three steps, then a card on Home with the next one. Drawn pages only; no real phone has tried it yet.
+
+- [ ] Install the app anew (or clear its data): Home shows the three steps, and "Add computer" leads through pairing. (where: owner)
+- [ ] After pairing, the card's button opens the computer's screen; back on Home that step is ticked. (where: owner)
+- [ ] "Choose a file" sends one, and its step is ticked once it has arrived. (where: owner)
+- [ ] "What Pocketdesk can do" opens from the card and from Settings, and Back returns to where it was opened. (where: owner)
+- [ ] "Skip" puts the card away, also after the app is closed and opened again. (where: owner)
+- [ ] The app updated on a phone that already has a computer: no card. (where: owner)
