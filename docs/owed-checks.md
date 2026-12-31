@@ -2,18 +2,18 @@
 
 Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.py` (C6); CI fails when it is stale. Each open item is placed by its own words and its section's, the first place that matches; a line can say `(where: <place>)` itself. Tick items in the checklist, then run the script again.
 
-1716 open items.
+1722 open items.
 
 | Where | Items |
 |---|---|
 | Here: this Windows box and the test phone (the OPPO), without touching the owner's power, lock or input | 210 |
 | Power, lock or server stop on the owner's Windows box: never run here (the owner's rule) | 22 |
-| Needs the owner's OK on this box: input reaching Windows, or its display settings | 342 |
+| Needs the owner's OK on this box: input reaching Windows, or its display settings | 347 |
 | A phone with a SIM | 42 |
 | A second phone | 20 |
 | Away from home: another network, or through a router | 50 |
 | A second computer | 255 |
-| A Linux desktop (the Azure VM serves for some) | 259 |
+| A Linux desktop (the Azure VM serves for some) | 260 |
 | Other hardware: a foldable, tablet, mouse, game pad, older or newer Android | 115 |
 | By hand or eye on this box: hearing, looking, the tray, drag and drop, a screen reader, a real app | 401 |
 
@@ -1148,6 +1148,14 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 - The screen button puts one on the computer's clipboard; it pastes there. (where: owner)
 - A password copied from a password manager is not listed. (where: owner)
 - "Clipboard history" 0: the phone says where to turn it on. (where: owner)
+
+**331. Text of a scanned paper**
+
+- Scan a printed letter to the Windows PC; some seconds later open the PDF and search for a word in it: it is found, marked where it is printed. (where: owner)
+- Select a line in the PDF and copy it: the text is right, with its spaces. (where: owner)
+- The page looks as it did before. (where: owner)
+- A page scanned a little crooked, to the Windows PC: a word searched for is marked along its line. (where: owner)
+- A Tamil page, with Tamil among the Windows languages or `tesseract-ocr-tam` installed. (where: owner)
 
 ## A phone with a SIM
 
@@ -2570,6 +2578,10 @@ Generated from `docs/device-verification-checklist.md` by `scripts/owed_checks.p
 **326. Type a scanned code**
 
 - GNOME or KDE Plasma locked: the same. (where: linux)
+
+**331. Text of a scanned paper**
+
+- The same with the Linux computer, `tesseract` installed. (where: linux)
 
 ## Other hardware: a foldable, tablet, mouse, game pad, older or newer Android
 

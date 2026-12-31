@@ -4467,3 +4467,14 @@ Built 2026-12-31. With "Clipboard history" above 0 in the computer app's Setting
 - [ ] The screen button puts one on the computer's clipboard; it pastes there. (where: owner)
 - [ ] A password copied from a password manager is not listed. (where: owner)
 - [ ] "Clipboard history" 0: the phone says where to turn it on. (where: owner)
+
+## 331. Text of a scanned paper
+
+Built 2026-12-31. The words of a paper scanned with the phone are put in its PDF by the computer. Made pages were read on Linux; no real scan and no Windows PC yet.
+
+- [ ] Scan a printed letter to the Windows PC; some seconds later open the PDF and search for a word in it: it is found, marked where it is printed. (where: owner)
+- [ ] Select a line in the PDF and copy it: the text is right, with its spaces. (where: owner)
+- [ ] The page looks as it did before. (where: owner)
+- [ ] A page scanned a little crooked, to the Windows PC: a word searched for is marked along its line. (where: owner)
+- [ ] The same with the Linux computer, `tesseract` installed. (where: linux)
+- [ ] A Tamil page, with Tamil among the Windows languages or `tesseract-ocr-tam` installed. (where: owner)
