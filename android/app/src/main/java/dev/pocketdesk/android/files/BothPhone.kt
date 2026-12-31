@@ -188,7 +188,15 @@ class BothPhone(
     /** [file] moved to where this run puts things aside: its document there, or null when it stays. */
     private fun moveAside(file: FolderWalk.File): String? {
         val within = file.path.dropLast(1)
-        return move(file.id, folder(within) ?: return null, folder(aside + within) ?: return null)
+        val from = folder(within) ?: return null
+        val to = folder(aside + within) ?: return null
+        val moved = move(file.id, from, to) ?: return null
+        val now = look(moved, within)
+        if (now?.size == file.size && now.modified == file.modified) return moved
+        // Changed in the moment before: back it goes, unless its name was
+        // taken, and then it stays where it is, whole.
+        move(moved, to, from)
+        return null
     }
 
     private fun move(id: String, from: String, to: String): String? = runCatching {
@@ -228,10 +236,29 @@ class BothPhone(
 
         fun usable(tree: Uri): Boolean = tree.authority == STORAGE
 
+        /** Whether [tree] is in the phone's own storage, which the app's own files share. */
+        private fun isPhones(volume: String) = volume == "primary" || volume == "home"
+
+        /**
+         * Whether a file of [size] bytes can come to [tree]: it is whole in
+         * the app's own storage first, with [own] bytes free, and [left] of
+         * them stay free, there and where the folder is.
+         */
+        fun hasRoom(tree: Uri, size: Long, own: Long, left: Long): Boolean {
+            val volume = runCatching { DocumentsContract.getTreeDocumentId(tree).substringBefore(':') }.getOrDefault("primary")
+            return roomFor(size, own, free(tree), isPhones(volume), left)
+        }
+
+        /** [hasRoom], of the bytes free: [there] is null when it cannot be told, and [same] is one storage for both. */
+        fun roomFor(size: Long, own: Long, there: Long?, same: Boolean, left: Long): Boolean {
+            val copies = if (same) 2 else 1
+            return own - left >= size * copies && (there == null || there - left >= size * copies)
+        }
+
         /** The bytes free where [tree] is: the phone's own storage or its card; null when that cannot be told. */
         fun free(tree: Uri): Long? = runCatching {
             val volume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
-            val at = if (volume == "primary" || volume == "home") Environment.getExternalStorageDirectory() else File("/storage", volume)
+            val at = if (isPhones(volume)) Environment.getExternalStorageDirectory() else File("/storage", volume)
             StatFs(at.path).availableBytes
         }.getOrNull()
 
@@ -261,12 +288,15 @@ class BothPhone(
 /**
  * What a folder kept the same on both sides remembers, in the app's own
  * storage, for each computer by itself: `<id>.<computer>.both`, and
- * `<id>.<computer>.open` with the names being changed now.
+ * `<id>.<computer>.open` with the names being changed now. Once the folder
+ * goes one way again, `<id>.<computer>.unsure` has what files held whose
+ * date was too new to be remembered.
  */
 class BothMemory(private val dir: File, private val id: String, private val computer: String) : BothRun.Memory {
     private val name = "$id.${Sha.of(computer.byteInputStream()).take(16)}"
     private val file = File(dir, "$name.both")
     private val open = File(dir, "$name.open")
+    private val unsure = File(dir, "$name.unsure")
     private val arriving = File(dir, "in")
 
     override fun load(): Map<String, BothRule.Base> =
@@ -294,6 +324,24 @@ class BothMemory(private val dir: File, private val id: String, private val comp
             it.fd.sync()
         }
     }.isSuccess
+
+    /** The files kept by [saveUnsure]. */
+    fun unsure(): Map<String, BothRule.Base> =
+        runCatching { if (unsure.isFile) BothRule.read(unsure.readText(), computer) else emptyMap() }.getOrDefault(emptyMap())
+
+    /** Keep what the files of [record] held for the next copy, where the date does not tell. */
+    fun saveUnsure(record: Map<String, BothRule.Base>) {
+        val files = record.filterValues { it.mark.modified == 0L }
+        if (files.isEmpty()) return forgetUnsure()
+        runCatching {
+            dir.mkdirs()
+            unsure.writeText(BothRule.write(computer, files))
+        }
+    }
+
+    fun forgetUnsure() {
+        unsure.delete()
+    }
 
     override fun arriving(key: String, there: BothRule.There): File {
         arriving.mkdirs()

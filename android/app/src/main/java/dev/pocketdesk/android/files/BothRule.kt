@@ -158,6 +158,16 @@ object BothRule {
     /** A name as a disk may take it for another: in any case, and however its accents are written. */
     fun fold(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFC).lowercase()
 
+    /** Every name the files [keys] take, folded: their own, and the folders' they are in. */
+    fun names(keys: Collection<String>): MutableSet<String> {
+        val names = HashSet<String>()
+        for (key in keys) {
+            var name = fold(key)
+            while (names.add(name) && '/' in name) name = name.substringBeforeLast('/')
+        }
+        return names
+    }
+
     /** Names no person made, which the computer never lists: Windows leaves them in folders. */
     fun isLitter(name: String): Boolean = name.equals("desktop.ini", ignoreCase = true) || name.equals("thumbs.db", ignoreCase = true)
 

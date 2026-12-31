@@ -132,12 +132,11 @@ object KeptFolders {
         val now = folders(ctx).firstOrNull { it.id == folder.id } ?: return
         if (now.both == on) return
         val computerId = target(ctx)?.let { HostStore.pairedDesktopId(ctx, it.address) ?: it.address }
-        if (computerId != null && !on) {
-            val memory = bothMemory(ctx, folder, computerId)
-            val record = runCatching { memory.load() - memory.opened() }.getOrDefault(emptyMap())
-            saveRecord(ctx, folder, computerId, record.mapValues { it.value.mark })
-        }
-        bothMemory(ctx, folder, "").clear()
+        val memory = bothMemory(ctx, folder, computerId.orEmpty())
+        val record = if (computerId == null || on) null else runCatching { memory.load() - memory.opened() }.getOrDefault(emptyMap())
+        if (record != null && computerId != null) saveRecord(ctx, folder, computerId, record.mapValues { it.value.mark })
+        memory.clear()
+        if (record != null) memory.saveUnsure(record)
         save(ctx, folders(ctx).map { if (it.id == folder.id) it.copy(both = on) else it })
         prefs(ctx).edit { remove("status_${folder.id}") }
     }

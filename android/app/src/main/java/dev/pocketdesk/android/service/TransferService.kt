@@ -508,6 +508,17 @@ class TransferService : Service() {
         if (folder.both) return keepBoth(job, folder, tree, rootId, computerId, mirror)
         val plan = FolderWalk.plan(rootId, KEPT_LIMITS) { children(tree, it, sizeRequired = true) }
         val record = KeptFolders.record(this, folder, computerId).toMutableMap()
+        val memory = KeptFolders.bothMemory(this, folder, computerId)
+        val unsure = memory.unsure()
+        if (unsure.isNotEmpty()) {
+            val whole = KeptRule.settle(plan, record, unsure, ::stopped, bothPhone(tree, rootId)::sha)
+            KeptFolders.saveRecord(this, folder, computerId, record)
+            if (!whole) {
+                cancelledAny = true
+                return false
+            }
+            memory.forgetUnsure()
+        }
         val diff = KeptRule.diff(plan, record)
         // A file of no bytes cannot be shared (a share names its bytes), so
         // it is told in the run's own packet: a file emptied on the phone is
@@ -623,28 +634,30 @@ class TransferService : Service() {
         }
         val memory = KeptFolders.bothMemory(this, folder, computerId)
         memory.sweep(System.currentTimeMillis())
-        val phone = BothPhone(
-            contentResolver, tree, rootId, KEPT_LIMITS,
-            children = { children(tree, it, sizeRequired = true) },
-            open = { uri ->
-                // As it is sent: a photo without its place holds other bytes.
-                dev.pocketdesk.android.files.PhotoPlacePrefs.open(this, uri) { contentResolver.openFileDescriptor(it, "r") }.value
-            },
-        )
+        val phone = bothPhone(tree, rootId)
         val computer = BothOverLink(job, folder, tree, memory, mirror)
         val before = plannedSends
+        var plannedFetches = 0
         val run = BothRun(
             phone, computer, memory, mirror,
             tag = getString(R.string.kept_both_tag, java.time.LocalDate.now().toString()),
             now = System::currentTimeMillis,
             stopped = ::stopped,
-            planned = { plannedSends += it },
+            planned = { sends, fetches ->
+                plannedSends += sends
+                plannedFetches = fetches
+            },
         )
         val result = runCatching { run.run() }.onFailure { Log.w(TAG, "a folder kept both ways stopped", it) }
-        val out = result.getOrElse { BothRun.Outcome(failed = 1, cut = true) }
+        val out = result.getOrElse { run.soFar.let { it.copy(failed = it.failed + 1, cut = true) } }
         // What was planned and not reached is not sent; what was found on the way is.
-        plannedSends = maxOf(plannedSends, before + computer.crossed)
-        sendCount += (plannedSends - before - computer.crossed).coerceAtLeast(0)
+        plannedSends = maxOf(plannedSends, before + computer.sends)
+        sendCount += (plannedSends - before - computer.sends).coerceAtLeast(0)
+        // Empty files are sent once the computer has them.
+        sentTotal += (out.sent - computer.sent).coerceAtLeast(0)
+        // And a file has come once it is in its place.
+        savedTotal += out.received
+        receiveCount += out.received + out.failedToCome + (plannedFetches - computer.fetches).coerceAtLeast(0)
         if (stopped()) cancelledAny = true
         keepPacket(job, folder, mirror) {
             put("both", true)
@@ -676,6 +689,16 @@ class TransferService : Service() {
         return !out.cut
     }
 
+    /** The phone's side of a folder kept the same on both, its files read as they are sent. */
+    private fun bothPhone(tree: Uri, rootId: String) = BothPhone(
+        contentResolver, tree, rootId, KEPT_LIMITS,
+        children = { children(tree, it, sizeRequired = true) },
+        open = { uri ->
+            // A photo without its place holds other bytes.
+            dev.pocketdesk.android.files.PhotoPlacePrefs.open(this, uri) { contentResolver.openFileDescriptor(it, "r") }.value
+        },
+    )
+
     /** The computer's side of a folder kept the same on both, over the link. */
     private inner class BothOverLink(
         private val job: Job.Keep,
@@ -684,8 +707,12 @@ class TransferService : Service() {
         private val memory: BothMemory,
         private val mirror: Boolean,
     ) : BothRun.Computer {
-        /** Files that crossed or failed to, each counted once. */
-        var crossed = 0
+        /** Files that went or failed to, each counted once, and those of them that are there. */
+        var sends = 0
+        var sent = 0
+
+        /** Files asked for, each counted once. */
+        var fetches = 0
 
         /** Why the computer takes no part, in words for the owner. */
         var refused: String? = null
@@ -732,11 +759,9 @@ class TransferService : Service() {
         override fun fetch(key: String, size: Long, into: java.io.File): BothRun.Went {
             val name = key.substringAfterLast('/')
             val title = getString(R.string.transfer_receiving_folder, folder.label)
-            crossed++
-            sendCount++
+            fetches++
             // Its bytes come to the app's own storage first, then to the folder.
-            val room = minOf(filesDir.usableSpace - size, BothPhone.free(tree) ?: Long.MAX_VALUE)
-            if (room < size + ROOM_LEFT) {
+            if (!BothPhone.hasRoom(tree, size, filesDir.usableSpace, ROOM_LEFT)) {
                 lastError = getString(R.string.transfer_no_space, name)
                 return BothRun.Went.FAILED
             }
@@ -764,14 +789,15 @@ class TransferService : Service() {
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, file.id)
             val part = RustCore.FolderPart(folder.id, folder.label, file.path, keep = true, was = was)
             val title = getString(R.string.transfer_sending_kept, folder.label)
-            crossed++
-            return went(sendCounted(job.address, job.port, uri, file.path.last(), part, title), counted = true)
+            sends++
+            val result = sendCounted(job.address, job.port, uri, file.path.last(), part, title)
+            if (result.isSuccess) sent++
+            return went(result, counted = true)
         }
 
         private fun went(result: Result<Unit>, counted: Boolean = false): BothRun.Went {
             val error = result.exceptionOrNull()?.message
             if (result.isSuccess) {
-                if (!counted) sentTotal++
                 streak.record(true, null)
                 return BothRun.Went.OK
             }
@@ -793,9 +819,9 @@ class TransferService : Service() {
         }
 
         override fun empty(files: List<Pair<String, String>>): Boolean {
-            crossed += files.size
+            sends += files.size
             sendCount += files.size
-            return tell("empty", files).also { if (it) sentTotal += files.size }
+            return tell("empty", files)
         }
 
         override fun gone(files: List<Pair<String, String>>) = tell("gone", files)

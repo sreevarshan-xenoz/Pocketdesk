@@ -71,6 +71,29 @@ object KeptRule {
         return Diff(send, if (held == null) gone else emptyList(), held)
     }
 
+    /**
+     * Date the files of [record] whose date was too new to be kept (0), where
+     * [sha] says that they still hold what [unsure] says both sides had: such
+     * a file is not new, and must not go over a newer one there. False when
+     * [stopped] before the end.
+     */
+    fun settle(
+        plan: FolderWalk.Plan,
+        record: MutableMap<String, Mark>,
+        unsure: Map<String, BothRule.Base>,
+        stopped: () -> Boolean,
+        sha: (FolderWalk.File) -> String?,
+    ): Boolean {
+        for (file in plan.files) {
+            val key = key(file.path)
+            val base = unsure[key] ?: continue
+            if (record[key] != Mark(file.size, 0)) continue
+            if (stopped()) return false
+            if (sha(file) == base.sha) record[key] = Mark(file.size, file.modified)
+        }
+        return true
+    }
+
     /** A record's text: one line a file, `size`, `modified` and the key, tab apart. */
     fun write(record: Map<String, Mark>): String =
         record.entries.sortedBy { it.key }

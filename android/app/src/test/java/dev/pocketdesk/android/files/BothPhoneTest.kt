@@ -56,6 +56,25 @@ class BothPhoneTest {
         assertEquals(emptyMap<String, BothRule.Base>(), memory.load())
     }
 
+    @Test fun `what a date does not tell is kept for the next copy, until the folder is forgotten`() {
+        val memory = BothMemory(temp, "id", "pc")
+        val new = "new" to BothRule.Base(KeptRule.Mark(3, 0), sha)
+        memory.saveUnsure(mapOf("dated" to BothRule.Base(KeptRule.Mark(1, 2), sha), new))
+        assertEquals(mapOf(new), BothMemory(temp, "id", "pc").unsure())
+        assertEquals(emptyMap<String, BothRule.Base>(), BothMemory(temp, "id", "other").unsure())
+        memory.clear()
+        assertEquals(emptyMap<String, BothRule.Base>(), memory.unsure())
+    }
+
+    @Test fun `a file has room when each storage has it, twice where both are one`() {
+        assertTrue(BothPhone.roomFor(size = 10, own = 25, there = 25, same = true, left = 5))
+        assertFalse(BothPhone.roomFor(size = 10, own = 24, there = 24, same = true, left = 5))
+        assertTrue(BothPhone.roomFor(size = 10, own = 15, there = 15, same = false, left = 5))
+        assertFalse("no room on the card", BothPhone.roomFor(size = 10, own = 99, there = 14, same = false, left = 5))
+        assertFalse("nor in the app's own", BothPhone.roomFor(size = 10, own = 14, there = 99, same = false, left = 5))
+        assertTrue("not told", BothPhone.roomFor(size = 10, own = 15, there = null, same = false, left = 5))
+    }
+
     @Test fun `a download goes on only for the same file as it was`() {
         val memory = BothMemory(temp, "id", "pc")
         val there = BothRule.There(5, 6, null)

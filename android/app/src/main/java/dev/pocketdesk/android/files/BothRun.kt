@@ -23,8 +23,8 @@ class BothRun(
     private val tag: String,
     private val now: () -> Long,
     private val stopped: () -> Boolean,
-    /** Told how many files are to cross, before the first. */
-    private val planned: (Int) -> Unit = {},
+    /** Told how many files are to go to the computer and how many to come, before the first. */
+    private val planned: (Int, Int) -> Unit = { _, _ -> },
 ) {
     /** The folder on the phone. */
     interface Phone {
@@ -119,6 +119,8 @@ class BothRun(
         /** Files changed on both sides, now kept twice. */
         val keptBoth: Int = 0,
         val failed: Int = 0,
+        /** Of [failed], those that were to come from the computer. */
+        val failedToCome: Int = 0,
         /** Files left for the next run, being changed as they were looked at. */
         val waiting: Int = 0,
         val note: Note? = null,
@@ -129,6 +131,12 @@ class BothRun(
     private val record = LinkedHashMap<String, BothRule.Base>()
     private var unsaved = 0
     private var out = Outcome()
+
+    /** When a file that was read began to be. */
+    private val readAt = HashMap<String, Long>()
+
+    /** How far the run is, should it end in an error. */
+    val soFar: Outcome get() = out
 
     fun run(): Outcome {
         record += memory.load()
@@ -161,7 +169,7 @@ class BothRun(
             val base = record[key]
             // Read only where what it holds decides something.
             if (file != null && (base != null || other != null) && !(base != null && BothRule.isAsMarked(base.mark, file))) {
-                hereShas[key] = phone.sha(file)
+                hereShas[key] = read(key, file)
             }
             val act = BothRule.decide(
                 base, file, hereShas[key], other, plan.whole, listing.whole, mirror, listing.deletes,
@@ -175,18 +183,19 @@ class BothRun(
         }
 
         val held = holdRemovals(acts, plan, listing)
-        planned(acts.values.count { it is BothRule.Act.Send || it is BothRule.Act.Fetch } + 2 * acts.values.count { it is BothRule.Act.KeepBoth })
+        val twice = acts.values.count { it is BothRule.Act.KeepBoth }
+        planned(acts.values.count { it is BothRule.Act.Send } + twice, acts.values.count { it is BothRule.Act.Fetch } + twice)
 
         // Settled first: they cost nothing, and a run cut short keeps them.
         acts.forEach { (key, act) ->
             when (act) {
-                is BothRule.Act.Settle -> settle(key, here.getValue(key), act.sha)
+                is BothRule.Act.Settle -> settle(key, here.getValue(key), act.sha, readAt[key] ?: now())
                 BothRule.Act.Forget -> forget(key)
                 BothRule.Act.Wait -> out = out.copy(waiting = out.waiting + 1)
                 else -> Unit
             }
         }
-        val names = (here.keys + listing.files.keys).mapTo(HashSet()) { BothRule.fold(it) }
+        val names = BothRule.names(here.keys + listing.files.keys + listing.left)
         val empties = mutableListOf<Triple<String, FolderWalk.File, String>>()
         for ((key, act) in acts) {
             if (stopped()) return end(cut = true)
@@ -208,14 +217,15 @@ class BothRun(
             if (went == Went.STOP) return end(cut = true)
         }
         // One being saved this moment may be empty only for now.
-        val (made, making) = empties.partition { (_, file, _) -> phone.unchanged(file) && !BothRule.isFresh(file, now()) }
+        val at = now()
+        val (made, making) = empties.partition { (_, file, _) -> phone.unchanged(file) && !BothRule.isFresh(file, at) }
         out = out.copy(waiting = out.waiting + making.size)
         for (chunk in made.chunked(KeptRule.MAX_GONE_PER_PACKET)) {
             if (!computer.empty(chunk.map { it.first to it.third })) return end(cut = true)
             // It answers nothing, so what became of them is looked up.
             val there = computer.hash(chunk.map { it.first })?.files ?: return end(cut = true)
             val (done, not) = chunk.partition { there[it.first]?.size == 0L }
-            done.forEach { (key, file, _) -> settle(key, file, BothRule.EMPTY_SHA) }
+            done.forEach { (key, file, _) -> settle(key, file, BothRule.EMPTY_SHA, at) }
             out = out.copy(sent = out.sent + done.size, failed = out.failed + not.size)
         }
         val gone = acts.mapNotNull { (key, act) -> (act as? BothRule.Act.RemoveThere)?.let { key to it.was } }
@@ -225,8 +235,10 @@ class BothRun(
             chunk.forEach { (key, _) -> record[key]?.let { record[key] = it.copy(asked = true) } }
             memory.save(record)
             if (!computer.gone(chunk)) return end(cut = true)
-            val still = computer.hash(chunk.map { it.first })?.files ?: return end(cut = true)
-            val (left, went) = chunk.partition { it.first in still }
+            val still = computer.hash(chunk.map { it.first }) ?: return end(cut = true)
+            // One it could not look at may be there yet: asked again next time.
+            val unsure = still.left.toHashSet()
+            val (left, went) = chunk.partition { it.first in still.files || it.first in unsure }
             went.forEach { (key, _) -> forget(key) }
             out = out.copy(removed = out.removed + chunk.size - left.size)
         }
@@ -292,8 +304,15 @@ class BothRun(
         }
     }
 
-    private fun settle(key: String, file: FolderWalk.File, sha: String) {
-        record[key] = BothRule.Base(BothRule.mark(file, now()), sha)
+    /** What [file] holds; when that was looked at is kept, for [settle]. */
+    private fun read(key: String, file: FolderWalk.File): String? {
+        readAt[key] = now()
+        return phone.sha(file)
+    }
+
+    /** Both hold [sha], which [file] was seen to hold at [at]: a change since may not show in its date. */
+    private fun settle(key: String, file: FolderWalk.File, sha: String, at: Long) {
+        record[key] = BothRule.Base(BothRule.mark(file, at), sha)
         changed()
     }
 
@@ -301,8 +320,8 @@ class BothRun(
         if (record.remove(key) != null) changed()
     }
 
-    private fun send(key: String, file: FolderWalk.File, sha: String?, was: String): Went {
-        val holds = sha ?: phone.sha(file)
+    private fun send(key: String, file: FolderWalk.File, sha: String?, was: String, at: Long? = readAt[key]): Went {
+        val holds = sha ?: read(key, file)
         if (holds == null) {
             out = out.copy(waiting = out.waiting + 1)
             return Went.OK
@@ -310,7 +329,7 @@ class BothRun(
         val went = computer.send(file, was)
         if (went == Went.OK) {
             out = out.copy(sent = out.sent + 1)
-            settle(key, file, holds)
+            settle(key, file, holds, (if (sha == null) readAt[key] else at) ?: now())
         } else {
             out = out.copy(failed = out.failed + 1)
         }
@@ -325,7 +344,7 @@ class BothRun(
         } else {
             val went = computer.fetch(key, other.size, part)
             if (went != Went.OK) {
-                out = out.copy(failed = out.failed + 1)
+                out = out.copy(failed = out.failed + 1, failedToCome = out.failedToCome + 1)
                 return went
             }
         }
@@ -341,14 +360,14 @@ class BothRun(
             val base = record.remove(key)
             val placed = phone.put(KeptRule.path(key), part, file)
             if (placed == null || placed.size != part.length()) {
-                out = out.copy(failed = out.failed + 1)
+                out = out.copy(failed = out.failed + 1, failedToCome = out.failedToCome + 1)
                 // Not touched after all (no room, say): what was known still holds.
                 if (base != null && file != null && phone.unchanged(file)) record[key] = base
                 changed()
                 return Went.OK
             }
             out = out.copy(received = out.received + 1)
-            settle(key, placed, sha)
+            settle(key, placed, sha, now())
             return Went.OK
         } finally {
             part.delete()
@@ -358,7 +377,9 @@ class BothRun(
     /** [key] was changed on both sides: the phone's takes another name, and each side gets the other's. */
     private fun keepBoth(key: String, file: FolderWalk.File, other: BothRule.There, sha: String?, names: MutableSet<String>): Went {
         val within = file.path.dropLast(1)
-        val name = BothRule.otherName(file.path.last(), tag) { BothRule.fold(KeptRule.key(within + it)) in names }
+        val name = BothRule.otherName(file.path.last(), tag) {
+            BothRule.fold(KeptRule.key(within + it)) in names || phone.isFolder(within + it)
+        }
         if (name == null || !phone.unchanged(file)) {
             out = out.copy(waiting = out.waiting + 1)
             return Went.OK
@@ -376,7 +397,7 @@ class BothRun(
         out = out.copy(keptBoth = out.keptBoth + 1)
         val brought = fetch(key, other, null)
         if (brought == Went.STOP) return brought
-        return send(otherKey, renamed, sha, "")
+        return send(otherKey, renamed, sha, "", readAt[key])
     }
 
     private fun removeHere(key: String, file: FolderWalk.File): Went {

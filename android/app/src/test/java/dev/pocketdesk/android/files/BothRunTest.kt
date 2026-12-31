@@ -52,6 +52,13 @@ class BothRunTest {
         var deaf = false
         val emptyFolders = mutableSetOf<String>()
 
+        /** The computer cannot look at the files it was asked to delete. */
+        var blind = false
+        val unseen = mutableSetOf<String>()
+
+        /** How long a file takes to cross. */
+        var takes = 0L
+
         /** Called at each step, as a person may edit in the middle of a run. */
         var meanwhile: () -> Unit = {}
 
@@ -134,7 +141,7 @@ class BothRunTest {
 
             override fun hash(keys: List<String>): BothRule.Listing {
                 step()
-                return BothRule.Listing(there = true, whole = false, deletes, listed(keys, true), emptyList())
+                return BothRule.Listing(there = true, whole = false, deletes, listed(keys - unseen, true), keys.filter { it in unseen })
             }
 
             override fun fetch(key: String, size: Long, into: File): BothRun.Went {
@@ -163,6 +170,7 @@ class BothRunTest {
                 if (key in computer) return BothRun.Went.FAILED
                 computer[key] = text
                 crossed++
+                clock += takes
                 step()
                 return BothRun.Went.OK
             }
@@ -176,6 +184,7 @@ class BothRunTest {
             override fun gone(files: List<Pair<String, String>>): Boolean {
                 step()
                 if (deletes && !deaf) files.forEach { (key, was) -> room(key, was) }
+                if (blind) unseen += files.map { it.first }
                 return true
             }
         }
@@ -455,6 +464,54 @@ class BothRunTest {
         assertEquals(BothRun.Note.NAMES, w.run().note)
         assertEquals(setOf("photo.JPG", "dir/x", "fine"), w.computer.keys)
         assertEquals(setOf("Photo.jpg", "dir", "fine"), w.phone.keys)
+    }
+
+    @Test fun `a file changed as it was read is read again, however long it took to cross`() {
+        val w = World()
+        w.onPhone("a", "one")
+        w.takes = 60_000
+        // Just saved when the run begins: a second save may have the same date.
+        val saved = w.clock + 60_000
+        w.phone["a"] = "one" to saved
+        w.run()
+        assertEquals("one", w.computer["a"])
+        w.phone["a"] = "two" to saved
+        w.run()
+        assertEquals("two", w.computer["a"])
+    }
+
+    @Test fun `a deletion the computer cannot vouch for is not forgotten`() {
+        val w = six()
+        w.phone.remove("a")
+        w.blind = true
+        w.deaf = true
+        assertEquals(0, w.run().removed)
+        assertTrue("or it would come back", w.record.getValue("a").asked)
+        w.blind = false
+        w.unseen.clear()
+        w.deaf = false
+        assertEquals(1, w.run().removed)
+        assertFalse("a" in w.computer || "a" in w.phone)
+    }
+
+    @Test fun `the other name of a file changed on both sides is not a folder's`() {
+        val w = World()
+        w.onPhone("d/plan", "phone's")
+        w.computer["d/plan"] = "computer's"
+        w.computer["d/plan (phone 2026-12-31)/x"] = "in a folder there"
+        w.emptyFolders += "d/plan (phone 2026-12-31 2)"
+        w.run()
+        assertEquals("phone's", w.computer["d/plan (phone 2026-12-31 3)"])
+        assertEquals("computer's", w.texts()["d/plan"])
+    }
+
+    @Test fun `what fails to come is told apart from what fails to go`() {
+        val w = World()
+        w.onPhone("mine", "1")
+        w.computer["theirs"] = "2"
+        w.full = true
+        val out = w.run()
+        assertEquals(listOf(1, 0, 1, 1), listOf(out.sent, out.received, out.failed, out.failedToCome))
     }
 
     /**

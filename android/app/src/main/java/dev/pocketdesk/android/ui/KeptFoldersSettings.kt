@@ -71,10 +71,11 @@ fun KeptFoldersSection() {
             val folder = KeptFolders.folders(context).firstOrNull { it.id == asking }
             asking = null
             if (tree != null && folder != null) {
-                if (KeptFolders.allowWriting(context, folder, tree)) {
-                    KeptFolders.setBoth(context, folder, true)
-                } else {
-                    Toast.makeText(context, resources.getString(R.string.kept_both_other, folder.label), Toast.LENGTH_LONG).show()
+                when {
+                    tree.toString() != folder.uri ->
+                        Toast.makeText(context, resources.getString(R.string.kept_both_other, folder.label), Toast.LENGTH_LONG).show()
+                    KeptFolders.allowWriting(context, folder, tree) -> KeptFolders.setBoth(context, folder, true)
+                    else -> Toast.makeText(context, notKept, Toast.LENGTH_LONG).show()
                 }
                 version++
             }

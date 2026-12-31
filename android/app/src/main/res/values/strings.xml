@@ -1691,7 +1691,7 @@
     <string name="kept_computer_own">This phone\'s computer (%1$s)</string>
     <string name="kept_computer_summary">Tap to switch between your computers. Another computer starts from nothing.</string>
     <string name="kept_mirror">Mirror deletions</string>
-    <string name="kept_mirror_summary">Off: a file you delete here stays on the computer. On: it is deleted there too, only if that computer allows it in its settings, and only files this phone kept. For a folder kept both ways, a file deleted on the computer then goes here too.</string>
+    <string name="kept_mirror_summary">Off: a file you delete here stays on the computer. On: it is deleted there too, only if that computer allows it in its settings, and only files this phone kept. For a folder kept both ways, a file deleted on the computer is then deleted here too.</string>
     <string name="kept_run_now">Run now</string>
     <string name="kept_run_now_summary">Copy what is new, whatever the schedule says</string>
     <string name="kept_no_computer">No paired computer to keep folders on</string>
