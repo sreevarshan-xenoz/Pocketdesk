@@ -34,9 +34,14 @@ pub async fn read<T: Send + 'static>(still: RgbaImage, turn: T) -> Result<String
 }
 
 /// The words on a page of paper, a JPEG of `width` by `height` pixels, with
-/// where they are on it.
-pub(crate) async fn page(jpeg: bytes::Bytes, width: u32, height: u32) -> Result<Vec<Line>, Unread> {
-    let mut lines = recognise_page(jpeg, width, height).await?;
+/// where they are on it. `turn` as in [`read`].
+pub(crate) async fn page<T: Send + 'static>(
+    jpeg: bytes::Bytes,
+    width: u32,
+    height: u32,
+    turn: T,
+) -> Result<Vec<Line>, Unread> {
+    let mut lines = recognise_page(jpeg, width, height, turn).await?;
     lines.retain(|line| !line.words.is_empty());
     if lines.is_empty() {
         return Err(Unread::NoText);
@@ -157,6 +162,7 @@ mod tesseract {
                 "4" => lines.push(Line {
                     top,
                     height,
+                    tilt: 0.0,
                     words: Vec::new(),
                 }),
                 "5" if number(10).is_some_and(|sure| sure >= SURE) => {
@@ -246,13 +252,27 @@ async fn recognise<T>(still: RgbaImage, _turn: T) -> Result<String, Unread> {
 }
 
 #[cfg(not(windows))]
-async fn recognise_page(jpeg: bytes::Bytes, width: u32, height: u32) -> Result<Vec<Line>, Unread> {
+async fn recognise_page<T>(
+    jpeg: bytes::Bytes,
+    width: u32,
+    height: u32,
+    _turn: T,
+) -> Result<Vec<Line>, Unread> {
     tesseract::page(jpeg, width, height).await
 }
 
 #[cfg(windows)]
-async fn recognise_page(jpeg: bytes::Bytes, width: u32, height: u32) -> Result<Vec<Line>, Unread> {
-    tokio::task::spawn_blocking(move || windows_ocr::page(&jpeg, width, height))
+async fn recognise_page<T: Send + 'static>(
+    jpeg: bytes::Bytes,
+    width: u32,
+    height: u32,
+    turn: T,
+) -> Result<Vec<Line>, Unread> {
+    let read = move || {
+        let _turn = turn;
+        windows_ocr::page(&jpeg, width, height)
+    };
+    tokio::task::spawn_blocking(read)
         .await
         .map_err(|e| Unread::Failed(e.to_string()))?
 }
@@ -362,7 +382,12 @@ mod windows_ocr {
             pocketdesk_core::protocol::peek::fit(still.width(), still.height(), longest).0;
         let back = wide / f64::from(read_at.max(1));
         let mut lines = Vec::new();
-        for line in result(engine, still)?.Lines()? {
+        let read = result(engine, still)?;
+        // Told only when it is known; the places are then of the page turned
+        // back by it about its middle.
+        let tilt = read.TextAngle().and_then(|angle| angle.Value());
+        let tilt = tilt.ok().filter(|a| a.is_finite()).unwrap_or(0.0);
+        for line in read.Lines()? {
             let (mut top, mut bottom) = (f64::MAX, 0f64);
             let mut words = Vec::new();
             for word in line.Words()? {
@@ -378,6 +403,7 @@ mod windows_ocr {
             lines.push(Line {
                 top,
                 height: bottom - top,
+                tilt,
                 words,
             });
         }

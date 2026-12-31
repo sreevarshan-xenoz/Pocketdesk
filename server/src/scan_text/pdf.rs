@@ -30,6 +30,9 @@ pub(crate) struct Word {
 pub(crate) struct Line {
     pub top: f64,
     pub height: f64,
+    /// How far the page is turned, in degrees clockwise: the places above
+    /// are as if it were turned back about its middle.
+    pub tilt: f64,
     pub words: Vec<Word>,
 }
 
@@ -102,32 +105,47 @@ impl Scan {
         at.at += 4;
         at.is("\n")?;
         let mut pages = Vec::new();
-        // Objects 1 and 2 come last; each page is three.
-        let mut next = 3;
-        while at.is("1 0 obj\n").is_none() {
+        // Where each object begins. 1 and 2 come last; each page is three.
+        let mut starts = vec![0, 0];
+        while !bytes.get(at.at..)?.starts_with(b"1 0 obj\n") {
             if pages.len() == MOST_PAGES {
                 return None;
             }
-            pages.push(Self::page(&mut at, next)?);
-            next += 3;
+            pages.push(Self::page(&mut at, &mut starts)?);
         }
-        at.is("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count ")?;
-        (at.number()? == pages.len()).then_some(())?;
-        let end = std::str::from_utf8(bytes.get(at.at..)?).ok()?;
-        let table = at.at + end.find("endobj\nxref\n0 ")? + "endobj\n".len();
-        let told = end
-            .rsplit_once("startxref\n")?
-            .1
-            .strip_suffix("\n%%EOF\n")?;
-        (told.parse() == Ok(table) && !pages.is_empty()).then_some(Self {
+        if pages.is_empty() {
+            return None;
+        }
+        // All that is left is told by what was read: it is that or no scan.
+        starts[0] = at.at;
+        at.is("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")?;
+        starts[1] = at.at;
+        let kids: Vec<String> = pages.iter().map(|p| format!("{} 0 R", p.page)).collect();
+        at.is(&format!(
+            "2 0 obj\n<< /Type /Pages /Count {} /Kids [{}] >>\nendobj\n",
+            pages.len(),
+            kids.join(" ")
+        ))?;
+        let table = at.at;
+        let size = starts.len() + 1;
+        at.is(&format!("xref\n0 {size}\n0000000000 65535 f \n"))?;
+        for start in &starts {
+            at.is(&format!("{start:010} 00000 n \n"))?;
+        }
+        at.is(&format!(
+            "trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n"
+        ))?;
+        (at.at == bytes.len()).then_some(Self {
             pages,
-            objects: next - 1,
+            objects: starts.len(),
             table,
             len: bytes.len(),
         })
     }
 
-    fn page(at: &mut At<'_>, picture: usize) -> Option<Page> {
+    fn page(at: &mut At<'_>, starts: &mut Vec<usize>) -> Option<Page> {
+        let picture = starts.len() + 1;
+        starts.push(at.at);
         at.is(&format!(
             "{picture} 0 obj\n<< /Type /XObject /Subtype /Image /Width "
         ))?;
@@ -143,6 +161,7 @@ impl Scan {
         at.at = jpeg.end;
         at.is("\nendstream\nendobj\n")?;
         let content = picture + 1;
+        starts.push(at.at);
         at.is(&format!("{content} 0 obj\n<< /Length "))?;
         at.number()?;
         at.is(" >>\nstream\nq ")?;
@@ -151,6 +170,7 @@ impl Scan {
         let down = at.points()?;
         at.is(" 0 0 cm /P Do Q\nendstream\nendobj\n")?;
         let page = picture + 2;
+        starts.push(at.at);
         at.is(&format!(
             "{page} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {across} {down}] \
              /Contents {content} 0 R /Resources << /XObject << /P {picture} 0 R >> >> >>\nendobj\n"
@@ -262,6 +282,7 @@ impl Fonts {
     fn write(&mut self, page: &Page, lines: &[Line]) -> String {
         let down: f64 = page.down.parse().unwrap_or_default();
         let scale = down / f64::from(page.height);
+        let middle = (f64::from(page.width) * scale / 2.0, down / 2.0);
         let mut out = String::new();
         for line in lines {
             let size = line.height * scale;
@@ -282,7 +303,20 @@ impl Fonts {
                     continue;
                 }
                 let left = word.left * scale;
-                let _ = write!(out, "BT {stretch:.2} Tz 1 0 0 1 {left:.2} {bottom:.2} Tm");
+                let place = if line.tilt == 0.0 {
+                    format!("1 0 0 1 {left:.2} {bottom:.2}")
+                } else {
+                    // Turned with the page, clockwise about its middle.
+                    let (sin, cos) = line.tilt.to_radians().sin_cos();
+                    let (x, y) = (left - middle.0, bottom - middle.1);
+                    let left = middle.0 + x * cos + y * sin;
+                    let bottom = middle.1 - x * sin + y * cos;
+                    format!(
+                        "{cos:.5} {:.5} {sin:.5} {cos:.5} {left:.2} {bottom:.2}",
+                        -sin
+                    )
+                };
+                let _ = write!(out, "BT {stretch:.2} Tz {place} Tm");
                 // A space after it, so that words copied stay apart.
                 let mut font = None;
                 for (of, code) in letters.into_iter().chain(self.code(' ')) {
@@ -428,6 +462,7 @@ pub(crate) mod tests {
         Line {
             top: 100.0,
             height: 40.0,
+            tilt: 0.0,
             words: words
                 .map(|(i, text)| Word {
                     text: text.to_string(),
@@ -463,6 +498,49 @@ pub(crate) mod tests {
         assert_eq!(text("/Width 1000 ", "/Width 0 "), None);
         assert_eq!(text("/Width 1000 ", "/Width 4000000000 "), None);
         assert_eq!(text("/Count 2", "/Count 3"), None);
+        // Made of the same pieces, but not a scan of ours.
+        assert_eq!(text("/Kids [5 0 R 8 0 R]", "/Kids [5 0 R 9 0 R]"), None);
+        assert_eq!(text("/Size 9 ", "/Size 8 "), None);
+        assert_eq!(text("65535 f \n00", "65535 f \n10"), None);
+        assert_eq!(
+            text("endobj\nxref", "endobj\n9 0 obj\n<< >>\nendobj\nxref"),
+            None
+        );
+    }
+
+    #[test]
+    fn words_of_a_tilted_page_lie_along_its_lines() {
+        // A page as many pixels as points, 600 wide, its words read as if it
+        // were upright; one starts at its middle and one a line above it.
+        let page = Page {
+            jpeg: 0..0,
+            width: 600,
+            height: 800,
+            across: "600".into(),
+            down: "800".into(),
+            picture: 3,
+            content: 4,
+            page: 5,
+        };
+        let word = |left, top| Line {
+            top,
+            height: 20.0,
+            tilt: 90.0,
+            words: vec![Word {
+                text: "ab".into(),
+                left,
+                width: 20.0,
+            }],
+        };
+        let text = Fonts::default().write(&page, &[word(300.0, 380.0), word(400.0, 380.0)]);
+        // A quarter clockwise: what ran to the right runs down.
+        let down = "0.00000 -1.00000 1.00000 0.00000";
+        assert!(text.contains(&format!("{down} 300.00 400.00 Tm")), "{text}");
+        assert!(text.contains(&format!("{down} 300.00 300.00 Tm")), "{text}");
+        let mut upright = word(300.0, 380.0);
+        upright.tilt = 0.0;
+        let text = Fonts::default().write(&page, &[upright]);
+        assert!(text.contains(" 1 0 0 1 300.00 400.00 Tm"), "{text}");
     }
 
     #[test]

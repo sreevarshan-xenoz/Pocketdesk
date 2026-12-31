@@ -160,6 +160,16 @@ impl Drop for Placing {
     }
 }
 
+/// Whether the sender of the file at `path` may still ask if it arrived
+/// whole ([`confirm_placed`]).
+pub(crate) fn may_be_asked_for(path: &Path) -> bool {
+    being_placed()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .any(|p| p.placed.borrow().as_deref() == Some(path))
+}
+
 /// Answer a retry of a file an earlier attempt received whole and is still
 /// placing: the sender hears "saved" once it is there, and sends nothing
 /// again. The earlier attempt announces it.
