@@ -46,6 +46,7 @@ pub mod inbox;
 pub mod input_injector;
 #[cfg(windows)]
 mod input_pen_windows;
+mod input_queue;
 #[cfg(windows)]
 mod input_sendinput;
 #[cfg(windows)]
