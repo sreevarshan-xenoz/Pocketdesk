@@ -109,6 +109,7 @@ pub mod relay;
 pub mod remote_devices;
 pub mod remote_sound;
 pub mod ring_phone;
+pub mod scan_text;
 pub mod screen_text;
 pub mod service;
 pub mod session_telemetry;

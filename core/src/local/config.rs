@@ -452,6 +452,10 @@ pub struct Config {
     /// stay on disk, owner-only.
     #[serde(default)]
     pub clipboard_history: u32,
+    /// Read the words of a paper scanned with a phone as it arrives, on this
+    /// computer, and put them in its PDF, to be searched and copied.
+    #[serde(default = "default_true")]
+    pub scan_text: bool,
     /// Show the texts `clipboard_history` keeps to the phones with the
     /// Clipboard permission, and keep every copy made here, also with no
     /// phone connected.
@@ -1063,6 +1067,7 @@ impl Default for Config {
             computer_introductions: true,
             clipboard_history: 0,
             clipboard_board: true,
+            scan_text: true,
             clipboard_never_from: Vec::new(),
             clipboard_never_like: Vec::new(),
             clipboard_hotkey: String::new(),
@@ -1393,6 +1398,7 @@ impl Config {
         "computer_introductions",
         "clipboard_history",
         "clipboard_board",
+        "scan_text",
         "clipboard_never_from",
         "clipboard_never_like",
         "phone_drive",

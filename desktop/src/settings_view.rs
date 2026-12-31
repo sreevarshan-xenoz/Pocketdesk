@@ -193,6 +193,7 @@ pub const SETTINGS: &[(&str, &str, Section)] = &[
         "Clipboard history on phones",
         Section::Phones,
     ),
+    ("scan_text", "Text of scanned papers", Section::Phones),
     (
         "clipboard_never_from",
         "Never send copies from these programs",
@@ -1017,6 +1018,7 @@ pub fn applies_live(key: &str) -> bool {
             | "direct_link_idle_minutes"
             | "clipboard_history"
             | "clipboard_board"
+            | "scan_text"
             | "clipboard_never_from"
             | "clipboard_never_like"
             | "clipboard_images"
@@ -2367,6 +2369,13 @@ impl SettingsForm {
                         ui,
                         &mut e.type_saved_texts,
                         "a text kept on a phone that may use its keyboard is typed where the cursor is, when tapped there",
+                    );
+                });
+                row(ui, "scan_text", |ui| {
+                    crate::widgets::switch_beside(
+                        ui,
+                        &mut e.scan_text,
+                        "read a paper scanned with a phone as it arrives, on this computer, so its PDF can be searched",
                     );
                 });
                 row(ui, "phone_printing", |ui| {

@@ -205,6 +205,10 @@ video_quality = "balanced"
 # Show those texts to phones with the Clipboard permission, and keep every copy
 # made here, also with no phone connected.
 # clipboard_board = true
+# Read the words of a paper scanned with a phone as it arrives, on this
+# computer (Windows' text recognition, or tesseract on Linux), and put them in
+# its PDF, which can then be searched and copied from.
+# scan_text = true
 # Copies that never leave this computer: from these programs, by file name
 # (Windows only: ["KeePassXC.exe"]), or matching these regular expressions.
 # clipboard_never_from = []

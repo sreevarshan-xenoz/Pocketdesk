@@ -1618,6 +1618,9 @@ pub(crate) fn on_received(path: &Path, size: u64, from: &str, top: Option<&Path>
     {
         crate::plugins::clipboard::put_received_image(path.to_path_buf(), size, from.to_string());
     }
+    if top.is_none() {
+        crate::scan_text::arrived(path, size);
+    }
     // Paused (K2a): listed on the Files page, not announced (its name
     // could show on a shared screen).
     if crate::paused::now() {
