@@ -302,7 +302,7 @@ object RustCore {
     private external fun nativeFindFiles(address: String, port: Int, name: String): String
     private external fun nativeOpenProgram(address: String, port: Int, open: String): String
     private external fun nativeOpenWindows(address: String, port: Int, act: String, id: String): String
-    private external fun nativeTypeText(address: String, port: Int, text: String, then: String): String
+    private external fun nativeTypeText(address: String, port: Int, text: String, then: String, saved: Boolean): String
     private external fun nativePrograms(address: String, port: Int, end: String, force: Boolean): String
     private external fun nativeExecuteRemoteCommand(
         address: String,
@@ -1694,12 +1694,12 @@ object RustCore {
         envelope(nativeOpenWindows(address, port, act, id))
 
     /**
-     * Type [text], a scanned code, where the computer's cursor is, and press [then] ("enter", "tab"
-     * or empty). The answer's JSON, `{"silent":true}` from a computer that does not know of this.
+     * Type [text], a scanned code or one its owner [saved], where the computer's cursor is, and press
+     * [then] ("enter", "tab" or empty). A code goes as one line. The answer's JSON, `{"silent":true}` from a computer that does not know of this.
      * Blocks a few seconds.
      */
-    fun typeText(address: String, port: Int, text: String, then: String): Result<String> =
-        envelope(nativeTypeText(address, port, text, then))
+    fun typeText(address: String, port: Int, text: String, then: String, saved: Boolean = false): Result<String> =
+        envelope(nativeTypeText(address, port, text, then, saved))
 
     /**
      * The files and folders of the computer's home folder with [name] in their names. The answer's

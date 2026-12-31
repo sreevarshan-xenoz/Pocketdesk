@@ -4446,3 +4446,14 @@ Built 2026-12-31. "Open windows" in the menu of a computer's card, and in a sess
 - [ ] In a session, the sheet closes once the window came up. (where: owner)
 - [ ] The computer locked: nothing happens to a window, and the phone says why. (where: power)
 - [ ] "Open windows on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)
+
+## 329. Saved texts
+
+Built 2026-12-31. "Saved texts" in the menu of a computer's card, and in a session's menu. It typed live on a headless Sway; no real phone or Windows PC has tried it yet.
+
+- [ ] Write a text of three lines and tap it with a text editor open on the Windows PC: it is typed with its lines. (where: owner)
+- [ ] One with "Press Enter after" in a chat's box is sent. (where: owner)
+- [ ] The texts are still there after the phone restarts. (where: owner)
+- [ ] In a session, the sheet closes once the text is typed. (where: owner)
+- [ ] In a session on the Linux computer, "Send text" with a few thousand characters into a browser: all of it arrives and the browser stays open. (where: owner)
+- [ ] "Type texts saved on phones" off in the computer app's Settings: the phone says where to turn it on. (where: owner)

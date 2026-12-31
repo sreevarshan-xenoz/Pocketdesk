@@ -1,7 +1,8 @@
-//! Codes scanned by the phone's camera (barcodes, QR codes), typed where
-//! the computer's cursor is, with no session. A code is somebody else's
-//! text, so it is typed as one line: only the phone's owner presses Enter,
-//! by asking for a key after it. Every ask is answered.
+//! Codes scanned by the phone's camera (barcodes, QR codes) and the texts its
+//! owner saved there, typed where the computer's cursor is, with no session.
+//! A code is somebody else's text, so it is typed as one line: only the
+//! phone's owner presses Enter, by asking for a key after it. A saved text is
+//! the owner's own, and keeps its lines. Every ask is answered.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{LazyLock, Mutex};
@@ -18,10 +19,11 @@ use crate::input_injector::InputInjector;
 /// Asked by a phone and answered by the computer.
 pub const TYPE_TEXT: &str = "kdeconnect.pocketdesk.type_text";
 
-/// The longest text typed: more than any one code holds.
+/// The longest text typed: more than any one code holds. The phone's
+/// `SavedTexts.MAX_BYTES` is the same.
 const MAX_BYTES: usize = 8 * 1024;
 
-/// The most codes one phone has typed in a minute.
+/// The most texts one phone has typed in a minute.
 const MOST_A_MINUTE: usize = 120;
 
 /// The key pressed after a text, as evdev numbers it.
@@ -35,6 +37,8 @@ enum Then {
 struct Ask {
     text: String,
     then: Option<Then>,
+    /// Its owner's own, saved on the phone; else a scanned code.
+    saved: bool,
 }
 
 /// `text` on one line: a line break or a tab would press Enter or Tab, and
@@ -57,12 +61,32 @@ fn one_line(text: &str) -> String {
     line
 }
 
+/// `text` as its owner wrote it, each line break one Enter and a tab one Tab;
+/// the other control characters are no text.
+fn own_lines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace(['\r', '\u{85}', '\u{2028}', '\u{2029}'], "\n")
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
+}
+
+/// Whether `body` asks for a text its owner saved.
+fn is_saved(body: &Value) -> bool {
+    body.get("saved").and_then(Value::as_bool) == Some(true)
+}
+
 fn asked(body: &Value) -> std::result::Result<Ask, String> {
     let text = body.get("text").and_then(Value::as_str).unwrap_or("");
     if text.len() > MAX_BYTES {
         return Err("the text is too long".to_string());
     }
-    let text = one_line(text);
+    let saved = is_saved(body);
+    let text = if saved {
+        own_lines(text)
+    } else {
+        one_line(text)
+    };
     if text.trim().is_empty() {
         return Err("there is no text to type".to_string());
     }
@@ -74,7 +98,7 @@ fn asked(body: &Value) -> std::result::Result<Ask, String> {
             _ => return Err("that key cannot be pressed after a text".to_string()),
         },
     };
-    Ok(Ask { text, then })
+    Ok(Ask { text, then, saved })
 }
 
 /// What types: the computer's injector.
@@ -106,10 +130,10 @@ fn type_it(ask: &Ask, keyboard: &mut dyn Keyboard) -> std::result::Result<(), St
     }
 }
 
-/// Codes are typed in turn, each looked at again when its turn comes.
+/// Texts are typed in turn, each looked at again when its turn comes.
 static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// When each phone's last codes were typed.
+/// When each phone's last texts were typed.
 static TYPED: LazyLock<Mutex<HashMap<String, VecDeque<Instant>>>> = LazyLock::new(Default::default);
 
 /// Whether one more may be typed at `now`, which then counts.
@@ -136,12 +160,18 @@ fn within_rate(phone: &str) -> bool {
     one_more(typed.entry(phone.to_string()).or_default(), Instant::now())
 }
 
-/// Why nothing is typed for `phone` now.
-fn not_now(phone: &str, locked: Option<bool>) -> Option<Value> {
+/// Why nothing is typed for `phone` now: a text it `saved`, or a code.
+fn not_now(phone: &str, saved: bool, locked: Option<bool>) -> Option<Value> {
     if !super::pair::allows(phone, Capability::Input) {
         return Some(denied());
     }
-    if !crate::events::current_config().type_codes {
+    let config = crate::events::current_config();
+    let on = if saved {
+        config.type_saved_texts
+    } else {
+        config.type_codes
+    };
+    if !on {
         return Some(json!({ "ok": false, "off": true }));
     }
     // As its keyboard could not.
@@ -159,8 +189,8 @@ async fn obey(phone: String, ask: Ask) -> Value {
     let _turn = TURN.lock().await;
     let locked = crate::privacy::locked_hint().await;
     let done = super::deck::inject(move |injector| {
-        // Asked now, not when the code came: it may have waited.
-        if let Some(why) = not_now(&phone, locked) {
+        // Asked now, not when the text came: it may have waited.
+        if let Some(why) = not_now(&phone, ask.saved, locked) {
             return Ok(why);
         }
         type_it(&ask, injector)?;
@@ -169,7 +199,7 @@ async fn obey(phone: String, ask: Ask) -> Value {
     .await;
     done.unwrap_or_else(|why| {
         // Never the text: it may be a password or a ticket.
-        tracing::warn!("Typing a scanned code: {why}");
+        tracing::warn!("Typing a text of a phone: {why}");
         refused(&why)
     })
 }
@@ -195,7 +225,7 @@ pub(crate) async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSen
     }
 }
 
-/// The plugin typing a phone's scanned codes.
+/// The plugin typing a phone's scanned codes and saved texts.
 pub struct TypeTextPlugin;
 
 #[async_trait::async_trait]
@@ -217,11 +247,12 @@ impl Plugin for TypeTextPlugin {
             return Ok(());
         }
         let phone = sender.device_id().to_string();
-        let wrong = match (not_now(&phone, None), asked(&packet.body)) {
+        let why = not_now(&phone, is_saved(&packet.body), None);
+        let wrong = match (why, asked(&packet.body)) {
             (Some(why), _) => why,
             (None, Err(why)) => refused(&why),
             (None, Ok(_)) if !within_rate(&phone) => {
-                refused("too many codes at once, try again in a minute")
+                refused("too many texts at once, try again in a minute")
             }
             (None, Ok(ask)) => {
                 // Typing takes a moment: the phone's other packets do not wait.
@@ -253,11 +284,31 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_text_keeps_its_lines() {
+        let text = "1 Road\r\n\tTown\u{2028}\u{1b}[A 👍\r";
+        assert_eq!(own_lines(text), "1 Road\n\tTown\n[A 👍\n");
+        let body = json!({"text": "a\nb\n", "then": "enter", "saved": true});
+        let ask = Ask {
+            text: "a\nb\n".into(),
+            then: Some(Then::Enter),
+            saved: true,
+        };
+        assert_eq!(asked(&body), Ok(ask));
+        assert_eq!(asked(&json!({"text": "a\nb"})).unwrap().text, "a b");
+        assert_eq!(
+            asked(&json!({"text": "a\nb", "saved": 1})).unwrap().text,
+            "a b"
+        );
+        assert!(asked(&json!({"text": " \n\t", "saved": true})).is_err());
+    }
+
+    #[test]
     fn what_a_phone_asks_is_read() {
         let ask = |then| {
             Ok(Ask {
                 text: "12".into(),
                 then,
+                saved: false,
             })
         };
         assert_eq!(asked(&json!({"text": "12"})), ask(None));
@@ -310,6 +361,7 @@ mod tests {
         let ask = Ask {
             text: "12".into(),
             then: Some(Then::Enter),
+            saved: false,
         };
         let mut paper = Paper::default();
         assert_eq!(type_it(&ask, &mut paper), Ok(()));
@@ -333,7 +385,7 @@ mod tests {
 
     #[test]
     fn a_phone_that_is_not_let_in_types_nothing() {
-        let said = not_now("phone-of-no-one", Some(false)).unwrap();
+        let said = not_now("phone-of-no-one", true, Some(false)).unwrap();
         assert_eq!(said, denied());
     }
 

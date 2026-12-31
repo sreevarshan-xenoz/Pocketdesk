@@ -202,6 +202,7 @@ fun RemoteScreen(
     var showDeck by remember { mutableStateOf(false) }
     var showPrograms by remember { mutableStateOf(false) }
     var showWindows by remember { mutableStateOf(false) }
+    var showTexts by remember { mutableStateOf(false) }
     var sendTextNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(sendTextNotice) {
         sendTextNotice?.let {
@@ -1198,7 +1199,7 @@ fun RemoteScreen(
         val chromeStaysHere = PaneRule.chromeStays(split, hinge, banded)
         val chromeSticky = showQuick || showPicker || showMonitorPicker ||
             showPairing || showAudio || showHistory || chromeStaysHere ||
-            keyboardOpen || showSendText || showFiles || drawing
+            keyboardOpen || showSendText || showTexts || showFiles || drawing
         // Where the chrome stays, it is shown: it may have faded before (on
         // its side, or in picture-in-picture), and staying hidden would leave
         // empty bands and no controls.
@@ -1816,6 +1817,15 @@ fun RemoteScreen(
             onDismiss = { showWindows = false },
         )
     }
+    if (showTexts) {
+        SavedTextsSheet(
+            address = address,
+            controlPort = controlPort,
+            computer = HostStore.shownName(context, address),
+            inSession = true,
+            onDismiss = { showTexts = false },
+        )
+    }
     if (showTasks) {
         TasksSheet(address = address, controlPort = controlPort, onDismiss = { showTasks = false })
     }
@@ -2039,6 +2049,10 @@ fun RemoteScreen(
             onOpenWindows = {
                 showQuick = false
                 showWindows = true
+            },
+            onOpenTexts = {
+                showQuick = false
+                showTexts = true
             },
             micOn = micShare.on,
             onSetMic = { if (it) micShare.start() else micShare.stop() },

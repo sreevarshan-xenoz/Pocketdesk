@@ -4309,18 +4309,23 @@ pub async fn open_windows(
     ask_or_silent(&address, port, kind, body, ANSWERS_IN * 2).await
 }
 
-/// Type `text`, a scanned code, where the computer's cursor is, and press
-/// `then` ("enter", "tab" or empty). Its answer `{ok, error?, off?}`, or
+/// Type `text`, a scanned code or one its owner `saved`, where the computer's
+/// cursor is, and press `then` ("enter", "tab" or empty). A code goes as one
+/// line. Its answer `{ok, error?, off?}`, or
 /// `{silent: true}` from one that does not know of this.
 pub async fn type_text(
     address: String,
     port: u16,
     text: String,
     then: String,
+    saved: bool,
 ) -> Result<serde_json::Value, String> {
     let mut body = serde_json::json!({ "text": text });
     if !then.is_empty() {
         body["then"] = serde_json::json!(then);
+    }
+    if saved {
+        body["saved"] = serde_json::json!(true);
     }
     let kind = "kdeconnect.pocketdesk.type_text";
     // The computer's first text makes its keyboard, and a long one takes a while.

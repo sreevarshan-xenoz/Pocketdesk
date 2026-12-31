@@ -220,6 +220,7 @@ fun HomeScreen(
     var deckFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var programsFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var windowsFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    var textsFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
     // The desk panel comes back after a turn of the phone on its stand.
     var dockFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -676,6 +677,7 @@ fun HomeScreen(
                         onDeck = { deckFor = host },
                         onPrograms = { programsFor = host },
                         onWindows = { windowsFor = host },
+                        onTexts = { textsFor = host },
                         onFiles = { filesFor = host },
                         onState = { stateFor = host },
                         onPower = { powerFor = host },
@@ -943,6 +945,17 @@ fun HomeScreen(
         )
     }
 
+    // This phone's saved texts, typed there with no session.
+    textsFor?.let { host ->
+        SavedTextsSheet(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            inSession = false,
+            onDismiss = { textsFor = null },
+        )
+    }
+
     // The computer's files, with no session.
     filesFor?.let { host ->
         RemoteFilesSheet(
@@ -1168,6 +1181,7 @@ private fun HostCard(
     onDeck: () -> Unit,
     onPrograms: () -> Unit,
     onWindows: () -> Unit,
+    onTexts: () -> Unit,
     onFiles: () -> Unit,
     onState: () -> Unit,
     onPower: () -> Unit,
@@ -1249,6 +1263,7 @@ private fun HostCard(
                                 CardMenu.Action.CAMERA -> onCamera()
                                 CardMenu.Action.SCAN -> onScan()
                                 CardMenu.Action.CODES -> onCodes()
+                                CardMenu.Action.TEXTS -> onTexts()
                                 CardMenu.Action.PHONE_SOUND -> onPhoneSound()
                                 CardMenu.Action.EARLIER_COPY -> onHistory()
                                 CardMenu.Action.CHECK -> onCheck()
@@ -1464,6 +1479,7 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.CAMERA -> R.string.card_show_camera
     CardMenu.Action.SCAN -> R.string.card_scan
     CardMenu.Action.CODES -> R.string.code_scan
+    CardMenu.Action.TEXTS -> R.string.saved_texts
     CardMenu.Action.PHONE_SOUND -> R.string.card_phone_sound
     CardMenu.Action.EARLIER_COPY -> R.string.card_send_earlier_copy
     CardMenu.Action.CHECK -> R.string.doctor_title
@@ -1487,6 +1503,7 @@ private fun cardMenuIcon(action: CardMenu.Action): LlGlyph = when (action) {
     CardMenu.Action.CAMERA -> LlIcons.Camera
     CardMenu.Action.SCAN -> LlIcons.File
     CardMenu.Action.CODES -> LlIcons.Barcode
+    CardMenu.Action.TEXTS -> LlIcons.Keyboard
     CardMenu.Action.PHONE_SOUND -> LlIcons.Music
     CardMenu.Action.EARLIER_COPY -> LlIcons.Clipboard
     CardMenu.Action.CHECK -> LlIcons.Wifi

@@ -2737,7 +2737,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeOpenWin
     to_jstring(&mut env, json)
 }
 
-/// A scanned code typed where the computer's cursor is, and the key `then`
+/// A scanned code or a `saved` text typed where the computer's cursor is, and the key `then`
 /// pressed: `{"ok": {ok, error?, off?}}`, or `{"ok": {"silent": true}}` from
 /// a computer that does not know of this.
 #[unsafe(no_mangle)]
@@ -2748,11 +2748,13 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTypeTex
     port: jint,
     text: JString<'_>,
     then: JString<'_>,
+    saved: jboolean,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let text = jstring_to_string(&mut env, &text);
     let then = jstring_to_string(&mut env, &then);
-    let json = envelope(RUNTIME.block_on(api::type_text(address, port as u16, text, then)));
+    let typed = api::type_text(address, port as u16, text, then, saved != 0);
+    let json = envelope(RUNTIME.block_on(typed));
     to_jstring(&mut env, json)
 }
 
