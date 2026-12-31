@@ -78,6 +78,7 @@ pub mod notification_monitor;
 pub mod offers;
 pub mod open_programs;
 pub mod overlay;
+pub mod own_alerts;
 pub mod packets;
 #[cfg(target_os = "linux")]
 pub mod pam_ask;

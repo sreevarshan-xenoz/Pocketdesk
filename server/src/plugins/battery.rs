@@ -59,10 +59,10 @@ impl Plugin for BatteryPlugin {
 /// `(charge %, charging)`, or `None` on a machine without a battery.
 #[cfg(not(windows))]
 pub(crate) async fn read_battery() -> Option<(u8, bool)> {
-    match (read_battery_charge().await, read_is_charging().await) {
-        (Some(charge), Some(charging)) => Some((charge, charging)),
-        _ => None,
-    }
+    // The firmware answers these reads, on some laptops slowly.
+    tokio::task::spawn_blocking(|| read_supplies(std::path::Path::new("/sys/class/power_supply")))
+        .await
+        .ok()?
 }
 
 /// `(charge %, charging)`, or `None` on a machine without a battery.
@@ -93,127 +93,192 @@ fn battery_from_power_status(ac_line: u8, flag: u8, percent: u8) -> Option<(u8, 
     Some((percent.min(100), charging))
 }
 
+/// One of the computer's batteries, as the kernel tells of it.
 #[cfg(not(windows))]
-/// Read battery charge percentage.
-///
-/// Tries UPower D-Bus first, then falls back to sysfs.
-/// Returns None if no battery is found (desktop system).
-async fn read_battery_charge() -> Option<u8> {
-    // Try UPower first
-    if let Some(charge) = read_upower_percentage().await {
-        return Some(charge);
-    }
-
-    // Fall back to sysfs
-    read_sysfs_capacity()
+struct Supply {
+    /// Its own charge, in percent.
+    percent: f64,
+    /// What it holds when full, and whether that is in energy or in charge:
+    /// two batteries can be weighed only in the same.
+    full: Option<(f64, bool)>,
+    status: String,
 }
 
+/// The batteries under `dir` (`/sys/class/power_supply`) as one: a laptop
+/// with two is as full as both together. A mouse's or a pen's own battery
+/// is listed there too (`scope` Device) and is not the computer's.
 #[cfg(not(windows))]
-/// Try to read battery percentage from UPower via gdbus.
-async fn read_upower_percentage() -> Option<u8> {
-    let output = tokio::process::Command::new("gdbus")
-        .args([
-            "call",
-            "--session",
-            "--dest",
-            "org.freedesktop.UPower",
-            "--object-path",
-            "/org/freedesktop/UPower/devices/DisplayDevice",
-            "--method",
-            "org.freedesktop.DBus.Properties.Get",
-            "org.freedesktop.UPower.Device",
-            "Percentage",
-        ])
-        .output()
-        .await
-        .ok()?;
-
-    if !output.status.success() {
-        return None;
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    // Parse "(variant <double> 85.0)" → 85
-    stdout
-        .split_whitespace()
-        .last()
-        .and_then(|s| s.parse::<f64>().ok())
-        .map(|v| v as u8)
-}
-
-#[cfg(not(windows))]
-/// Read battery capacity from sysfs.
-fn read_sysfs_capacity() -> Option<u8> {
-    // Try BAT0, BAT1, BAT2
-    for bat in &["BAT0", "BAT1", "BAT2"] {
-        let path = format!("/sys/class/power_supply/{}/capacity", bat);
-        if let Ok(content) = std::fs::read_to_string(&path)
-            && let Ok(capacity) = content.trim().parse::<u8>()
-        {
-            return Some(capacity);
+fn read_supplies(dir: &std::path::Path) -> Option<(u8, bool)> {
+    let mut batteries = Vec::new();
+    let mut mains = false;
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let read = |name: &str| {
+            std::fs::read_to_string(entry.path().join(name))
+                .ok()
+                .map(|text| text.trim().to_string())
+        };
+        let number = |name: &str| read(name)?.parse::<f64>().ok();
+        match read("type").as_deref() {
+            Some("Battery") => {}
+            Some("Mains" | "USB") => {
+                mains |= read("online").is_some_and(|online| online != "0");
+                continue;
+            }
+            _ => continue,
         }
-    }
-    None
-}
-
-#[cfg(not(windows))]
-/// Check if battery is charging.
-///
-/// Tries UPower first, then sysfs.
-/// Returns None if no battery is found.
-async fn read_is_charging() -> Option<bool> {
-    // Try UPower first
-    if let Some(charging) = read_upower_charging().await {
-        return Some(charging);
-    }
-
-    // Fall back to sysfs
-    read_sysfs_status()
-}
-
-#[cfg(not(windows))]
-/// Try to read charging status from UPower via gdbus.
-async fn read_upower_charging() -> Option<bool> {
-    let output = tokio::process::Command::new("gdbus")
-        .args([
-            "call",
-            "--session",
-            "--dest",
-            "org.freedesktop.UPower",
-            "--object-path",
-            "/org/freedesktop/UPower/devices/DisplayDevice",
-            "--method",
-            "org.freedesktop.DBus.Properties.Get",
-            "org.freedesktop.UPower.Device",
-            "State",
-        ])
-        .output()
-        .await
-        .ok()?;
-
-    if !output.status.success() {
-        return None;
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    // UPower State: 1=Charging, 2=Discharging, 3=Not charging
-    stdout
-        .contains("variant <uint32> 1")
-        .then_some(true)
-        .or_else(|| stdout.contains("variant <uint32>").then_some(false))
-}
-
-#[cfg(not(windows))]
-/// Read charging status from sysfs.
-fn read_sysfs_status() -> Option<bool> {
-    for bat in &["BAT0", "BAT1", "BAT2"] {
-        let path = format!("/sys/class/power_supply/{}/status", bat);
-        if let Ok(content) = std::fs::read_to_string(&path) {
-            let status = content.trim();
-            return Some(status == "Charging");
+        if read("scope").as_deref() == Some("Device") || read("present").as_deref() == Some("0") {
+            continue;
         }
+        let full = number("energy_full")
+            .map(|full| (full, true))
+            .or_else(|| number("charge_full").map(|full| (full, false)))
+            .filter(|(full, _)| *full > 0.0);
+        let now = full.and_then(|(full, energy)| {
+            number(if energy { "energy_now" } else { "charge_now" }).map(|now| now / full * 100.0)
+        });
+        let Some(percent) = number("capacity").or(now) else {
+            continue;
+        };
+        batteries.push(Supply {
+            percent: percent.clamp(0.0, 100.0),
+            full,
+            status: read("status").unwrap_or_default(),
+        });
     }
-    None
+    let charge = together(&batteries)?;
+    let any = |status: &str| batteries.iter().any(|b| b.status == status);
+    // On mains and not full counts as charging, as on Windows: some
+    // firmware says "Unknown", or holds the charge at a limit.
+    let charging = any("Charging") || (mains && charge < 100 && !any("Discharging"));
+    Some((charge, charging))
+}
+
+/// The charge of all the batteries together, each weighed by what it holds
+/// when all say so in the same unit.
+#[cfg(not(windows))]
+fn together(batteries: &[Supply]) -> Option<u8> {
+    let first = batteries.first()?;
+    let unit = first.full.map(|(_, energy)| energy);
+    let weighed = unit.is_some() && batteries.iter().all(|b| b.full.map(|(_, e)| e) == unit);
+    let weight = |b: &Supply| match b.full {
+        Some((full, _)) if weighed => full,
+        _ => 1.0,
+    };
+    let whole: f64 = batteries.iter().map(weight).sum();
+    let held: f64 = batteries.iter().map(|b| b.percent * weight(b)).sum();
+    Some((held / whole).round().clamp(0.0, 100.0) as u8)
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    /// A `power_supply` folder with these supplies and their files.
+    fn supplies(name: &str, all: &[(&str, &[(&str, &str)])]) -> Option<(u8, bool)> {
+        let dir = std::env::temp_dir().join(format!("pd-supplies-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (supply, files) in all {
+            std::fs::create_dir_all(dir.join(supply)).unwrap();
+            for (file, text) in *files {
+                std::fs::write(dir.join(supply).join(file), format!("{text}\n")).unwrap();
+            }
+        }
+        let read = read_supplies(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        read
+    }
+
+    #[test]
+    fn one_battery_is_its_own_charge() {
+        let battery: &[(&str, &str)] = &[
+            ("type", "Battery"),
+            ("capacity", "42"),
+            ("status", "Discharging"),
+        ];
+        assert_eq!(supplies("one", &[("BAT0", battery)]), Some((42, false)));
+        // Whatever the firmware calls it.
+        assert_eq!(supplies("named", &[("CMB0", battery)]), Some((42, false)));
+    }
+
+    #[test]
+    fn two_batteries_count_together() {
+        let two = [
+            (
+                "BAT0",
+                &[
+                    ("type", "Battery"),
+                    ("capacity", "5"),
+                    ("energy_full", "20000000"),
+                    ("status", "Not charging"),
+                ][..],
+            ),
+            (
+                "BAT1",
+                &[
+                    ("type", "Battery"),
+                    ("capacity", "95"),
+                    ("energy_full", "60000000"),
+                    ("status", "Discharging"),
+                ][..],
+            ),
+        ];
+        // The larger one counts for more: (5 x 20 + 95 x 60) / 80.
+        assert_eq!(supplies("two", &two), Some((73, false)));
+    }
+
+    #[test]
+    fn a_mouse_s_battery_is_not_the_computer_s() {
+        let mouse: &[(&str, &str)] = &[
+            ("type", "Battery"),
+            ("scope", "Device"),
+            ("capacity", "3"),
+            ("status", "Discharging"),
+        ];
+        let mains: &[(&str, &str)] = &[("type", "Mains"), ("online", "1")];
+        assert_eq!(
+            supplies("mouse", &[("hidpp_battery_0", mouse), ("AC", mains)]),
+            None
+        );
+        assert_eq!(supplies("none", &[]), None);
+    }
+
+    #[test]
+    fn on_mains_and_not_full_is_charging() {
+        let battery = |status: &'static str, capacity: &'static str| {
+            [
+                ("type", "Battery"),
+                ("capacity", capacity),
+                ("status", status),
+            ]
+        };
+        let on: &[(&str, &str)] = &[("type", "Mains"), ("online", "1")];
+        let off: &[(&str, &str)] = &[("type", "Mains"), ("online", "0")];
+        let read = |name, battery: &[(&str, &str)], mains| {
+            supplies(name, &[("BAT0", battery), ("AC", mains)])
+        };
+        assert_eq!(
+            read("charging", &battery("Charging", "10"), on),
+            Some((10, true))
+        );
+        assert_eq!(
+            read("unknown", &battery("Unknown", "10"), on),
+            Some((10, true))
+        );
+        assert_eq!(
+            read("full", &battery("Full", "100"), on),
+            Some((100, false))
+        );
+        assert_eq!(
+            read("off", &battery("Unknown", "10"), off),
+            Some((10, false))
+        );
+        // A weak charger: plugged in, and running down all the same.
+        assert_eq!(
+            read("weak", &battery("Discharging", "10"), on),
+            Some((10, false))
+        );
+    }
 }
 
 #[cfg(all(test, windows))]

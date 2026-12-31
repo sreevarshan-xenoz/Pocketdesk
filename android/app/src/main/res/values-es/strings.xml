@@ -745,7 +745,7 @@
     <string name="settings_watch_pair_closed">El emparejamiento está cerrado. Ábrelo de nuevo.</string>
     <string name="settings_watch_pair_done">Emparejado. El mosaico y la lista del reloj ya funcionan.</string>
     <string name="settings_computer_alerts">Avisos del equipo</string>
-    <string name="settings_computer_alerts_summary">Cuando termina una orden que el equipo vigila con pocketdesk done, una notificación dice cómo fue, sin sesión abierta. Mantiene un enlace con tu equipo. Desactivado: esos avisos se descartan</string>
+    <string name="settings_computer_alerts_summary">El equipo tiene poca batería, uno de sus discos está casi lleno o ha terminado una orden que vigila con pocketdesk done: una notificación lo dice, sin sesión abierta. Mantiene un enlace con tu equipo. Desactivado: esos avisos se descartan</string>
     <string name="settings_share_battery">Compartir el estado del teléfono con el equipo</string>
     <string name="settings_share_battery_summary">El equipo muestra la batería de este teléfono, el almacenamiento libre, la red (Wi-Fi o datos móviles y sus barras, nunca su nombre) y el timbre, y qué funciones tiene activadas, y puede avisar cuando la batería se está agotando: durante una sesión, y en segundo plano mientras otra función en segundo plano mantiene el teléfono conectado</string>
     <string name="media_player_label">Reproductor: %1$s</string>

@@ -528,6 +528,10 @@ pub struct Config {
     /// Whether a phone running out of room is told of once (N9). On.
     #[serde(default = "default_true")]
     pub phone_storage_alerts: bool,
+    /// Tell the phones when this computer's battery is low or one of its
+    /// disks is almost full. On.
+    #[serde(default = "default_true")]
+    pub computer_alerts: bool,
     /// Quiet hours (P3): phones' notifications held, as a pause holds them,
     /// from `quiet_from` to `quiet_to` on `quiet_days`. Off.
     #[serde(default)]
@@ -1062,6 +1066,7 @@ impl Default for Config {
             phone_battery_alerts: true,
             charged_alert: 0,
             phone_storage_alerts: true,
+            computer_alerts: true,
             quiet_hours: false,
             quiet_from: default_quiet_from(),
             quiet_to: default_quiet_to(),
@@ -1384,6 +1389,7 @@ impl Config {
         "phone_battery_alerts",
         "charged_alert",
         "phone_storage_alerts",
+        "computer_alerts",
         "quiet_hours",
         "quiet_from",
         "quiet_to",

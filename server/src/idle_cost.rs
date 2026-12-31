@@ -82,6 +82,9 @@ mod tests {
             ("phone_battery (writer)", || {
                 Box::pin(crate::plugins::phone_battery::run_writer())
             }),
+            ("own_alerts (every minute)", || {
+                Box::pin(crate::own_alerts::run())
+            }),
             ("home_assistant (off: config check)", || {
                 Box::pin(crate::home_assistant::run())
             }),
