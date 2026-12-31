@@ -98,7 +98,8 @@ zbus.workspace = true
 # Input injection via uinput (universal fallback)
 evdev.workspace = true
 # X11's clipboard changes (T2): XFixes selection events.
-x11rb = { version = "0.13", features = ["xfixes"] }
+# A deck button's steps are recorded there from XInput 2's raw events.
+x11rb = { version = "0.13", features = ["xfixes", "xinput"] }
 # The shared keyboard and mouse's badge on wlroots compositors: a
 # layer-shell surface (the versions core's laser dot uses), its words drawn
 # with ab_glyph (pure Rust, Apache-2.0) in a memfd buffer.

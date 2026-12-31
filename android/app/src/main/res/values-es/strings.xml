@@ -1287,6 +1287,8 @@
     <string name="deck_failed">No se pudo preguntar al equipo: %1$s</string>
     <string name="deck_done">Hecho</string>
     <string name="deck_waiting">Esperando al dueño del equipo</string>
+    <string name="deck_steps_started">En marcha. Toca otra vez para parar.</string>
+    <string name="deck_steps_stopped">Detenido</string>
     <string name="settings_deck_columns">Botones por fila</string>
     <string name="settings_deck_columns_summary">Cuántos botones de la botonera del equipo caben en una fila en este teléfono</string>
     <string name="settings_deck_follows">La botonera sigue al programa</string>

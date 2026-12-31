@@ -399,6 +399,11 @@ pub enum Commands {
         #[arg(long, default_value_t = 0)]
         pause: u32,
     },
+    /// Write down what this computer's keyboard and mouse do as the steps
+    /// of a deck button, until the input closes or Ctrl+Shift+F9 (the
+    /// desktop app's Record button runs it)
+    #[command(hide = true)]
+    RecordSteps,
     /// Send the owner's phone a script of what a keyboard and mouse would
     /// do on it as a screen (BK5), and print how many pings it answered.
     /// Steps with ';' between: enter X Y, move X Y, glide X Y N, down, up,

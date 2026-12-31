@@ -36,12 +36,14 @@ object DeckWidgetPlan {
     fun askList(why: Why, tried: Boolean): Boolean = why == Why.Refresh || !tried
 
     /** What the line says of a press. */
-    enum class Said { Done, Waiting, Refused, Failed }
+    enum class Said { Done, Waiting, Started, Stopped, Refused, Failed }
 
     /** A press's [outcome], or null when the computer was not reached. */
     fun said(outcome: Deck.Outcome?): Said = when {
         outcome == null -> Said.Failed
         outcome.waiting -> Said.Waiting
+        outcome.steps == Deck.Steps.STARTED -> Said.Started
+        outcome.steps == Deck.Steps.STOPPED -> Said.Stopped
         outcome.ok -> Said.Done
         else -> Said.Refused
     }

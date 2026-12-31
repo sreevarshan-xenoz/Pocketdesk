@@ -1142,6 +1142,36 @@ fn settings_search_shows_what_it_finds() {
     assert!(app.query_by_label("Control port (TCP)").is_some());
 }
 
+/// A deck button of recorded steps has their text and a Record button, which
+/// counts down first and can be cancelled then.
+#[test]
+fn a_deck_buttons_steps_can_be_recorded() {
+    let fixture = Fixture::new();
+    std::fs::write(
+        fixture.config().join("config.toml"),
+        "[[deck]]\nlabel = \"Save all\"\nsteps = \"keys ctrl+s\\nwait 1\"\n[[deck]]\nlabel = \"Copy\"\nkeys = \"ctrl+c\"\n",
+    )
+    .unwrap();
+    let mut app = fixture.open(Some(Tab::Settings));
+    find(&app).focus();
+    find(&app).type_text("deck buttons");
+    app.run_steps(3);
+    assert!(
+        app.query_by_label("Record").is_none(),
+        "one has steps already, the other is no button of steps"
+    );
+    app.get_by_label("Record again").click();
+    app.run_steps(3);
+    assert!(
+        app.query_by_label_contains("Recording starts in 3")
+            .is_some()
+    );
+    app.get_by_label("Cancel").click();
+    app.run_steps(3);
+    assert!(app.query_by_label_contains("Recording starts").is_none());
+    assert!(app.query_by_label("Record again").is_some());
+}
+
 /// A bar that comes or goes around a page (what was done, the server that
 /// stopped) leaves the cursor in the box being typed in.
 #[test]

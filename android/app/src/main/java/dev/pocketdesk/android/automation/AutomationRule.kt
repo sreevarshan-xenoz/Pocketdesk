@@ -85,12 +85,15 @@ object AutomationRule {
 
     /**
      * A press told to other apps: its `STATE` (`done`, `waiting` for the
-     * owner, `refused` by the computer, `not_sent`) and the computer's reason.
+     * owner, recorded steps `started` or `stopped`, `refused` by the
+     * computer, `not_sent`) and the computer's reason.
      */
     fun pressed(outcome: Deck.Outcome?): Map<String, Any?> =
         when {
             outcome == null -> mapOf("state" to "not_sent")
             outcome.waiting -> mapOf("state" to "waiting")
+            outcome.steps == Deck.Steps.STARTED -> mapOf("state" to "started")
+            outcome.steps == Deck.Steps.STOPPED -> mapOf("state" to "stopped")
             outcome.ok -> mapOf("state" to "done")
             else -> mapOf("state" to "refused", "reason" to (outcome.reason ?: "refused"))
         }

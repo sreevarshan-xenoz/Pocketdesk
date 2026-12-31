@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::deck_steps::Steps;
 use crate::input::evdev_codes::{ALL_NAMED, KeyCode};
 
 /// The most buttons a deck holds.
@@ -38,6 +39,10 @@ pub struct DeckButton {
     /// Text to type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Keys, clicks and waits done one after the other, one a line
+    /// ([`super::deck_steps`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<String>,
     /// The page it is on (a [`DeckPage`]'s name); on every page without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
@@ -108,6 +113,7 @@ pub enum DeckAction {
     Media(MediaKey),
     Link(String),
     Text(String),
+    Steps(Steps),
 }
 
 /// The computer's media buttons a deck can press.
@@ -138,6 +144,7 @@ impl DeckAction {
             Self::Media(_) => "media",
             Self::Link(_) => "link",
             Self::Text(_) => "text",
+            Self::Steps(_) => "steps",
         }
     }
 }
@@ -152,13 +159,15 @@ impl DeckButton {
             self.media.is_some(),
             self.link.is_some(),
             self.text.is_some(),
+            self.steps.is_some(),
         ]
         .iter()
         .filter(|s| **s)
         .count();
         if set != 1 {
             return Err(
-                "a button needs exactly one action: keys, a task, media, a link or text".into(),
+                "a button needs exactly one action: keys, a task, media, a link, text or steps"
+                    .into(),
             );
         }
         if let Some(keys) = &self.keys {
@@ -188,6 +197,9 @@ impl DeckButton {
                 return Err(format!("a link is at most {MAX_LINK} bytes"));
             }
             return Ok(DeckAction::Link(link.to_string()));
+        }
+        if let Some(steps) = &self.steps {
+            return Steps::parse(steps).map(DeckAction::Steps);
         }
         let text = self.text.clone().unwrap_or_default();
         if text.is_empty() {
@@ -232,6 +244,27 @@ pub fn parse_keys(combo: &str) -> Result<Vec<KeyCode>, String> {
         codes.push(code);
     }
     Ok(codes)
+}
+
+/// The name [`parse_keys`] takes for `code`, the short one where there is one.
+pub fn key_name(code: KeyCode) -> Option<String> {
+    let short = match code {
+        KeyCode::KEY_LEFTCTRL => "ctrl",
+        KeyCode::KEY_LEFTSHIFT => "shift",
+        KeyCode::KEY_LEFTALT => "alt",
+        KeyCode::KEY_RIGHTALT => "altgr",
+        KeyCode::KEY_LEFTMETA => "win",
+        KeyCode::KEY_SYSRQ => "printscreen",
+        _ => "",
+    };
+    if !short.is_empty() {
+        return Some(short.to_string());
+    }
+    ALL_NAMED
+        .iter()
+        .find(|(_, c)| *c == code)
+        .and_then(|(name, _)| name.strip_prefix("KEY_"))
+        .map(str::to_ascii_lowercase)
 }
 
 /// The code for one key name.
@@ -310,6 +343,18 @@ mod tests {
     }
 
     #[test]
+    fn every_key_s_name_reads_back_as_that_key() {
+        for (name, code) in ALL_NAMED {
+            let Some(short) = key_name(*code) else {
+                assert!(!name.starts_with("KEY_"), "{name}");
+                continue;
+            };
+            assert_eq!(parse_keys(&short), Ok(vec![*code]), "{name}: {short}");
+        }
+        assert_eq!(key_name(KeyCode(0x2fe)), None);
+    }
+
+    #[test]
     fn a_bad_combination_says_why() {
         assert!(parse_keys("ctrl+").unwrap_err().contains("joined by +"));
         assert!(parse_keys("ctrl+banana").unwrap_err().contains("banana"));
@@ -344,6 +389,16 @@ mod tests {
             ..button("Thanks")
         };
         assert_eq!(text.action(), Ok(DeckAction::Text("Thanks!".into())));
+        let steps = DeckButton {
+            steps: Some("keys ctrl+s\nwait 1".into()),
+            ..button("Save")
+        };
+        assert_eq!(steps.action().unwrap().kind(), "steps");
+        let wrong = DeckButton {
+            steps: Some("keys ctrl+s\njump".into()),
+            ..button("Save")
+        };
+        assert!(wrong.action().unwrap_err().contains("line 2"));
     }
 
     #[test]

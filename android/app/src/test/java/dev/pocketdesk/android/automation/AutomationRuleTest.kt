@@ -66,6 +66,8 @@ class AutomationRuleTest {
             AutomationRule.pressed(Deck.outcome(false, "Input is off")),
         )
         assertEquals(mapOf("state" to "refused", "reason" to "refused"), AutomationRule.pressed(Deck.outcome(false, null)))
+        assertEquals(mapOf("state" to "started"), AutomationRule.pressed(Deck.outcome(true, null, steps = "started")))
+        assertEquals(mapOf("state" to "stopped"), AutomationRule.pressed(Deck.outcome(true, null, steps = "stopped")))
         assertEquals(mapOf("state" to "not_sent"), AutomationRule.pressed(null))
     }
 }

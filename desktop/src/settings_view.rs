@@ -11,7 +11,7 @@ use pocketdesk_core::local::config::{
 };
 use pocketdesk_core::local::deck::{
     DeckButton, DeckPage, MAX_BUTTONS as DECK_MAX_BUTTONS, MAX_PAGES as DECK_MAX_PAGES,
-    page_problem,
+    page_problem, parse_keys,
 };
 use pocketdesk_core::local::events::{EventsDetail, KINDS, hookable};
 use pocketdesk_core::local::home_assistant as ha;
@@ -1134,6 +1134,8 @@ pub struct SettingsForm {
     picking_notes: Option<std::thread::JoinHandle<Option<std::path::PathBuf>>>,
     /// Approve with my phone's set-up and Test.
     approve: crate::approve_view::ApproveUi,
+    /// The recording of a deck button's steps.
+    steps: crate::deck_steps_view::StepsUi,
     /// The paired phones, id and name, for the phone commands' pickers
     /// (M9); the window sets it each frame.
     pub phones: Vec<(String, String)>,
@@ -1172,6 +1174,7 @@ impl SettingsForm {
             picking_kept: None,
             picking_notes: None,
             approve: Default::default(),
+            steps: Default::default(),
             phones: Vec::new(),
         }
     }
@@ -3175,7 +3178,7 @@ impl SettingsForm {
                                             );
                                         }
                                     });
-                            } else {
+                            } else if kind != "steps" {
                                 ui.add(
                                     crate::widgets::field(deck_value_mut(button))
                                         .desired_width(240.0)
@@ -3204,8 +3207,13 @@ impl SettingsForm {
                                 remove = Some(i);
                             }
                         });
+                        // Under its button: they are as many lines as steps.
+                        if deck_kind(button) == "steps" {
+                            self.steps.show(ui, i, deck_value_mut(button));
+                        }
                     }
                     if let Some(i) = remove {
+                        self.steps.removed(i);
                         e.deck.remove(i);
                     }
                     if e.deck.len() < DECK_MAX_BUTTONS && ui.button("Add button").clicked() {
@@ -3216,7 +3224,7 @@ impl SettingsForm {
                     }
                     ui.label(
                         RichText::new(
-                            "Each button shows on the phone's Deck and does its action here when pressed, if the phone may: keys and text need \"Control the mouse and keyboard\", a task \"Start my tasks\", media Audio, a link \"Open its links here\". The phone sees the labels, never the keys, links or text.",
+                            "Each button shows on the phone's Deck and does its action here when pressed, if the phone may: keys, text and steps need \"Control the mouse and keyboard\", a task \"Start my tasks\", media Audio, a link \"Open its links here\". The phone sees the labels, never the keys, links, text or steps.",
                         )
                         .small()
                         .weak(),
@@ -3825,7 +3833,7 @@ fn unknown_hook_kinds(hooks: &std::collections::BTreeMap<String, String>) -> Vec
 }
 
 /// The kinds of deck button, in the editor's order.
-const DECK_KINDS: [&str; 5] = ["keys", "task", "media", "link", "text"];
+const DECK_KINDS: [&str; 6] = ["keys", "task", "media", "link", "text", "steps"];
 
 /// A deck button's kind: which of its actions it holds (keys when none).
 fn deck_kind(button: &DeckButton) -> &'static str {
@@ -3837,6 +3845,8 @@ fn deck_kind(button: &DeckButton) -> &'static str {
         "link"
     } else if button.text.is_some() {
         "text"
+    } else if button.steps.is_some() {
+        "steps"
     } else {
         "keys"
     }
@@ -3844,27 +3854,33 @@ fn deck_kind(button: &DeckButton) -> &'static str {
 
 /// Make `button` a `kind` button, keeping what was typed when it fits.
 fn set_deck_kind(button: &mut DeckButton, kind: &str) {
+    let was_steps = button.steps.is_some();
     let old = [
         button.keys.take(),
         button.task.take(),
         button.media.take(),
         button.link.take(),
         button.text.take(),
+        button.steps.take(),
     ]
     .into_iter()
     .flatten()
     .next()
     .unwrap_or_default();
-    let value = if kind == "media" {
-        "playPause".to_string()
-    } else {
-        old
+    let value = match kind {
+        "media" => "playPause".to_string(),
+        // Its first line, for a box of one.
+        _ if was_steps => old.lines().next().unwrap_or_default().to_string(),
+        // Keys typed so far are its first step.
+        "steps" if parse_keys(&old).is_ok() => format!("keys {old}"),
+        _ => old,
     };
     match kind {
         "task" => button.task = Some(value),
         "media" => button.media = Some(value),
         "link" => button.link = Some(value),
         "text" => button.text = Some(value),
+        "steps" => button.steps = Some(value),
         _ => button.keys = Some(value),
     }
 }
@@ -3876,6 +3892,7 @@ fn deck_value_mut(button: &mut DeckButton) -> &mut String {
         "media" => &mut button.media,
         "link" => &mut button.link,
         "text" => &mut button.text,
+        "steps" => &mut button.steps,
         _ => &mut button.keys,
     };
     slot.get_or_insert_with(String::new)
@@ -3887,6 +3904,7 @@ fn deck_kind_words(kind: &str) -> &'static str {
         "media" => "Media",
         "link" => "Open a link",
         "text" => "Type text",
+        "steps" => "Do recorded steps",
         _ => "Press keys",
     }
 }
@@ -4791,6 +4809,17 @@ mod tests {
         assert_eq!(button.media.as_deref(), Some("playPause"));
         deck_value_mut(&mut button).replace_range(.., "next");
         assert_eq!(button.media.as_deref(), Some("next"));
+        let mut save = DeckButton {
+            label: "Save".into(),
+            keys: Some("ctrl+s".into()),
+            ..Default::default()
+        };
+        set_deck_kind(&mut save, "steps");
+        assert_eq!(save.steps.as_deref(), Some("keys ctrl+s"));
+        assert!(save.action().is_ok());
+        save.steps = Some("keys ctrl+s\nwait 1".into());
+        set_deck_kind(&mut save, "text");
+        assert_eq!(save.text.as_deref(), Some("keys ctrl+s"), "one line");
     }
 
     #[test]

@@ -216,6 +216,10 @@ fun DeckPane(address: String, controlPort: Int) {
                                             onSuccess = {
                                                 if (it.waiting) {
                                                     resources.getString(R.string.deck_waiting)
+                                                } else if (it.steps == Deck.Steps.STARTED) {
+                                                    resources.getString(R.string.deck_steps_started)
+                                                } else if (it.steps == Deck.Steps.STOPPED) {
+                                                    resources.getString(R.string.deck_steps_stopped)
                                                 } else if (it.ok) {
                                                     resources.getString(R.string.deck_done)
                                                 } else {
@@ -226,8 +230,9 @@ fun DeckPane(address: String, controlPort: Int) {
                                         )
                                         said[button] = text
                                         busy[button] = false
-                                        // A refusal stays long enough to read.
-                                        delay(if (ok) 1_500 else 4_000)
+                                        // A refusal, or that a tap stops it, stays long enough to read.
+                                        val brief = ok && outcome.getOrNull()?.steps != Deck.Steps.STARTED
+                                        delay(if (brief) 1_500 else 4_000)
                                         if (said[button] == text) said.remove(button)
                                     }
                                 },

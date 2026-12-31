@@ -97,7 +97,7 @@ With **Settings → Tell other apps what happens** on (off by default), Pocketde
 | `dev.pocketdesk.android.event.FILES_SENT` | A share or folder to the computer finished | `COUNT` (sent), `FAILED` (meant to be sent and not) |
 | `dev.pocketdesk.android.event.LINK_RECEIVED` | A link from the computer was shown during a screen session, with "Links from the computer" on | none |
 | `dev.pocketdesk.android.event.TASK_FINISHED` | A task started from this phone ended, even after its sheet closed, or another app's `RUN_TASK` (O1) ended or was refused | `TASK` (its name), `STATE` (`done`, `refused`, `not_sent`, `no_answer`), and `CODE`, `TIMED_OUT` or `REASON` (the computer's `denied`, `busy`, `unknown`, `not_permitted`; the phone's `not_saved`, `bad_name`, `too_many`, `linked_elsewhere`, `not_linked`) |
-| `dev.pocketdesk.android.event.DECK_PRESSED` | Another app's `PRESS_DECK` (O1) was pressed, or why not | `LABEL`, `STATE` (`done`, `waiting` for the owner, `refused`, `not_sent`), and `REASON` when refused (the computer's words, `unknown` for no such button, or the phone's `not_saved`, `bad_name`, `too_many`) |
+| `dev.pocketdesk.android.event.DECK_PRESSED` | Another app's `PRESS_DECK` (O1) was pressed, or why not | `LABEL`, `STATE` (`done`, `waiting` for the owner, `started` or `stopped` for a button of recorded steps, `refused`, `not_sent`), and `REASON` when refused (the computer's words, `unknown` for no such button, or the phone's `not_saved`, `bad_name`, `too_many`) |
 
 Every extra is named `dev.pocketdesk.android.extra.<NAME>`. Each broadcast carries `dev.pocketdesk.android.extra.ADDRESS`, the computer's saved address, which the intents above take back, and `dev.pocketdesk.android.extra.EVENT`, the kind in lowercase (`session_started`…).
 

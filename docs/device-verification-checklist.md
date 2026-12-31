@@ -4489,3 +4489,15 @@ Built 2026-12-31. A phone with no computer shows three steps, then a card on Hom
 - [ ] "What Pocketdesk can do" opens from the card and from Settings, and Back returns to where it was opened. (where: owner)
 - [ ] "Skip" puts the card away, also after the app is closed and opened again. (where: owner)
 - [ ] The app updated on a phone that already has a computer: no card. (where: owner)
+
+## 333. Recorded steps
+
+Built 2026-12-31. A deck button does again what was done once on the computer. Recorded and replayed live on X11 with made-up keys and clicks; no real keyboard, Windows PC or Hyprland yet.
+
+- [ ] On the Windows PC: Settings, "Deck buttons", Add button, "Do recorded steps", Record; open Notepad from the Start menu, type a line, save with Ctrl+S, press Stop. The steps read as what was done, without the click on Stop. (where: owner)
+- [ ] Save, then tap the button on the phone's Deck: the same happens on the computer. (where: owner)
+- [ ] Tap it again while it runs: it stops, and no key stays held. (where: owner)
+- [ ] Ctrl+Shift+F9 ends a recording. (where: owner)
+- [ ] A drag, a double click and a click on a second monitor land where they were. (where: owner)
+- [ ] With another screen size the phone says why nothing is clicked. (where: owner)
+- [ ] On the Linux computer with Hyprland, in the `input` group: the same as on Windows; without the group, Record says what to do. (where: owner)

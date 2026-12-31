@@ -14,6 +14,7 @@ class DeckTest {
         assertEquals(R.drawable.ic_ll_play, Deck.iconRes("media"))
         assertEquals(R.drawable.ic_ll_language, Deck.iconRes("link"))
         assertEquals(R.drawable.ic_ll_clipboard, Deck.iconRes("text"))
+        assertEquals(R.drawable.ic_ll_touch, Deck.iconRes("steps"))
         assertEquals(R.drawable.ic_ll_keyboard, Deck.iconRes("something new"))
     }
 
@@ -38,6 +39,10 @@ class DeckTest {
         // A task that asks first is done here but waits there.
         assertEquals(Deck.Outcome(true, null, waiting = true), Deck.outcome(true, null, waiting = true))
         assertEquals(false, Deck.outcome(false, "no", waiting = true).waiting)
+        assertEquals(Deck.Steps.STARTED, Deck.outcome(true, null, steps = "started").steps)
+        assertEquals(Deck.Steps.STOPPED, Deck.outcome(true, null, steps = "stopped").steps)
+        assertNull(Deck.outcome(true, null, steps = "").steps)
+        assertNull(Deck.outcome(false, "no", steps = "started").steps)
     }
 
     /** BF5: a page picked here stays until another program comes to the front there. */

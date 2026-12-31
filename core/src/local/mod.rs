@@ -21,6 +21,7 @@ pub mod commands;
 pub mod computers;
 pub mod config;
 pub mod deck;
+pub mod deck_steps;
 pub mod device_keys;
 pub mod diagnostics;
 pub mod dials;
