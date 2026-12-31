@@ -879,6 +879,35 @@ impl InputInjector {
         }
     }
 
+    /// [`Self::move_mouse_normalized_abs`] over the whole desktop of `size`
+    /// pixels, where it is known: X11's own move is over its first screen
+    /// mode, which several screens together are wider than.
+    pub fn move_mouse_over(&mut self, x: u16, y: u16, size: Option<(u32, u32)>) -> Result<()> {
+        if let (InputBackend::Enigo(enigo), Some((w, h))) = (&mut self.backend, size) {
+            let part = |at: u16, len: u32| (u64::from(at) * u64::from(len) / 65536) as i32;
+            return enigo
+                .get_mut()
+                .unwrap()
+                .move_mouse(part(x, w), part(y, h), Coordinate::Abs)
+                .context("enigo absolute mouse move failed");
+        }
+        self.move_mouse_normalized_abs(x, y)
+    }
+
+    /// Whether input goes anywhere now: GNOME's and KDE's portal takes it
+    /// only during a session.
+    pub fn ready(&self) -> std::result::Result<(), String> {
+        #[cfg(target_os = "linux")]
+        if matches!(self.backend, InputBackend::Portal)
+            && !pocketdesk_core::streaming::portal_input::running()
+        {
+            return Err(
+                "this desktop takes keys and clicks only during a session: open one first".into(),
+            );
+        }
+        Ok(())
+    }
+
     /// A pen sample (E3): Windows' synthetic pen, or the uinput tablet;
     /// elsewhere, or where neither can be made, the mouse, which moves with
     /// the pen and holds the left button while it touches.

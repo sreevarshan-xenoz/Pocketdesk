@@ -76,6 +76,10 @@ async fn main_async() -> Result<()> {
         Some(cli::Commands::Ask { wait, question }) => {
             std::process::exit(pocketdesk_server::asks::run_cli(&question.join(" "), *wait))
         }
+        // Before the log starts: what is typed is in none.
+        Some(cli::Commands::RecordSteps) => {
+            std::process::exit(pocketdesk_server::deck_steps::record::run_cli())
+        }
         _ => {}
     }
 
@@ -188,7 +192,7 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
         cli::Commands::Clipboard { send, to, json } => {
             std::process::exit(local_api::run_clipboard(send.zip(to.as_deref()), json))
         }
-        cli::Commands::Done { .. } | cli::Commands::Ask { .. } => {
+        cli::Commands::Done { .. } | cli::Commands::Ask { .. } | cli::Commands::RecordSteps => {
             unreachable!("handled before the config is read")
         }
         cli::Commands::Ring { phone, json } => {

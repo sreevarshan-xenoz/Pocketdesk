@@ -22,6 +22,7 @@ pub mod computer_wake;
 pub mod config;
 pub mod conn_budget;
 pub mod crash_report;
+pub mod deck_steps;
 pub mod direct_link;
 pub mod done;
 pub mod drawing;

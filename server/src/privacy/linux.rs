@@ -235,6 +235,20 @@ fn has_relative_axes(device: &Device) -> bool {
         .is_some_and(|axes| axes.iter().next().is_some())
 }
 
+/// Every physical keyboard and mouse this user may read, to listen to.
+pub fn keyboards_and_mice(dir: &Path) -> Vec<Device> {
+    event_device_paths(dir)
+        .into_iter()
+        .filter_map(|path| Device::open(path).ok())
+        .filter(|device| {
+            let name = device.name().unwrap_or("");
+            device
+                .supported_keys()
+                .is_some_and(|keys| should_grab(name, keys, has_relative_axes(device)))
+        })
+        .collect()
+}
+
 /// Grab every physical keyboard/mouse (or refresh the TTL if already
 /// grabbed). Returns the number of devices held.
 pub fn grab_input(ttl: Duration) -> Result<usize, String> {

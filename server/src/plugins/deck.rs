@@ -1,7 +1,7 @@
 //! The deck (F1): a phone lists the buttons the owner set up
 //! (`[[deck]]`) and presses one by its index; the computer does the
 //! button's action without a session, under that phone's own permission
-//! for it (keys and text: Input, and the phone may drive; a task: Tasks;
+//! for it (keys, text and steps: Input, and the phone may drive; a task: Tasks;
 //! media: Audio; a link: Links). Every press is answered.
 
 use std::collections::{HashMap, VecDeque};
@@ -17,6 +17,7 @@ use pocketdesk_core::protocol::permissions::Capability;
 use pocketdesk_core::streaming::input_packet::InputPacket;
 use serde_json::{Value, json};
 
+use crate::deck_steps::Pressed;
 use crate::input_injector::InputInjector;
 
 pub const DECK: &str = "kdeconnect.pocketdesk.deck";
@@ -77,7 +78,7 @@ pub(crate) fn listing(
 /// The permission a button's action needs, and how its refusal reads.
 fn needs(action: &DeckAction) -> (Capability, &'static str) {
     match action {
-        DeckAction::Keys(_) | DeckAction::Text(_) => (
+        DeckAction::Keys(_) | DeckAction::Text(_) | DeckAction::Steps(_) => (
             Capability::Input,
             "\"Control the mouse and keyboard\" is turned off for this phone on the computer",
         ),
@@ -176,7 +177,7 @@ static INJECTOR: LazyLock<StdMutex<Option<InputInjector>>> = LazyLock::new(Defau
 /// Run `use_it` with the deck's injector, made on first use. Blocks: call
 /// it on a blocking thread, never the runtime's (making an injector runs a
 /// program on Linux, and typing a long text takes a while).
-fn with_injector<T>(
+pub(crate) fn with_injector<T>(
     use_it: impl FnOnce(&mut InputInjector) -> std::result::Result<T, String>,
 ) -> std::result::Result<T, String> {
     let mut slot = INJECTOR.lock().unwrap_or_else(|e| e.into_inner());
@@ -219,9 +220,31 @@ pub(crate) async fn inject<T: Send + 'static>(
 pub struct DeckPlugin;
 
 impl DeckPlugin {
-    /// Do `action` for `device`.
-    async fn perform(&self, device: &str, action: &DeckAction) -> std::result::Result<(), String> {
+    /// Do `action` for `device`; what it did, when that is more than all of
+    /// it.
+    async fn perform(
+        &self,
+        device: &str,
+        action: &DeckAction,
+    ) -> std::result::Result<Option<Pressed>, String> {
+        if let DeckAction::Steps(steps) = action {
+            if !crate::driving::may_drive(device) {
+                return Err("another phone is driving the computer".into());
+            }
+            return crate::deck_steps::press(device, steps).await.map(Some);
+        }
+        self.perform_whole(device, action).await.map(|()| None)
+    }
+
+    /// Do an `action` that is over once this returns.
+    async fn perform_whole(
+        &self,
+        device: &str,
+        action: &DeckAction,
+    ) -> std::result::Result<(), String> {
         match action {
+            // Not whole: `perform`'s.
+            DeckAction::Steps(_) => Ok(()),
             DeckAction::Keys(codes) => {
                 if !crate::driving::may_drive(device) {
                     return Err("another phone is driving the computer".into());
@@ -272,11 +295,33 @@ fn task_asks(tasks: &[pocketdesk_core::local::tasks::TaskSpec], name: &str) -> b
     tasks.iter().any(|t| t.name == name && t.ask)
 }
 
-/// The answer to a press: done (`waiting` when it waits for the owner's
-/// yes, a task that asks first), or refused with why.
-fn result(index: usize, outcome: &std::result::Result<bool, String>) -> NetworkPacket {
+/// How a press that was not refused went.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Went {
+    Done,
+    /// It waits for the owner's yes, a task that asks first.
+    Waiting,
+    /// Its steps go on now, or those that went on were stopped.
+    Steps(Pressed),
+}
+
+/// The answer to a press: done, waiting, its steps begun or stopped, or
+/// refused with why.
+fn result(index: usize, outcome: &std::result::Result<Went, String>) -> NetworkPacket {
     let body = match outcome {
-        Ok(waiting) => json!({ "index": index, "ok": true, "waiting": waiting }),
+        Ok(went) => {
+            let mut body = json!({
+                "index": index,
+                "ok": true,
+                "waiting": *went == Went::Waiting,
+            });
+            match went {
+                Went::Steps(Pressed::Started) => body["steps"] = json!("started"),
+                Went::Steps(Pressed::Stopped) => body["steps"] = json!("stopped"),
+                Went::Done | Went::Waiting => {}
+            }
+            body
+        }
         Err(reason) => json!({ "index": index, "ok": false, "reason": reason }),
     };
     NetworkPacket::new(DECK_RESULT).with_body(body)
@@ -348,7 +393,13 @@ impl Plugin for DeckPlugin {
                                 json!({ "label": label }),
                             );
                             // A task that asks first has only asked yet (F1 review).
-                            done.map(|()| matches!(&action, DeckAction::Task(name) if task_asks(&config.tasks, name)))
+                            done.map(|steps| match (&action, steps) {
+                                (_, Some(steps)) => Went::Steps(steps),
+                                (DeckAction::Task(name), _) if task_asks(&config.tasks, name) => {
+                                    Went::Waiting
+                                }
+                                _ => Went::Done,
+                            })
                         }
                         Err(why) => Err(why),
                     }
@@ -460,6 +511,11 @@ mod tests {
                 task: Some("build".into()),
                 ..Default::default()
             },
+            DeckButton {
+                label: "Log in".into(),
+                steps: Some("keys a enter".into()),
+                ..Default::default()
+            },
         ];
         let all = |_| true;
         assert!(matches!(
@@ -484,6 +540,11 @@ mod tests {
         let no_input = |c| c != Capability::Input;
         assert!(
             decide(true, &buttons, 0, "Copy", no_input)
+                .unwrap_err()
+                .contains("Control the mouse and keyboard")
+        );
+        assert!(
+            decide(true, &buttons, 2, "Log in", no_input)
                 .unwrap_err()
                 .contains("Control the mouse and keyboard")
         );
@@ -589,9 +650,15 @@ mod tests {
         }];
         assert!(task_asks(&tasks, "build"));
         assert!(!task_asks(&tasks, "deploy"));
-        let waiting = result(2, &Ok(true));
+        let waiting = result(2, &Ok(Went::Waiting));
         assert_eq!(waiting.body["ok"], true);
         assert_eq!(waiting.body["waiting"], true);
+        assert!(waiting.body.get("steps").is_none());
+        let started = result(2, &Ok(Went::Steps(Pressed::Started)));
+        assert_eq!(started.body["waiting"], false);
+        assert_eq!(started.body["steps"], "started");
+        let stopped = result(2, &Ok(Went::Steps(Pressed::Stopped)));
+        assert_eq!(stopped.body["steps"], "stopped");
         let refused = result(2, &Err("no".into()));
         assert_eq!(refused.body["ok"], false);
         assert_eq!(refused.body["reason"], "no");
