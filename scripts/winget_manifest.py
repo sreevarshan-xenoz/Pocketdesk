@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ID = 'SreevarshanXenoz.Pocketdesk'
 REPO = 'https://github.com/sreevarshan-xenoz/Pocketdesk'
-SCHEMA = '1.10.0'
+SCHEMA = '1.28.0'
 
 
 def manifests(version: str, sha256: str) -> dict:
@@ -56,6 +56,7 @@ PackageLocale: en-US
 Publisher: sreevarshan-xenoz
 PublisherUrl: https://github.com/sreevarshan-xenoz
 PublisherSupportUrl: {REPO}/issues
+PrivacyUrl: {REPO}/blob/v{version}/docs/privacy.md
 PackageName: Pocketdesk
 PackageUrl: {REPO}
 License: AGPL-3.0-only
